@@ -81,8 +81,7 @@
     .bf-topbar{transition:transform 180ms ease-out}.bf-topbar.bf-oculta{transform:translateY(-100%)}
     @media(prefers-reduced-motion:reduce){.bf-topbar{transition:none}}
     .bf-topbar-propia{position:fixed;inset:0 0 auto;z-index:130;height:52px;display:flex;align-items:center;gap:12px;padding:0 max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left));background:color-mix(in srgb,var(--papel,#faf9f7) 90%,transparent);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-bottom:1px solid color-mix(in srgb,var(--linea,#d8d5ce) 70%,transparent);color:var(--tinta,#252322);font:13px/1 var(--sans,system-ui)}
-    .bf-topbar-flotante{inset:12px 12px auto auto;height:auto;padding:4px;border:1px solid var(--linea,#d8d5ce);border-radius:12px;box-shadow:0 4px 18px #00000014}
-    .bf-con-barra body{padding-top:52px}
+    .bf-topbar-propia.bf-topbar-flotante{inset:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) auto auto;height:auto;padding:4px;border:1px solid var(--linea,#d8d5ce);border-radius:12px;box-shadow:0 4px 18px #00000014}.bf-topbar-flotante.bf-oculta{transform:translateY(calc(-100% - 24px))}
     /* Room after the last line keeps the end of a document readable and its last sections reachable. */
     .bottifact-controls-ready body:has(>main.hoja){padding-bottom:calc(96px + env(safe-area-inset-bottom))}
     .bf-topbar-titulo{flex:1;min-width:0;font:500 13px/1.3 var(--sans,system-ui);color:var(--tinta,#252322);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:0;transition:opacity 160ms}
@@ -102,7 +101,7 @@
     .bf-topbar-flotante .bottifact-toolbar .bf-menu{top:64px}
     @media(max-width:600px){.bf-topbar-propia{height:52px;padding-inline:10px}.bf-topbar .bf-tool-label{display:none}.bf-topbar .bottifact-toolbar>details>summary,.bf-topbar .bottifact-toolbar .apariencia-menu>summary{height:40px;min-height:40px;min-width:40px;padding:0 10px;flex-direction:row}.bf-topbar [data-review-tool]>summary .bf-review-count{position:relative;top:auto;right:auto;box-shadow:none}.bf-topbar .bottifact-toolbar .bf-menu{left:8px;right:8px;width:auto}}
     @media(max-width:700px){.barra.navegacion-editorial.bf-topbar .procedencia{display:none}}
-    @media print{.bf-topbar-propia{display:none!important}.bf-con-barra body{padding-top:0}}
+    @media print{.bf-topbar-propia{display:none!important}}
     @media print{.bottifact-toolbar,.bf-controls-status,.bf-dock-tooltip{display:none!important}}
     `;
     document.head.append(style);
@@ -346,24 +345,20 @@
     shareMenu.d.classList.add("bf-share");
     // Tools live in a thin top bar that hides while reading down and returns on the way up.
     const header = document.querySelector("header.barra.navegacion-editorial");
-    const deck = !!document.querySelector("main[data-presentation]");
-    const top = header || make("div", null, "bf-topbar-propia");
+    // Raw, imported and slide documents keep their own layout: the tools float top right instead.
+    const top = header || make("div", null, "bf-topbar-propia bf-topbar-flotante");
     top.classList.add("bf-topbar");
-    if (deck && !header) top.classList.add("bf-topbar-flotante");
     const heading = document.querySelector("main h1") || document.querySelector("h1");
     let title = null;
-    if (!deck && heading && !top.querySelector(".navegacion-scroll")) {
+    if (header && heading && !header.querySelector(".navegacion-scroll")) {
       title = make("span", heading.textContent.trim(), "bf-topbar-titulo");
       title.setAttribute("aria-hidden", "true");
-      const mark = top.querySelector(".firma-editorial");
+      const mark = header.querySelector(".firma-editorial");
       if (mark) mark.after(title);
-      else top.append(title);
+      else header.append(title);
     }
     top.append(bar);
-    if (!header) {
-      document.body.prepend(top);
-      if (!deck) document.documentElement.classList.add("bf-con-barra");
-    }
+    if (!header) document.body.prepend(top);
     document.body.append(status);
     // ref is the turning point of the current scroll direction, so slow or smooth scrolls still count.
     let ref = scrollY;
