@@ -84,25 +84,39 @@
     .bf-topbar-propia.bf-topbar-flotante{inset:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) auto auto;height:auto;padding:4px;border:1px solid var(--linea,#d8d5ce);border-radius:12px;box-shadow:0 4px 18px #00000014}.bf-topbar-flotante.bf-oculta{transform:translateY(calc(-100% - 24px))}
     /* Room after the last line keeps the end of a document readable and its last sections reachable. */
     .bottifact-controls-ready body:has(>main.hoja){padding-bottom:calc(96px + env(safe-area-inset-bottom))}
-    .bf-topbar-titulo{flex:1;min-width:0;font:500 13px/1.3 var(--sans,system-ui);color:var(--tinta,#252322);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:0;transition:opacity 160ms}
-    .bf-topbar.bf-titulada .bf-topbar-titulo{opacity:1}.bf-topbar.bf-titulada .procedencia{visibility:hidden}
-    /* Thin, icon-only bar: 48px with the document header, 32px targets, no labels. */
-    .barra.capitulos.navegacion-editorial.bf-topbar{align-items:center;min-height:48px;padding-block:4px;gap:16px}
-    .barra.navegacion-editorial.bf-topbar .firma-editorial svg{width:24px;height:24px}.barra.navegacion-editorial.bf-topbar .firma-editorial>span{font-size:22px}
-    .barra.capitulos.navegacion-editorial.bf-topbar nav button{min-height:36px;padding-block:6px}
+    /* Thin bar in the manner of Claude's artifact header: mark, title and a "more" menu on the left, Compartir on the right. */
+    .barra.capitulos.navegacion-editorial.bf-topbar{align-items:center;min-height:44px;padding-block:0;gap:8px 16px}
+    .barra.capitulos.navegacion-editorial.bf-topbar-con-titulo{display:flex;gap:6px;padding-inline:max(16px,env(safe-area-inset-left)) max(16px,env(safe-area-inset-right))}
+    .bf-topbar-con-titulo>nav.bottifact-toolbar{display:contents}.bf-topbar-con-titulo>.procedencia{display:none}
+    .barra.navegacion-editorial.bf-topbar .firma-editorial{flex:none;align-items:center;margin-right:4px}
+    .barra.navegacion-editorial.bf-topbar .firma-editorial svg{width:18px;height:18px}.barra.navegacion-editorial.bf-topbar .firma-editorial img{width:auto;height:18px}.barra.navegacion-editorial.bf-topbar .firma-editorial>span{font-size:17px}
+    .bf-topbar-titulo{flex:0 1 auto;min-width:0;max-width:min(56vw,640px);font:400 14px/1.3 var(--sans,system-ui);color:var(--tinta,#252322);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .bf-topbar-con-titulo .bf-more{position:relative}.bf-topbar-con-titulo .bottifact-toolbar>details.bf-share{margin-left:auto}
     /* Title and provenance share one cell so swapping them never changes the bar height. */
     .barra.navegacion-editorial.bf-topbar>:is(.bf-topbar-titulo,.procedencia){grid-column:2;grid-row:1}.barra.navegacion-editorial.bf-topbar>.procedencia{justify-self:end}.barra.navegacion-editorial.bf-topbar>.bottifact-toolbar{grid-column:3;grid-row:1}
-    .bf-topbar nav.bottifact-toolbar{position:static;inset:auto;justify-self:end;margin:0 0 0 auto;width:auto;max-width:none;padding:0;gap:0;border:0;border-radius:0;background:transparent;box-shadow:none;isolation:auto}
+    .bf-topbar nav.bottifact-toolbar{position:static;inset:auto;justify-self:end;margin:0 0 0 auto;width:auto;max-width:none;padding:0;gap:4px;border:0;border-radius:0;background:transparent;box-shadow:none;isolation:auto}
     .bf-topbar nav.bottifact-toolbar::before{display:none}
     .bf-topbar .bottifact-toolbar>details+details{border:0;padding:0;margin:0}
-    .bf-topbar .bottifact-toolbar>details>summary,.bf-topbar .bottifact-toolbar .apariencia-menu>summary{position:relative;display:grid;place-items:center;width:32px;min-width:32px;height:32px;min-height:32px;padding:0;gap:0;flex-direction:row;border-radius:8px;color:var(--tinta-2,#625f5a);background:transparent}
-    .bf-topbar .bottifact-toolbar svg{width:18px;height:18px;stroke-width:1.6}
+    .bf-topbar .bottifact-toolbar>details>summary,.bf-topbar .bottifact-toolbar .apariencia-menu>summary{position:relative;display:grid;place-items:center;width:28px;min-width:28px;height:28px;min-height:28px;padding:0;gap:0;flex-direction:row;border-radius:6px;color:var(--tinta-2,#625f5a);background:transparent;box-shadow:none}
+    .bf-topbar .bottifact-toolbar svg{width:16px;height:16px;stroke-width:1.5}.bf-topbar .bf-more>summary svg{stroke-width:2.6}
+    .bf-topbar .bottifact-toolbar>.bf-share>summary{display:inline-flex;align-items:center;justify-content:center;gap:6px;width:auto;height:32px;min-height:32px;padding:0 10px;font:500 13px/1 var(--sans,system-ui)}
+    .bf-topbar .bf-tool-label{display:none}.bf-topbar .bf-share .bf-tool-label{display:inline;font:inherit}
+    @media(hover:hover){.bf-topbar .bottifact-toolbar>details>summary:hover{background:var(--panel,#edeae5);color:var(--tinta,#252322)}}
     .bf-topbar .bottifact-toolbar>details>summary.bf-tool-active,.bf-topbar .bottifact-toolbar>details[open]>summary{box-shadow:none;color:var(--tinta,#252322);background:var(--panel,#edeae5)}
-    .bf-topbar .bf-tool-label{display:none}
-    .bf-topbar [data-review-tool]>summary .bf-review-count{position:absolute;inset:3px 2px auto auto;order:0;min-width:14px;height:14px;padding:0 3px;border-radius:7px;font:600 9px/14px var(--sans,system-ui);box-shadow:0 0 0 2px var(--papel,#faf9f7)}
-    .bf-topbar .bottifact-toolbar .bf-menu{position:fixed;top:54px;bottom:auto;right:12px;left:auto;transform:none}
-    .bf-topbar-flotante .bottifact-toolbar .bf-menu{top:56px}
-    @media(max-width:600px){.bf-topbar .bottifact-toolbar>details>summary,.bf-topbar .bottifact-toolbar .apariencia-menu>summary{width:40px;min-width:40px;height:40px;min-height:40px}.bf-topbar .bottifact-toolbar .bf-menu{left:8px;right:8px;width:auto}}
+    /* The open-comment count is a dot; the number stays in the accessible name and tooltip. */
+    .bf-topbar [data-review-tool]>summary .bf-review-count{position:absolute;inset:3px 3px auto auto;width:7px;min-width:0;height:7px;padding:0;border-radius:50%;background:var(--marcador,var(--foco,#6865c8));color:transparent;font-size:0;overflow:hidden;box-shadow:0 0 0 2px var(--papel,#faf9f7)}
+    /* Preferences open from the "more" menu; the original trigger only anchors the panel under the bar. */
+    .bf-topbar nav.bottifact-toolbar>.apariencia-menu[data-apariencia-menu]>summary{position:absolute;left:16px;right:auto;bottom:0;width:1px;min-width:0;height:1px;min-height:0;padding:0;border:0;overflow:hidden;clip-path:inset(50%);pointer-events:none}
+    .bf-topbar-flotante nav.bottifact-toolbar>.apariencia-menu[data-apariencia-menu]>summary{left:auto;right:0}
+    .bf-topbar .bottifact-toolbar .bf-menu{position:fixed;top:50px;bottom:auto;right:12px;left:auto;transform:none;width:min(280px,calc(100vw - 24px));padding:6px;border-radius:12px}
+    .bf-topbar-con-titulo .bf-more>.bf-menu{position:absolute;top:calc(100% + 8px);left:-4px;right:auto}
+    .bf-topbar-flotante .bottifact-toolbar .bf-menu{top:62px}
+    .bf-topbar nav.bottifact-toolbar .bf-menu button{min-height:34px;padding:7px 10px;gap:10px;border-radius:7px;font:400 14px/1.35 var(--sans,system-ui);color:var(--tinta,#252322);white-space:normal;text-decoration:none}
+    .bf-topbar nav.bottifact-toolbar .bf-menu button:hover:not(:disabled){background:var(--panel,#edeae5);color:var(--tinta,#252322)}
+    .bf-topbar nav.bottifact-toolbar .bf-menu button svg{width:16px;height:16px;color:var(--tinta-2,#625f5a)}
+    .bf-topbar .bf-action-copy{gap:1px;font-weight:400}.bf-topbar .bf-action-copy small{font-size:11.5px}
+    .bf-menu-sep{height:1px;margin:5px 4px;background:var(--linea,#d8d5ce)}.bf-topbar .bottifact-toolbar .bf-menu p{margin:4px 10px 6px;font-size:11.5px}
+    @media(max-width:600px){.barra.capitulos.navegacion-editorial.bf-topbar-con-titulo{gap:2px;padding-inline:max(8px,env(safe-area-inset-left)) max(8px,env(safe-area-inset-right))}.bf-topbar .bottifact-toolbar>details>summary,.bf-topbar .bottifact-toolbar>.bf-share>summary{width:40px;min-width:40px;height:40px;min-height:40px;padding:0}.bf-topbar .bf-share .bf-tool-label{display:none}.bf-topbar .bottifact-toolbar .bf-menu,.bf-topbar-con-titulo .bf-more>.bf-menu{position:fixed;top:52px;left:8px;right:8px;width:auto}.bf-topbar nav.bottifact-toolbar .bf-menu button{min-height:44px}}
     @media(max-width:700px){.barra.navegacion-editorial.bf-topbar .procedencia{display:none}}
     @media print{.bf-topbar-propia{display:none!important}}
     @media print{.bottifact-toolbar,.bf-controls-status,.bf-dock-tooltip{display:none!important}}
@@ -142,7 +156,6 @@
       s.setAttribute("aria-label", label);
       s.append(svg(icon));
       const p = make("div", null, "bf-menu");
-      p.append(make("div", label, "bf-menu-heading"));
       d.append(s, p);
       bar.append(d);
       d.addEventListener("toggle", () => {
@@ -165,6 +178,7 @@
         "Gestionar artefacto": "settings",
         "Referencias y conexiones": "graph",
         "Buscar artefactos": "search",
+        Preferencias: "appearance",
         "Volver al inicio": "up",
         Imprimir: "print",
       };
@@ -201,7 +215,9 @@
       menu.p.append(b);
       return b;
     }
-    const reviewMenu = menu("Comentarios", "comment");
+    // Like Claude's artifact bar: comments and preferences live in one "more" menu; sharing stays visible.
+    const reviewMenu = menu("Más opciones", "more");
+    reviewMenu.d.classList.add("bf-more");
     reviewMenu.d.dataset.reviewTool = "";
     document.addEventListener("bottifact:review-mode", (event) => {
       reviewMenu.d
@@ -214,7 +230,9 @@
     function updateCount(count) {
       reviewCount.textContent = String(count);
       reviewCount.hidden = count === 0;
-      const label = "Comentarios · " + count + " abiertos";
+      const label = count
+        ? "Más opciones · " + count + (count === 1 ? " comentario abierto" : " comentarios abiertos")
+        : "Más opciones";
       reviewMenu.d.querySelector("summary").setAttribute("aria-label", label);
       reviewMenu.d.querySelector("summary").dataset.tooltip = label;
     }
@@ -263,12 +281,12 @@
         agent.hidden = !e.detail.open;
       });
     }
-    const contextHeading = make(
-      "div",
-      "Llevar la revisión a tu trabajo",
-      "bf-menu-heading",
-    );
-    reviewMenu.p.append(contextHeading);
+    const separator = () => {
+      const line = make("div", null, "bf-menu-sep");
+      line.setAttribute("aria-hidden", "true");
+      return line;
+    };
+    reviewMenu.p.append(separator());
     const bundle = action(reviewMenu, "Preparar contexto para IA", () => {
       if (bridge) return bridge.action("bundle");
       review?.querySelector("button:last-child")?.click();
@@ -328,15 +346,30 @@
         bridge.action("related"),
       );
     } else action(shareMenu, "Imprimir o guardar PDF", () => print());
+    let appearanceTrigger = null;
     if (appearance) {
       bar.append(appearance);
-      const trigger = appearance.querySelector("summary");
-      trigger.removeAttribute("title");
-      trigger.dataset.tooltip = "Preferencias";
-      trigger.setAttribute("aria-label", "Preferencias");
-      if (window.BottifactUI) trigger.replaceChildren(svg("appearance"));
+      appearanceTrigger = appearance.querySelector("summary");
+      appearanceTrigger.removeAttribute("title");
+      appearanceTrigger.setAttribute("aria-label", "Preferencias");
+      // The menu entry opens the panel; the original trigger stays only as its anchor.
+      appearanceTrigger.tabIndex = -1;
+      appearanceTrigger.setAttribute("aria-hidden", "true");
+      if (window.BottifactUI) appearanceTrigger.replaceChildren(svg("appearance"));
+      reviewMenu.p.append(separator());
+      action(reviewMenu, "Preferencias", () => {
+        appearance.open = true;
+        requestAnimationFrame(() =>
+          appearance
+            .querySelector(
+              '[data-preferencia-tab][aria-selected="true"],.apariencia-panel :is(button,input,select):not([disabled])',
+            )
+            ?.focus(),
+        );
+      });
     }
     for (const trigger of bar.querySelectorAll(":scope>details>summary")) {
+      if (trigger === appearanceTrigger) continue;
       trigger.append(
         make(
           "span",
@@ -346,6 +379,7 @@
       );
     }
     shareMenu.d.classList.add("bf-share");
+    delete shareMenu.d.querySelector("summary").dataset.tooltip;
     // Tools live in a thin top bar that hides while reading down and returns on the way up.
     const header = document.querySelector("header.barra.navegacion-editorial");
     // Raw, imported and slide documents keep their own layout: the tools float top right instead.
@@ -355,6 +389,7 @@
     let title = null;
     if (header && heading && !header.querySelector(".navegacion-scroll")) {
       title = make("span", heading.textContent.trim(), "bf-topbar-titulo");
+      header.classList.add("bf-topbar-con-titulo");
       title.setAttribute("aria-hidden", "true");
       const mark = header.querySelector(".firma-editorial");
       if (mark) mark.after(title);
@@ -368,11 +403,6 @@
     const place = () => {
       const y = scrollY,
         hidden = top.classList.contains("bf-oculta");
-      if (title)
-        top.classList.toggle(
-          "bf-titulada",
-          heading.getBoundingClientRect().bottom < top.offsetHeight,
-        );
       if (hidden ? y > ref : y < ref) ref = y;
       if (
         y < 120 ||
@@ -428,7 +458,7 @@
     };
     const showTip = (target, immediate = false) => {
       hideTip();
-      if (!target?.dataset.tooltip) return;
+      if (!target?.dataset.tooltip || target.parentElement?.open) return;
       tipTimer = setTimeout(
         () => {
           if (!target.isConnected) return;
@@ -466,12 +496,14 @@
     );
     bar.addEventListener("focusout", hideTip);
     bar.addEventListener("pointerdown", hideTip);
+    // An open menu already names itself; the tooltip would cover its first entry.
+    bar.addEventListener("toggle", hideTip, true);
     window.addEventListener("resize", hideTip);
     bar.addEventListener("keydown", (e) => {
       if (e.key === "Escape") hideTip();
       const controls = [
         ...bar.querySelectorAll(":scope>button,:scope>details>summary"),
-      ].filter((b) => !b.disabled && !b.hidden);
+      ].filter((b) => !b.disabled && !b.hidden && b !== appearanceTrigger);
       const index = controls.indexOf(e.target);
       if (index < 0) return;
       if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) {
@@ -495,7 +527,7 @@
       if (e.key === "Escape")
         for (const d of bar.querySelectorAll(":scope>details[open]")) {
           d.open = false;
-          d.querySelector("summary").focus();
+          (d === appearance ? reviewMenu.d : d).querySelector("summary").focus();
         }
     });
     let favorites = [];

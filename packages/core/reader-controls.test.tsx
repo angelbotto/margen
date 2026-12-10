@@ -52,14 +52,18 @@ it("keeps the existing appearance and review controls as the action owners", () 
   addNote.click();
   expect(click).toHaveBeenCalledOnce();
 });
-it("uses the actual comment icon for its badge and keeps exactly three named tools", () => {
+it("groups comments and preferences under one more menu and keeps sharing visible", () => {
  document.body.innerHTML='<details data-apariencia-menu><summary>Appearance</summary></details><div class="revision-barra"><button>Comment</button><button>9</button></div>';
  const icons:string[]=[];(window as any).BottifactUI={icon:(name:string)=>{icons.push(name);const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.dataset.icon=name;return svg;},decorate:()=>{}};
  window.eval(source);document.dispatchEvent(new Event('DOMContentLoaded'));
  const tools=[...document.querySelectorAll('.bottifact-toolbar>details>summary')];
- expect(tools.map(t=>t.querySelector('.bf-tool-label')?.textContent)).toEqual(['Comentarios','Compartir','Preferencias']);
- expect(tools[0].querySelector('svg')?.dataset.icon).toBe('comment');
+ expect(tools.map(t=>t.querySelector('.bf-tool-label')?.textContent)).toEqual(['Más opciones','Compartir',undefined]);
+ expect(tools[0].querySelector('svg')?.dataset.icon).toBe('more');
+ expect(tools[0].getAttribute('aria-label')).toBe('Más opciones · 9 comentarios abiertos');
  expect(tools[0].querySelector('.bf-review-count')?.textContent).toBe('9');
+ expect(tools[2].tabIndex).toBe(-1);
+ const labels=[...tools[0].parentElement!.querySelectorAll('.bf-menu button')].map(b=>b.getAttribute('aria-label'));
+ expect(labels).toContain('Añadir comentario');expect(labels.at(-1)).toBe('Preferencias');
  expect(document.querySelector('.bottifact-toolbar>button')).toBeNull();
  document.dispatchEvent(new CustomEvent('bottifact:review-mode',{detail:{active:true}}));
  expect(tools[0].classList.contains('bf-tool-active')).toBe(true);
@@ -85,7 +89,7 @@ it("moves between tools with arrow keys and exposes keyboard tooltip text", asyn
   first.focus();
   await vi.advanceTimersByTimeAsync(1);
   expect(document.querySelector('[role="tooltip"]')?.textContent).toBe(
-    "Comentarios · 0 abiertos",
+    "Más opciones",
   );
   first.dispatchEvent(
     new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }),
@@ -102,7 +106,7 @@ it("shows the open-thread count and removes the duplicated note and generic more
  expect(document.querySelector('.bf-review-count')?.textContent).toBe('3');
  document.dispatchEvent(new CustomEvent('bottifact:review-count',{detail:{open:5,total:8}}));
  expect(document.querySelector('.bf-review-count')?.textContent).toBe('5');
- expect(document.querySelector('summary[aria-label="Más opciones"]')).toBeNull();
+ expect(document.querySelector('summary[aria-label="Más opciones · 5 comentarios abiertos"]')).not.toBeNull();
  expect(document.querySelector('.bottifact-toolbar>button[aria-label="Añadir nota privada"]')).toBeNull();
 });
 it('counts authorized host threads even when a legacy artifact has no embedded review module',()=>{
@@ -134,4 +138,15 @@ it("hides empty badges and prevents deck navigation while editing feedback", () 
   window.removeEventListener('keydown',navigate);
   document.dispatchEvent(new CustomEvent('bottifact:review-count',{detail:{open:2}}));
   expect((document.querySelector('.bf-review-count') as HTMLElement).hidden).toBe(false);
+});
+
+it("opens preferences from the more menu and returns focus to it on Escape", () => {
+ document.body.innerHTML='<details data-apariencia-menu><summary>Appearance</summary><div class="apariencia-panel"><button>Tema</button></div></details>';
+ window.eval(source);document.dispatchEvent(new Event('DOMContentLoaded'));
+ const more=document.querySelector('.bf-more') as HTMLDetailsElement,appearance=document.querySelector('[data-apariencia-menu]') as HTMLDetailsElement;
+ more.open=true;
+ ([...more.querySelectorAll('.bf-menu button')].find(b=>b.getAttribute('aria-label')==='Preferencias') as HTMLElement).click();
+ expect(more.open).toBe(false);expect(appearance.open).toBe(true);
+ appearance.querySelector('button')!.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+ expect(appearance.open).toBe(false);expect(document.activeElement).toBe(more.querySelector('summary'));
 });

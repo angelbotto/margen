@@ -9,7 +9,7 @@
 
 ## Unreleased — Comments in place
 
-- Slim the top bar to 48px with icon-only 32px tools (no labels, no filled Share) and simpler comment, share and preferences icons; the open-comment count is a small corner badge.
+- Slim the top bar to 44px in the manner of Claude's artifact header: mark, document title and a "more" menu on the left (comments and preferences, with the open-comment count as a dot), a ghost Compartir on the right, 16px line icons and 40px targets on phones. The base header is already 44px before the controls mount, so the index mask and the reader actions no longer shift.
 - Move Comments, Share and Preferences from the bottom-centre dock to a thin top bar that hides while you read down and returns when you scroll up. It joins the document header, shows the title once the heading scrolls away, highlights Share and opens menus downward. Mobile shows icons only. Raw or imported HTML and presentations keep their own layout, with the tools floating top right.
 - Comment in place: press C to comment on the selection or pick a point, write in a one-line composer (Enter sends) and read each thread in a popover beside its pin instead of a side panel. Reply, edit your own comments, archive and mark threads Done there; Done threads disappear until you choose to show them.
 - Walk open threads with J/K, highlight quoted text without changing the document, and preview a thread on hover.
