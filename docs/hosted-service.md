@@ -126,3 +126,17 @@ The installer page separates three decisions: OS/terminal, local agents, and the
 Select one or more agents. The command passes `--agents codex,claude,hermes` to the Python updater (a subset is accepted), or `-Agents 'codex,hermes'` to PowerShell. Only selected integrations are created. `margen update` remembers that selection, including scheduled updates. A first CLI install without a selection preserves the historical default of all three agents. Existing integrations are not removed when deselected; select all agents you want to keep updated. Independent skill folders remain untouched. This installs the Margen skill, not the agent application.
 
 Installing does not authenticate or transfer ownership. Sign in to the portal with your own Google account or verified email, open **Connect an agent**, and create a personal token with a recognizable device label. Run the displayed connection command locally: it checks your verified email against the token's account and asks for the secret through a hidden terminal prompt. Never put the token in an agent chat or an artifact. A connection is shared by agents running under the same local OS user; a different person must connect their own account. `margen status` verifies the connection. Choosing an agent or a company theme does not change ownership or access permissions.
+
+## Operator: error reporting, access log and caching
+
+The NAS deployment (`portal/compose.yaml`) reads `/volume1/docker/bottifact/config.env` for both the portal and the worker. Errors go to GlitchTip project `botto/margen` at `https://errors.botto.is`; its DSN lives in Infisical as `GLITCHTIP_DSN_MARGEN` (Homelab/prod). Write it into the env file on the NAS without echoing it:
+
+```bash
+printf 'MARGEN_SENTRY_DSN=%s\n' "$(secret GLITCHTIP_DSN_MARGEN)" | ssh namakarius 'cat >> /volume1/docker/bottifact/config.env'
+```
+
+Then recreate both containers. Without `MARGEN_SENTRY_DSN` nothing is reported. Reports never include identities, cookies, request bodies or local variables; 4xx responses are not reported. `MARGEN_ENVIRONMENT` (default `production`) separates other installations.
+
+`MARGEN_ACCESS_LOG=1` (set in the image) writes one JSON line per request to stdout: time, method, route template, status and milliseconds. No paths, IDs, addresses or identities; read it with `docker logs bottifact-portal`.
+
+Caching: pages link `/static/*` with `?v=<content hash>`, served `public, max-age=31536000, immutable`; the same file without a matching `v` is `public, no-cache`. `/api/artifacts/{id}/render` is `private, no-cache` with an ETag, so a reader revalidates and gets 304 after the permission check. Everything else stays `private, no-store`. Request telemetry is buffered in memory and written in batches (every 200 requests or 10 seconds, and on shutdown).
