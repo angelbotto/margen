@@ -280,7 +280,7 @@ body[data-view="work"] :is(#context-tools, #browse-bar, .category-nav) {
 .brain-lenses [aria-pressed="true"] {
   background: var(--wash);
   color: var(--ink);
-  box-shadow: 0 1px 3px #0001;
+  box-shadow: 0 1px 3px color-mix(in srgb,var(--sombra-tinta) 6.7%,transparent);
 }
 .brain-map .atlas-toolbar {
   display: flex;
@@ -606,13 +606,13 @@ body[data-view="work"] :is(#context-tools, #browse-bar, .category-nav) {
   min-height: 40px;
 }
 .brain-map .kind-decision {
-  --node: oklch(68% 0.13 155);
+  --node: var(--serie-1);
 }
 .brain-map .kind-claim {
-  --node: oklch(73% 0.12 70);
+  --node: var(--serie-3);
 }
 .brain-map .kind-session {
-  --node: oklch(70% 0.12 260);
+  --node: var(--serie-4);
 }
 .portal-app[data-view="brain"] .heading {
   padding-top: 20px;
@@ -719,22 +719,22 @@ body[data-view="work"] :is(#context-tools, #browse-bar, .category-nav) {
   cursor: pointer;
 }
 .brain-map .atlas-node.kind-decision circle {
-  fill: oklch(68% 0.13 155);
+  fill: var(--serie-1);
 }
 .brain-map .atlas-node.kind-claim circle {
-  fill: oklch(73% 0.12 70);
+  fill: var(--serie-3);
 }
 .brain-map .atlas-node.kind-session circle {
-  fill: oklch(70% 0.12 260);
+  fill: var(--serie-4);
 }
 .brain-map .atlas-legend .kind-decision::before {
-  background: oklch(68% 0.13 155);
+  background: var(--serie-1);
 }
 .brain-map .atlas-legend .kind-claim::before {
-  background: oklch(73% 0.12 70);
+  background: var(--serie-3);
 }
 .brain-map .atlas-legend .kind-session::before {
-  background: oklch(70% 0.12 260);
+  background: var(--serie-4);
 }
 @media (max-width: 540px) {
   .known-entities {
@@ -811,7 +811,7 @@ body[data-view="work"] :is(#context-tools, #browse-bar, .category-nav) {
   border: 1px solid var(--line);
   background: var(--panel);
   border-radius: 12px;
-  box-shadow: 0 8px 28px #0002;
+  box-shadow: 0 8px 28px color-mix(in srgb,var(--sombra-tinta) 13.3%,transparent);
   display: grid;
   gap: 14px;
 }
@@ -924,7 +924,7 @@ body[data-view="work"] :is(#context-tools, #browse-bar, .category-nav) {
 .portal-app .nav-group summary, .portal-app .sidebar-facets summary { cursor: pointer; border-radius: 6px; }
 .portal-app .nav-group summary:hover, .portal-app .sidebar-facets summary:hover { background: var(--wash); color: var(--ink); }
 .portal-app .tabs[data-organized] [data-view] { margin: 0; border: 0; border-radius: 8px; padding: 9px 10px; width: 100%; }
-.portal-app .tabs[data-organized] [data-view].active { box-shadow: inset 0 0 0 1px var(--line), 0 1px 3px #00000008; }
+.portal-app .tabs[data-organized] [data-view].active { box-shadow: inset 0 0 0 1px var(--line), 0 1px 3px color-mix(in srgb,var(--sombra-tinta) 3.1%,transparent); }
 .portal-app .tabs[data-organized] .sidebar-facets { order: 0; margin: 0; padding: 0; border: 0; }
 .portal-app .sidebar-facets .nav-count { float: right; font-variant-numeric: tabular-nums; opacity: .7; }
 .portal-app .sidebar-facets input { width: calc(100% - 12px); margin: 6px; font-size: 12px; background: transparent; padding: 7px 9px; }

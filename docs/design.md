@@ -3,9 +3,27 @@
 Creators browse documents and revisions throughout a working day on desktop and mobile. The interface follows their light/dark preference; previews retain the document's identity.
 
 ## Visual language
-The administrator uses Geist, 11–13 px labels, 15 px card headings and 28 px page headings. Instrument Serif is reserved for the wordmark. Warm OKLCH neutrals and a terracotta accent are defined in `portal/static/library.css`. Use a second surface for navigation and selection, subtle 1 px borders, 8 px controls and 14–16 px floating panels.
+The administrator uses Geist, 11–13 px labels, 15 px card headings and 28 px page headings. Instrument Serif is reserved for the wordmark. Colors come from the shared tokens below. Use a second surface for navigation and selection, subtle 1 px borders, 8 px controls and 14–16 px floating panels.
 
 The reader inherits document tokens. Its three-tool dock contains Comments with the count on its speech bubble, Share, and Preferences, in that order. See [reader controls](reader-controls.md) for contextual actions and point anchoring. Comments use a compact writing surface with author, privacy and send; optional type, session and anchor context are disclosed. Appearance uses a 400 px panel with a searchable single-column theme list, independent mode control and separate typography/sound tabs.
+
+## Tokens
+
+`packages/core/styles/tokens.css` is the single source for the portal and the documents. `scripts/build.py` copies the whole file to `portal/static/tokens.css` (loaded before `style.css`) and inserts its shared part into `artifact.css` (`/* TOKENS START */`) and into `portal/static/review-additions.css`, so documents published before the tokens existed also get them when hosted.
+
+| Layer | Tokens | Where it is defined |
+|---|---|---|
+| Palette | `--papel`, `--panel`, `--panel-2`, `--tinta`, `--tinta-2`, `--tinta-3`, `--linea`, `--linea-fuerte`, `--naranja`, `--verde`, `--rojo`, `--azul` (each with `-suave`), `--marcador`, `--foco`, `--grafica-1..5` | Documents: `artifact.css` and every theme/brand. Portal: the PORTAL section of `tokens.css` (`:root` light, `:root[data-dark]` dark), plus `--superficie` (raised surface) and `--lateral` (navigation surface). |
+| Semantic | `--acento`, `--peligro`, `--exito`, `--info`, `--aviso` (each with `-suave` except `--aviso`), `--serie-1..5` | Shared section. Derived from the palette with `var()`, so they follow any theme, mode or brand without redefinition. |
+| Depth | `--sombra-tinta`, `--sombra-1..3`, `--velo` | Shared section. Shadows and backdrops mix `--sombra-tinta` with transparency. |
+| Type | `--t-xs..--t-xl`, `--peso-normal/medio/fuerte` | Shared section. See Typography. |
+
+Rules:
+
+- Color literals (hex, `rgb()`, `oklch()`…) only appear as values of custom properties (`--name: value`). Everything else uses `var(--token)`, `color-mix()` over tokens, or `black` inside masks. `packages/core/design-tokens.test.tsx` enforces this in CSS and in interface scripts; runtime `setProperty('--token', …)` is allowed.
+- Do not add literal fallbacks such as `var(--tinta,#222)`: the tokens exist everywhere a component runs.
+- Prefer semantic tokens in new code (`--peligro`, not `--rojo`). The portal's historical names (`--bg`, `--ink`, `--muted`, `--line`, `--wash`, `--accent`, `--sidebar`) are aliases kept for existing CSS.
+- A theme or brand customizes Margen by redefining palette tokens; semantic, depth and type tokens adapt on their own. That is the extension point for reader preferences and brand freedom.
 
 ## Composition
 Desktop navigation is 226 px; below 850 px it becomes horizontally scrollable. Gallery, list and table share library search and permissions. Knowledge graph, Visits and My work are dedicated destinations with project scoping. Wide tables scroll locally. Group related table actions in one perimeter; keep their names. Do not place creator management inside shared document content.

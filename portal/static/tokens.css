@@ -1,0 +1,97 @@
+/* Margen · tokens compartidos por el portal y los documentos.
+   Fuente única. scripts/build.py copia el archivo completo a portal/static/tokens.css
+   e inserta solo la parte COMPARTIDA en artifact.css. Nombres y reglas: docs/design.md.
+   Los colores literales solo viven en definiciones de tokens (--nombre: valor);
+   packages/core/tokens.test.ts rechaza cualquier otro. */
+
+/* COMPARTIDOS START */
+:root {
+  /* Semánticos. Derivan de la paleta del tema activo, así siguen a cualquier tema o marca. */
+  --acento: var(--naranja);
+  --acento-suave: var(--naranja-suave);
+  --peligro: var(--rojo);
+  --peligro-suave: var(--rojo-suave);
+  --exito: var(--verde);
+  --exito-suave: var(--verde-suave);
+  --info: var(--azul);
+  --info-suave: var(--azul-suave);
+  --aviso: var(--marcador);
+  --serie-1: var(--grafica-1);
+  --serie-2: var(--grafica-2);
+  --serie-3: var(--grafica-3);
+  --serie-4: var(--grafica-4);
+  --serie-5: var(--grafica-5, var(--grafica-1));
+
+  /* Profundidad. Una sola tinta de sombra; la intensidad sube por nivel. */
+  --sombra-tinta: #000;
+  --sombra-1: 0 1px 2px color-mix(in srgb, var(--sombra-tinta) 6%, transparent);
+  --sombra-2: 0 8px 28px color-mix(in srgb, var(--sombra-tinta) 12%, transparent);
+  --sombra-3: 0 24px 80px color-mix(in srgb, var(--sombra-tinta) 20%, transparent);
+  --velo: color-mix(in srgb, var(--sombra-tinta) 40%, transparent);
+
+  /* Escala tipográfica corta: seis pasos, nada por debajo de 11 px. */
+  --t-xs: 11px;
+  --t-sm: 12px;
+  --t-base: 13px;
+  --t-md: 15px;
+  --t-lg: 20px;
+  --t-xl: clamp(28px, 3.2vw, 40px);
+  --peso-normal: 400;
+  --peso-medio: 500;
+  --peso-fuerte: 600;
+}
+/* COMPARTIDOS END */
+
+/* PORTAL START */
+/* Paleta de la interfaz del portal. Usa los mismos nombres que la paleta del lector
+   (--papel, --tinta, --linea, --naranja…) para que los componentes del documento que
+   viven en el portal lean colores coherentes sin respaldos fijos. */
+:root {
+  color-scheme: light;
+  --papel: oklch(98% .004 80);
+  --superficie: oklch(99.3% .003 80);
+  --panel: var(--superficie);
+  --panel-2: oklch(95% .006 75);
+  --lateral: oklch(96% .006 75);
+  --tinta: oklch(25% .008 70);
+  --tinta-2: oklch(50% .009 70);
+  --tinta-3: oklch(56% .009 70);
+  --linea: oklch(88% .008 75);
+  --linea-fuerte: oklch(70% .01 75);
+  --naranja: #a13f19; --naranja-suave: #f8e5da;
+  --verde: #4a6037; --verde-suave: #eaf0e2;
+  --rojo: #a3443c; --rojo-suave: #f8e7e4;
+  --azul: #485c8a; --azul-suave: #e8edf5;
+  --marcador: #bc542b;
+  --foco: #a13f19;
+  /* Series del grafo y de las gráficas del portal: tonos medios legibles en claro y oscuro. */
+  --grafica-1: #619790; --grafica-2: #8a7ab3; --grafica-3: #bb9957; --grafica-4: #7095b2; --grafica-5: #b67f90;
+
+  /* Alias históricos del portal. Código nuevo: usa los nombres de arriba. */
+  --bg: var(--papel);
+  --ink: var(--tinta);
+  --muted: var(--tinta-2);
+  --line: var(--linea);
+  --wash: var(--panel-2);
+  --accent: var(--acento);
+  --sidebar: var(--lateral);
+}
+:root[data-dark] {
+  color-scheme: dark;
+  --papel: oklch(20% .006 70);
+  --superficie: oklch(23% .007 70);
+  --panel-2: oklch(27% .009 75);
+  --lateral: oklch(18% .006 70);
+  --tinta: oklch(93% .008 80);
+  --tinta-2: oklch(70% .012 75);
+  --tinta-3: oklch(66% .012 75);
+  --linea: oklch(33% .009 75);
+  --linea-fuerte: oklch(48% .01 75);
+  --naranja: #f1b798; --naranja-suave: #302018;
+  --verde: #b0b9a0; --verde-suave: #242b1e;
+  --rojo: #e8bdb8; --rojo-suave: #31201e;
+  --azul: #c1c8dd; --azul-suave: #252935;
+  --marcador: #f1733d;
+  --foco: #f1733d;
+}
+/* PORTAL END */

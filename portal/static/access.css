@@ -50,7 +50,7 @@
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 5px 5px 16px 5px;
-  box-shadow: 0 8px 24px #00000005;
+  box-shadow: 0 8px 24px color-mix(in srgb,var(--sombra-tinta) 2%,transparent);
   transform: rotate(-2deg);
 }
 .access-paper-top {
@@ -98,7 +98,7 @@
   border-radius: 12px 12px 12px 3px;
   font: 11px var(--sans);
   transform: rotate(2deg);
-  box-shadow: 0 4px 14px #00000006;
+  box-shadow: 0 4px 14px color-mix(in srgb,var(--sombra-tinta) 2.4%,transparent);
 }
 .access-note-dot {
   width: 6px;
@@ -119,8 +119,8 @@
   background: var(--panel);
   padding: 32px;
   box-shadow:
-    0 4px 8px #00000002,
-    0 24px 64px -32px #00000024;
+    0 4px 8px color-mix(in srgb,var(--sombra-tinta) 0.8%,transparent),
+    0 24px 64px -32px color-mix(in srgb,var(--sombra-tinta) 14.1%,transparent);
 }
 .access-symbol {
   display: grid;
@@ -192,7 +192,7 @@
   border: 1px solid var(--line);
   border-radius: 9px;
   font-size: 16px;
-  box-shadow: 0 1px 2px #00000003 inset;
+  box-shadow: 0 1px 2px color-mix(in srgb,var(--sombra-tinta) 1.2%,transparent) inset;
 }
 .login-page .login-card input::placeholder {
   color: var(--muted);
@@ -207,7 +207,7 @@
   background: var(--ink);
   color: var(--bg);
   border-color: transparent;
-  box-shadow: 0 1px 2px #0002;
+  box-shadow: 0 1px 2px color-mix(in srgb,var(--sombra-tinta) 13.3%,transparent);
 }
 .login-page .login-card .primary:hover,
 .access-actions .primary:hover {
