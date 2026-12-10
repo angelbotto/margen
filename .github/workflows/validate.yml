@@ -91,7 +91,6 @@ jobs:
       matrix:
         include:
           - suite: shell
-            browsers: chromium
             poppler: true
             run: |
               python scripts/test_community_marketplace.py
@@ -102,7 +101,6 @@ jobs:
               retry python review/reader-actions-review/check_delta.py --browsers chromium --out /tmp/margen-reader-actions-ci
               python scripts/test_contract_footer.py
           - suite: editorial
-            browsers: chromium
             run: |
               python scripts/test_editorial_flow.py
               python scripts/test_narrative_tables.py
@@ -115,7 +113,6 @@ jobs:
               python scripts/test_chart_edges.py
               python review/atlas-ui-runtime/test_defects.py
           - suite: atlas-chromium
-            browsers: chromium
             run: |
               python tests/evidence/atlas-media-intent-2026-10-22/media_intent_browser.py . /tmp/media-intent-ci /tmp/media-intent-shots chromium
               python tests/evidence/atlas-final-delta-20261022/media_doubleclick_browser.py . /tmp/media-repeat-ci chromium
@@ -123,7 +120,6 @@ jobs:
               python scripts/check_component_atlas.py --html /tmp/margen-atlas-ci/atlas.html --coverage /tmp/margen-atlas-ci/coverage.json --output /tmp/margen-atlas-ci/chromium --browser chromium
               python scripts/check_charts_atlas.py /tmp/margen-atlas-ci/atlas.html /tmp/margen-atlas-ci/charts.json
           - suite: webkit-runtime
-            browsers: webkit
             poppler: true
             run: |
               MARGEN_BROWSER=webkit python scripts/test_upload_browser.py
@@ -131,7 +127,6 @@ jobs:
               MARGEN_BROWSER=webkit python scripts/test_deferred_runtime.py
               MARGEN_BROWSER=webkit python review/atlas-ui-runtime/test_defects.py
           - suite: webkit-atlas
-            browsers: webkit
             run: |
               python tests/evidence/atlas-media-intent-2026-10-22/media_intent_browser.py . /tmp/media-intent-ci /tmp/media-intent-shots webkit
               python tests/evidence/atlas-final-delta-20261022/media_doubleclick_browser.py . /tmp/media-repeat-ci webkit
@@ -147,12 +142,13 @@ jobs:
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-1.58.0-${{ matrix.browsers }}-${{ runner.os }}
+          key: playwright-1.58.0-${{ runner.os }}
       - name: Install browser and portal test dependencies
         run: |
           pip install playwright==1.58.0 httpx==0.28.1
           pip install --require-hashes -r portal/requirements.lock
-          python -m playwright install --with-deps ${{ matrix.browsers }}
+          # Several suites launch both engines (harness in Chromium, checks in WebKit and vice versa).
+          python -m playwright install --with-deps chromium webkit
       - name: Install poppler
         if: matrix.poppler
         run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends poppler-utils
