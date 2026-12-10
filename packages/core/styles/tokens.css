@@ -35,7 +35,7 @@
   --t-base: 13px;
   --t-md: 15px;
   --t-lg: 20px;
-  --t-xl: clamp(28px, 3.2vw, 40px);
+  --t-xl: clamp(26px, 2.4vw, 34px);
   --peso-normal: 400;
   --peso-medio: 500;
   --peso-fuerte: 600;

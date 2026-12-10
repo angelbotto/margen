@@ -13,7 +13,7 @@
   margin-bottom: 24px;
 }
 #share-form h2 {
-  font: 500 22px/1.2 var(--sans);
+  font: 500 var(--t-lg)/1.2 var(--sans);
   letter-spacing: -0.04em;
 }
 #share-form fieldset {
@@ -26,11 +26,11 @@
 }
 #share-form legend {
   padding: 0 6px;
-  font-size: 12px;
-  font-weight: 600;
+  font-size: var(--t-sm);
+  font-weight: 500;
 }
 #share-form .muted {
-  font-size: 12px;
+  font-size: var(--t-sm);
   line-height: 1.6;
   color: var(--muted);
 }
@@ -45,7 +45,7 @@
 #share-form .grant > span {
   min-width: 0;
   overflow-wrap: anywhere;
-  font-size: 13px;
+  font-size: var(--t-base);
 }
 #share-form .invite {
   display: grid;
@@ -72,7 +72,7 @@
   display: none;
 }
 #share-form .access-summary {
-  font-size: 12px;
+  font-size: var(--t-sm);
   line-height: 1.6;
 }
 #share-form .dialog-actions {
@@ -94,7 +94,7 @@
   #share-form .invite input {
     grid-column: 1 / -1;
     width: 100%;
-    font-size: 16px;
+    font-size: var(--t-md);
   }
   #share-form button,
   #share-form select {
@@ -111,7 +111,7 @@
 
 #share-form .sharing-review-options {
   margin: 20px 0;
-  font-size: 12px;
+  font-size: var(--t-sm);
 }
 #share-form .sharing-review-options summary {
   cursor: pointer;

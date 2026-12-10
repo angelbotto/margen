@@ -4,15 +4,15 @@
   padding-top: 30px;
 }
 .portal-app .heading h1 {
-  font: 600 28px/1.2 var(--sans);
+  font: 500 var(--t-xl)/1.2 var(--sans);
   letter-spacing: -0.035em;
 }
 .portal-app .heading .eyebrow {
-  font-size: 10px;
+  font-size: var(--t-xs);
   letter-spacing: 0.1em;
 }
 .portal-app .heading .lede {
-  font-size: 13px;
+  font-size: var(--t-base);
   margin-top: 8px;
 }
 .portal-app .tabs::before {
@@ -44,8 +44,8 @@
   place-items: center;
   border: 1px solid var(--line);
   border-radius: 6px;
-  font-size: 9px;
-  font-weight: 600;
+  font-size: var(--t-xs);
+  font-weight: 500;
   text-transform: uppercase;
   color: var(--ink);
   background: var(--panel);
@@ -79,11 +79,11 @@
   border: 0;
 }
 .portal-app .overview dd {
-  font: 600 22px/1.4 var(--sans);
+  font: 500 var(--t-lg)/1.4 var(--sans);
   letter-spacing: -0.03em;
 }
 .portal-app .overview dt {
-  font-size: 11px;
+  font-size: var(--t-xs);
 }
 .portal-app .overview a {
   color: inherit;
@@ -115,7 +115,7 @@ body[data-view="work"] :is(#context-tools, #browse-bar, .category-nav) {
 .workspace-scope label {
   display: grid;
   gap: 6px;
-  font-size: 11px;
+  font-size: var(--t-xs);
   color: var(--muted);
 }
 .workspace-scope select {
@@ -125,20 +125,20 @@ body[data-view="work"] :is(#context-tools, #browse-bar, .category-nav) {
   border-radius: 8px;
   min-height: 38px;
   padding: 8px 30px 8px 11px;
-  font: 13px var(--sans);
+  font: var(--t-base) var(--sans);
   color: var(--ink);
 }
 .workspace-scope > a {
   margin-left: auto;
-  font-size: 12px;
+  font-size: var(--t-sm);
   padding: 10px 0;
 }
 .workspace-scope button {
-  font-size: 12px;
+  font-size: var(--t-sm);
 }
 .workspace-measurement {
   position: relative;
-  font-size: 12px;
+  font-size: var(--t-sm);
 }
 .workspace-measurement summary {
   padding: 10px;
@@ -160,23 +160,23 @@ body[data-view="work"] :is(#context-tools, #browse-bar, .category-nav) {
   gap: 6px;
 }
 .workspace-summary dt {
-  font-size: 12px;
+  font-size: var(--t-sm);
   color: var(--muted);
 }
 .workspace-summary dd {
   margin: 0;
-  font-size: 26px;
-  font-weight: 600;
+  font-size: var(--t-xl);
+  font-weight: 500;
   letter-spacing: -0.04em;
   font-variant-numeric: tabular-nums;
 }
 .workspace-surface h2 {
-  font: 600 16px/1.4 var(--sans);
+  font: 500 var(--t-md)/1.4 var(--sans);
   letter-spacing: -0.02em;
   margin: 8px 0;
 }
 .workspace-surface p {
-  font-size: 13px;
+  font-size: var(--t-base);
   line-height: 1.6;
 }
 .workspace-empty {
@@ -199,7 +199,7 @@ body[data-view="work"] :is(#context-tools, #browse-bar, .category-nav) {
   fill: var(--accent);
 }
 .visits-chart details {
-  font-size: 12px;
+  font-size: var(--t-sm);
 }
 .visits-days {
   display: grid;
@@ -222,7 +222,7 @@ body[data-view="work"] :is(#context-tools, #browse-bar, .category-nav) {
   border-bottom: 1px solid var(--line);
 }
 .visits-row a {
-  font-size: 13px;
+  font-size: var(--t-base);
   font-weight: 500;
   text-decoration: none;
 }
@@ -230,7 +230,7 @@ body[data-view="work"] :is(#context-tools, #browse-bar, .category-nav) {
   display: block;
   margin-top: 5px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--t-xs);
 }
 .visits-row strong {
   text-align: right;
@@ -271,7 +271,7 @@ body[data-view="work"] :is(#context-tools, #browse-bar, .category-nav) {
   background: var(--panel);
 }
 .brain-lenses button {
-  font-size: 12px;
+  font-size: var(--t-sm);
   min-height: 34px;
   border: 0;
   background: transparent;
@@ -293,7 +293,7 @@ body[data-view="work"] :is(#context-tools, #browse-bar, .category-nav) {
   border-radius: 12px 12px 0 0;
 }
 .brain-map .atlas-toolbar label {
-  font-size: 11px;
+  font-size: var(--t-xs);
   min-width: 0;
 }
 .brain-map .atlas-toolbar input[type="search"] {
@@ -330,11 +330,11 @@ body[data-view="work"] :is(#context-tools, #browse-bar, .category-nav) {
   max-height: 680px;
 }
 .brain-map .atlas-inspector h2 {
-  font-size: 18px;
+  font-size: var(--t-lg);
   overflow-wrap: anywhere;
 }
 .brain-map .atlas-inspector h3 {
-  font: 600 11px var(--sans);
+  font: 500 var(--t-xs) var(--sans);
   text-transform: uppercase;
   letter-spacing: 0.07em;
   margin-top: 24px;
@@ -353,18 +353,18 @@ body[data-view="work"] :is(#context-tools, #browse-bar, .category-nav) {
   text-align: left;
 }
 .brain-map .atlas-related strong {
-  font-size: 12px;
+  font-size: var(--t-sm);
 }
 .brain-map .atlas-related span {
-  font-size: 11px;
+  font-size: var(--t-xs);
   color: var(--muted);
 }
 .brain-map .atlas-status {
-  font-size: 11px;
+  font-size: var(--t-xs);
   color: var(--muted);
 }
 .brain-map .atlas-legend {
-  font-size: 10px;
+  font-size: var(--t-xs);
   margin-bottom: 12px;
 }
 .workspace-surface .creator-layout {
@@ -394,7 +394,7 @@ body[data-view="work"] :is(#context-tools, #browse-bar, .category-nav) {
   justify-content: flex-end;
 }
 .portal-app #context-tools button {
-  font-size: 11px;
+  font-size: var(--t-xs);
 }
 .portal-app .tools .search {
   background: var(--panel);
@@ -464,10 +464,10 @@ body[data-view="work"] :is(#context-tools, #browse-bar, .category-nav) {
     gap: 22px;
   }
   .workspace-summary dd {
-    font-size: 23px;
+    font-size: var(--t-lg);
   }
   .workspace-summary dt {
-    font-size: 10px;
+    font-size: var(--t-xs);
   }
   .visits-chart {
     padding: 15px;
@@ -495,7 +495,7 @@ body[data-view="work"] :is(#context-tools, #browse-bar, .category-nav) {
   .brain-map .atlas-toolbar input,
   .brain-map .atlas-toolbar select {
     width: 100%;
-    font-size: 16px;
+    font-size: var(--t-md);
   }
   .brain-map .atlas-canvas > svg {
     min-height: 310px;
@@ -504,7 +504,7 @@ body[data-view="work"] :is(#context-tools, #browse-bar, .category-nav) {
     min-height: 44px;
   }
   .portal-app .heading h1 {
-    font-size: 24px;
+    font-size: var(--t-lg);
   }
   .portal-app .heading .lede {
     max-width: 35ch;
@@ -527,12 +527,12 @@ body[data-view="work"] :is(#context-tools, #browse-bar, .category-nav) {
 }
 .context-composer .bundle-count {
   flex: 1;
-  font-size: 12px;
+  font-size: var(--t-sm);
   color: var(--muted);
   margin: 0;
 }
 .context-composer .bundle-selection button {
-  font-size: 11px;
+  font-size: var(--t-xs);
   min-height: 30px;
   padding: 5px 8px;
   background: transparent;
@@ -560,20 +560,20 @@ body[data-view="work"] :is(#context-tools, #browse-bar, .category-nav) {
   background: var(--wash);
 }
 .context-composer .bundle-thread strong {
-  font-size: 12px;
+  font-size: var(--t-sm);
 }
 .context-composer .bundle-thread small {
   display: block;
-  font-size: 10px;
+  font-size: var(--t-xs);
   color: var(--muted);
   margin-top: 4px;
 }
 .context-composer .bundle-thread p {
-  font-size: 13px;
+  font-size: var(--t-base);
   margin: 8px 0;
 }
 .context-composer .bundle-thread blockquote {
-  font-size: 11px;
+  font-size: var(--t-xs);
   color: var(--muted);
   margin: 6px 0;
   padding: 0;
@@ -583,13 +583,13 @@ body[data-view="work"] :is(#context-tools, #browse-bar, .category-nav) {
 }
 .context-composer .bundle-preview {
   margin: 15px 0;
-  font-size: 12px;
+  font-size: var(--t-sm);
 }
 .context-composer .bundle-preview textarea {
   width: 100%;
   margin: 12px 0;
   min-height: 240px;
-  font: 12px/1.65 var(--sans);
+  font: var(--t-sm)/1.65 var(--sans);
 }
 .context-composer .workbench-body > footer {
   position: sticky;
@@ -651,7 +651,7 @@ body[data-view="work"] :is(#context-tools, #browse-bar, .category-nav) {
   padding-bottom: 16px;
 }
 .command-palette .context-actions button {
-  font-size: 11px;
+  font-size: var(--t-xs);
   background: var(--wash);
   border: 0;
 }
@@ -679,14 +679,14 @@ body[data-view="work"] :is(#context-tools, #browse-bar, .category-nav) {
   background: var(--wash);
 }
 .command-results strong {
-  font: 500 14px var(--sans);
+  font: 500 var(--t-md) var(--sans);
 }
 .command-results small {
-  font: 11px var(--sans);
+  font: var(--t-xs) var(--sans);
   color: var(--muted);
 }
 .command-results span {
-  font: 12px/1.5 var(--sans);
+  font: var(--t-sm)/1.5 var(--sans);
   color: var(--muted);
 }
 .known-entities {
@@ -696,22 +696,22 @@ body[data-view="work"] :is(#context-tools, #browse-bar, .category-nav) {
   margin: 18px 0;
 }
 .known-entities h3 {
-  font: 600 12px var(--sans);
+  font: 500 var(--t-sm) var(--sans);
 }
 .known-entities details {
   padding: 10px 0;
   border-bottom: 1px solid var(--line);
-  font-size: 13px;
+  font-size: var(--t-base);
 }
 .known-entities details p {
-  font-size: 11px;
+  font-size: var(--t-xs);
   color: var(--muted);
 }
 .known-entities details button {
   width: 100%;
   text-align: left;
   justify-content: start;
-  font-size: 12px;
+  font-size: var(--t-sm);
   background: transparent;
   border: 0;
 }
@@ -745,14 +745,14 @@ body[data-view="work"] :is(#context-tools, #browse-bar, .category-nav) {
   }
 }
 .atlas-properties {
-  font-size: 12px;
+  font-size: var(--t-sm);
   display: grid;
   grid-template-columns: 1fr;
   gap: 3px;
   margin: 15px 0;
 }
 .atlas-properties dt {
-  font-size: 10px;
+  font-size: var(--t-xs);
   color: var(--muted);
   margin-top: 7px;
 }
@@ -763,7 +763,7 @@ body[data-view="work"] :is(#context-tools, #browse-bar, .category-nav) {
 .brain-map .atlas-inspector > a {
   display: block;
   margin: 8px 0;
-  font-size: 11px;
+  font-size: var(--t-xs);
 }
 .brain-map .atlas-edge {
   stroke-width: 1.4;
@@ -787,7 +787,7 @@ body[data-view="work"] :is(#context-tools, #browse-bar, .category-nav) {
 }
 .atlas-options {
   position: relative;
-  font-size: 12px;
+  font-size: var(--t-sm);
   margin: 0;
 }
 .atlas-options > summary {
@@ -849,7 +849,7 @@ body[data-view="work"] :is(#context-tools, #browse-bar, .category-nav) {
 .brain-map .atlas-toolbar > button {
   min-height: 38px;
   align-self: end;
-  font-size: 11px;
+  font-size: var(--t-xs);
 }
 .brain-map .atlas-toolbar {
   align-items: end;
@@ -875,11 +875,11 @@ body[data-view="work"] :is(#context-tools, #browse-bar, .category-nav) {
     gap: 8px;
   }
   .brain-intro > p {
-    font-size: 12px;
+    font-size: var(--t-sm);
   }
   .brain-map .atlas-legend {
     gap: 8px;
-    font-size: 9px;
+    font-size: var(--t-xs);
   }
   .brain-map .atlas-options-body label {
     flex: none;
@@ -891,21 +891,21 @@ body[data-view="work"] :is(#context-tools, #browse-bar, .category-nav) {
 .activity-dialog .workbench-body>label{display:flex;align-items:center;justify-content:space-between;gap:16px}
 .activity-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:24px 0 10px}
 .activity-metrics>div{border:1px solid var(--line);border-radius:12px;padding:16px;background:var(--panel)}
-.activity-metrics dt{font-size:12px;color:var(--muted)}
-.activity-metrics dd{margin:8px 0;font-size:30px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.04em}
-.activity-metrics small,.activity-period,.activity-explanation{font-size:12px;line-height:1.55;color:var(--muted)}
+.activity-metrics dt{font-size:var(--t-sm);color:var(--muted)}
+.activity-metrics dd{margin:8px 0;font-size:var(--t-xl);font-weight:500;font-variant-numeric:tabular-nums;letter-spacing:-.04em}
+.activity-metrics small,.activity-period,.activity-explanation{font-size:var(--t-sm);line-height:1.55;color:var(--muted)}
 .activity-people{list-style:none;padding:0;display:grid;gap:8px}
 .activity-people li{display:flex;align-items:center;gap:10px;min-width:0;padding:5px 0}
 .activity-people li>span:nth-child(2){overflow-wrap:anywhere}
-.activity-people small{margin-left:auto;color:var(--muted);font-size:11px;flex-shrink:0}
-.activity-avatar{display:grid;place-items:center;flex:none;width:32px;height:32px;border:1px solid var(--line);border-radius:50%;font-size:11px;background:var(--panel)}
-.activity-sharing{display:flex;align-items:center;gap:10px;padding:16px 0;border-top:1px solid var(--line);font-size:13px}
+.activity-people small{margin-left:auto;color:var(--muted);font-size:var(--t-xs);flex-shrink:0}
+.activity-avatar{display:grid;place-items:center;flex:none;width:32px;height:32px;border:1px solid var(--line);border-radius:50%;font-size:var(--t-xs);background:var(--panel)}
+.activity-sharing{display:flex;align-items:center;gap:10px;padding:16px 0;border-top:1px solid var(--line);font-size:var(--t-base)}
 .activity-sharing input{width:18px;height:18px;flex:none}
-@media(max-width:440px){.activity-metrics{gap:6px}.activity-metrics>div{padding:10px}.activity-metrics dd{font-size:26px}.activity-metrics dt{font-size:11px}.activity-metrics small{font-size:10px}.activity-dialog .workbench-body{padding:16px}.activity-dialog .workbench-body>label{align-items:flex-start;flex-direction:column;gap:6px}}
-.activity-dialog>header h2{font:600 20px/1.3 var(--sans);letter-spacing:-.025em}
+@media(max-width:440px){.activity-metrics{gap:6px}.activity-metrics>div{padding:10px}.activity-metrics dd{font-size:var(--t-xl)}.activity-metrics dt{font-size:var(--t-xs)}.activity-metrics small{font-size:var(--t-xs)}.activity-dialog .workbench-body{padding:16px}.activity-dialog .workbench-body>label{align-items:flex-start;flex-direction:column;gap:6px}}
+.activity-dialog>header h2{font:500 var(--t-lg)/1.3 var(--sans);letter-spacing:-.025em}
 .activity-dialog .activity-metrics dt{min-height:34px}
 .activity-dialog .activity-metrics small{display:block;line-height:1.5}
-.activity-dialog h3{font:600 15px/1.4 var(--sans);margin-top:24px}
+.activity-dialog h3{font:500 var(--t-md)/1.4 var(--sans);margin-top:24px}
 .activity-dialog>header{gap:12px}
 .activity-dialog>header button{min-width:40px;min-height:40px}
 .workbench-dialog.activity-dialog .workbench-body>label{display:flex;flex-direction:row;align-items:center;justify-content:space-between}
@@ -918,7 +918,7 @@ body[data-view="work"] :is(#context-tools, #browse-bar, .category-nav) {
 .portal-app .nav-group { display: grid; gap: 3px; }
 .portal-app .nav-group h2, .portal-app .nav-group summary,
 .portal-app .sidebar-facets summary {
-  font: 500 11px/1.5 var(--sans); color: var(--muted); letter-spacing: .025em;
+  font: 500 var(--t-xs)/1.5 var(--sans); color: var(--muted); letter-spacing: .025em;
   padding: 6px 10px; margin: 0; min-height: 30px;
 }
 .portal-app .nav-group summary, .portal-app .sidebar-facets summary { cursor: pointer; border-radius: 6px; }
@@ -927,14 +927,14 @@ body[data-view="work"] :is(#context-tools, #browse-bar, .category-nav) {
 .portal-app .tabs[data-organized] [data-view].active { box-shadow: inset 0 0 0 1px var(--line), 0 1px 3px color-mix(in srgb,var(--sombra-tinta) 3.1%,transparent); }
 .portal-app .tabs[data-organized] .sidebar-facets { order: 0; margin: 0; padding: 0; border: 0; }
 .portal-app .sidebar-facets .nav-count { float: right; font-variant-numeric: tabular-nums; opacity: .7; }
-.portal-app .sidebar-facets input { width: calc(100% - 12px); margin: 6px; font-size: 12px; background: transparent; padding: 7px 9px; }
+.portal-app .sidebar-facets input { width: calc(100% - 12px); margin: 6px; font-size: var(--t-sm); background: transparent; padding: 7px 9px; }
 .sidebar-facet-list { max-height: 260px; overflow-y: auto; scrollbar-width: thin; padding: 3px; }
 .portal-app .sidebar-facets button { padding: 6px 7px; gap: 8px; }
 .portal-app .sidebar-facets button::before { content: none; }
 .portal-app .tabs .sidebar-facets .nav-label { flex: 1; margin: 0; padding: 0; background: transparent; overflow-wrap: break-word; }
 .portal-app .tabs .sidebar-facets .company-initial { margin: 0; padding: 0; width: 23px; height: 23px; background: var(--panel); }
 .portal-app .sidebar-facets button.chosen { box-shadow: inset 2px 0 var(--accent); border-radius: 4px; }
-.sidebar-no-matches { padding: 0 10px; font-size: 12px; color: var(--muted); }
+.sidebar-no-matches { padding: 0 10px; font-size: var(--t-sm); color: var(--muted); }
 .portal-app .nav-account { display: block; border-top: 1px solid var(--line); padding-top: 10px; }
 @media(max-width:850px) {
   .portal-app .tabs[data-organized] { gap: 8px; padding: 8px 0; }

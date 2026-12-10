@@ -1,4 +1,4 @@
-// Lint de diseño: colores solo en definiciones de tokens.
+// Lint de diseño: colores solo en definiciones de tokens, escala tipográfica corta e íconos de un solo set.
 import { expect, it } from "vitest";
 import { readdirSync, readFileSync } from "node:fs";
 
@@ -61,4 +61,36 @@ it("los scripts de interfaz no fijan colores", () => {
     }),
   );
   expect(offenders).toEqual([]);
+});
+
+const PORTAL = list("portal/static", ".css").filter(
+  (f) => !/(fonts|editorial-reference|review-additions|tokens)\.css$/.test(f),
+);
+const SIZE = /^(?:var\(--t-(?:xs|sm|base|md|lg|xl)\)|inherit|(?:\d*\.)?\d+em|0|100%)$/;
+
+it("el portal usa la escala tipográfica corta y pesos ligeros", () => {
+  const offenders: string[] = [];
+  for (const file of PORTAL)
+    for (const { selector, declaration } of declarations(read(file))) {
+      const [property, ...rest] = declaration.split(":");
+      const value = rest.join(":").replace(/!important/, "").trim();
+      const where = `${file} · ${selector.slice(0, 50)} · ${declaration.slice(0, 70)}`;
+      if (property.trim() === "font-size" && !SIZE.test(value)) offenders.push(where);
+      if (property.trim() === "font-weight" && !/^(?:400|500|600|normal|inherit|var\(--peso-(?:normal|medio|fuerte)\))$/.test(value)) offenders.push(where);
+      if (property.trim() === "font") {
+        const size = value.match(/(?:^|\s)((?:\d*\.)?\d+(?:px|rem|em|%)|clamp\([^)]*\))(?=\/|\s)/);
+        if (size && !/^(?:1em|100%)$/.test(size[1])) offenders.push(where);
+        const weight = value.match(/^(?:italic\s+)?(\d{3})\s/);
+        if (weight && !["400", "500", "600"].includes(weight[1])) offenders.push(where);
+      }
+    }
+  expect(offenders).toEqual([]);
+});
+
+it("la escala tipográfica tiene seis pasos y ninguno baja de 11 px", () => {
+  const tokens = read("packages/core/styles/tokens.css");
+  const steps = [...tokens.matchAll(/--t-(xs|sm|base|md|lg|xl):\s*([^;]+);/g)];
+  expect(steps.map((m) => m[1])).toEqual(["xs", "sm", "base", "md", "lg", "xl"]);
+  for (const [, , value] of steps)
+    for (const px of value.matchAll(/(\d+)px/g)) expect(Number(px[1])).toBeGreaterThanOrEqual(11);
 });

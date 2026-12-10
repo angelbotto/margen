@@ -3,7 +3,7 @@
 Creators browse documents and revisions throughout a working day on desktop and mobile. The interface follows their light/dark preference; previews retain the document's identity.
 
 ## Visual language
-The administrator uses Geist, 11–13 px labels, 15 px card headings and 28 px page headings. Instrument Serif is reserved for the wordmark. Colors come from the shared tokens below. Use a second surface for navigation and selection, subtle 1 px borders, 8 px controls and 14–16 px floating panels.
+The administrator uses Geist on the short type scale below. Instrument Serif is reserved for the wordmark and display headings. Colors come from the shared tokens below. Use a second surface for navigation and selection, subtle 1 px borders, 8 px controls and 14–16 px floating panels.
 
 The reader inherits document tokens. Its three-tool dock contains Comments with the count on its speech bubble, Share, and Preferences, in that order. See [reader controls](reader-controls.md) for contextual actions and point anchoring. Comments use a compact writing surface with author, privacy and send; optional type, session and anchor context are disclosed. Appearance uses a 400 px panel with a searchable single-column theme list, independent mode control and separate typography/sound tabs.
 
@@ -24,6 +24,21 @@ Rules:
 - Do not add literal fallbacks such as `var(--tinta,#222)`: the tokens exist everywhere a component runs.
 - Prefer semantic tokens in new code (`--peligro`, not `--rojo`). The portal's historical names (`--bg`, `--ink`, `--muted`, `--line`, `--wash`, `--accent`, `--sidebar`) are aliases kept for existing CSS.
 - A theme or brand customizes Margen by redefining palette tokens; semantic, depth and type tokens adapt on their own. That is the extension point for reader preferences and brand freedom.
+
+## Typography
+
+Six steps, light weights. Portal CSS uses only these tokens for `font-size` (or relative `em`/`%`); the design-tokens test rejects pixel sizes and weights other than 400/500/600.
+
+| Token | Size | Use |
+|---|---|---|
+| `--t-xs` | 11 px | Metadata, counters, eyebrows. Nothing is smaller. |
+| `--t-sm` | 12 px | Navigation, controls, table cells. |
+| `--t-base` | 13 px | Interface body text. |
+| `--t-md` | 15 px | Card titles, document links, reading text in panels. |
+| `--t-lg` | 20 px | Section and dialog headings. |
+| `--t-xl` | 26–34 px (`clamp`) | Page titles and the login headline. |
+
+Weights: `--peso-normal` 400 for text, `--peso-medio` 500 for titles, active items and buttons, `--peso-fuerte` 600 only for a single emphasis per view.
 
 ## Composition
 Desktop navigation is 226 px; below 850 px it becomes horizontally scrollable. Gallery, list and table share library search and permissions. Knowledge graph, Visits and My work are dedicated destinations with project scoping. Wide tables scroll locally. Group related table actions in one perimeter; keep their names. Do not place creator management inside shared document content.
