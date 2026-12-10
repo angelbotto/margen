@@ -16,9 +16,9 @@
       return e;
     };
     const icons = {
-      comment: "M21 11a8 8 0 0 1-8 8H5l-3 3V11a9 9 0 0 1 19 0Z",
+      comment: "M21 12a8.5 8.5 0 0 1-12.4 7.6L3 21l1.4-5.6A8.5 8.5 0 1 1 21 12Z",
       review: "M21 11a8 8 0 0 1-8 8H5l-3 3V11a9 9 0 0 1 19 0Z",
-      share: "M12 16V3m-4 4 4-4 4 4M5 12v8h14v-8",
+      share: "M12 3v12M8 7l4-4 4 4M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6",
       more: "M5 12h.01M12 12h.01M19 12h.01",
       note: "m15 4 5 5-10 10-6 1 1-6Z",
     };
@@ -86,20 +86,23 @@
     .bottifact-controls-ready body:has(>main.hoja){padding-bottom:calc(96px + env(safe-area-inset-bottom))}
     .bf-topbar-titulo{flex:1;min-width:0;font:500 13px/1.3 var(--sans,system-ui);color:var(--tinta,#252322);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:0;transition:opacity 160ms}
     .bf-topbar.bf-titulada .bf-topbar-titulo{opacity:1}.bf-topbar.bf-titulada .procedencia{visibility:hidden}
-    .barra.navegacion-editorial.bf-topbar{align-items:center}
+    /* Thin, icon-only bar: 48px with the document header, 32px targets, no labels. */
+    .barra.capitulos.navegacion-editorial.bf-topbar{align-items:center;min-height:48px;padding-block:4px;gap:16px}
+    .barra.navegacion-editorial.bf-topbar .firma-editorial svg{width:24px;height:24px}.barra.navegacion-editorial.bf-topbar .firma-editorial>span{font-size:22px}
+    .barra.capitulos.navegacion-editorial.bf-topbar nav button{min-height:36px;padding-block:6px}
     /* Title and provenance share one cell so swapping them never changes the bar height. */
     .barra.navegacion-editorial.bf-topbar>:is(.bf-topbar-titulo,.procedencia){grid-column:2;grid-row:1}.barra.navegacion-editorial.bf-topbar>.procedencia{justify-self:end}.barra.navegacion-editorial.bf-topbar>.bottifact-toolbar{grid-column:3;grid-row:1}
-    .bf-topbar nav.bottifact-toolbar{position:static;inset:auto;justify-self:end;margin:0 0 0 auto;width:auto;max-width:none;padding:0;gap:2px;border:0;border-radius:0;background:transparent;box-shadow:none;isolation:auto}
+    .bf-topbar nav.bottifact-toolbar{position:static;inset:auto;justify-self:end;margin:0 0 0 auto;width:auto;max-width:none;padding:0;gap:0;border:0;border-radius:0;background:transparent;box-shadow:none;isolation:auto}
     .bf-topbar nav.bottifact-toolbar::before{display:none}
     .bf-topbar .bottifact-toolbar>details+details{border:0;padding:0;margin:0}
-    .bf-topbar .bottifact-toolbar>details>summary,.bf-topbar .bottifact-toolbar .apariencia-menu>summary{height:36px;min-height:36px;min-width:36px;padding:0 10px;gap:7px;flex-direction:row;border-radius:8px;font:500 13px/1 var(--sans,system-ui)}
-    .bf-topbar .bottifact-toolbar>details>summary.bf-tool-active,.bf-topbar .bottifact-toolbar>details[open]>summary{box-shadow:none}
-    .bf-topbar [data-review-tool]>summary .bf-tool-label,.bf-topbar .apariencia-menu .bf-tool-label{display:none}
-    .bf-topbar .bottifact-toolbar>.bf-share>summary,.bf-topbar .bottifact-toolbar>.bf-share[open]>summary{background:var(--tinta,#252322);color:var(--papel,#faf9f7)}
-    @media(hover:hover){.bf-topbar .bottifact-toolbar>.bf-share>summary:hover{background:color-mix(in srgb,var(--tinta,#252322) 84%,var(--papel,#faf9f7));color:var(--papel,#faf9f7)}}
-    .bf-topbar .bottifact-toolbar .bf-menu{position:fixed;top:60px;bottom:auto;right:12px;left:auto;transform:none}
-    .bf-topbar-flotante .bottifact-toolbar .bf-menu{top:64px}
-    @media(max-width:600px){.bf-topbar-propia{height:52px;padding-inline:10px}.bf-topbar .bf-tool-label{display:none}.bf-topbar .bottifact-toolbar>details>summary,.bf-topbar .bottifact-toolbar .apariencia-menu>summary{height:40px;min-height:40px;min-width:40px;padding:0 10px;flex-direction:row}.bf-topbar [data-review-tool]>summary .bf-review-count{position:relative;top:auto;right:auto;box-shadow:none}.bf-topbar .bottifact-toolbar .bf-menu{left:8px;right:8px;width:auto}}
+    .bf-topbar .bottifact-toolbar>details>summary,.bf-topbar .bottifact-toolbar .apariencia-menu>summary{position:relative;display:grid;place-items:center;width:32px;min-width:32px;height:32px;min-height:32px;padding:0;gap:0;flex-direction:row;border-radius:8px;color:var(--tinta-2,#625f5a);background:transparent}
+    .bf-topbar .bottifact-toolbar svg{width:18px;height:18px;stroke-width:1.6}
+    .bf-topbar .bottifact-toolbar>details>summary.bf-tool-active,.bf-topbar .bottifact-toolbar>details[open]>summary{box-shadow:none;color:var(--tinta,#252322);background:var(--panel,#edeae5)}
+    .bf-topbar .bf-tool-label{display:none}
+    .bf-topbar [data-review-tool]>summary .bf-review-count{position:absolute;inset:3px 2px auto auto;order:0;min-width:14px;height:14px;padding:0 3px;border-radius:7px;font:600 9px/14px var(--sans,system-ui);box-shadow:0 0 0 2px var(--papel,#faf9f7)}
+    .bf-topbar .bottifact-toolbar .bf-menu{position:fixed;top:54px;bottom:auto;right:12px;left:auto;transform:none}
+    .bf-topbar-flotante .bottifact-toolbar .bf-menu{top:56px}
+    @media(max-width:600px){.bf-topbar .bottifact-toolbar>details>summary,.bf-topbar .bottifact-toolbar .apariencia-menu>summary{width:40px;min-width:40px;height:40px;min-height:40px}.bf-topbar .bottifact-toolbar .bf-menu{left:8px;right:8px;width:auto}}
     @media(max-width:700px){.barra.navegacion-editorial.bf-topbar .procedencia{display:none}}
     @media print{.bf-topbar-propia{display:none!important}}
     @media print{.bottifact-toolbar,.bf-controls-status,.bf-dock-tooltip{display:none!important}}

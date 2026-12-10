@@ -5801,12 +5801,11 @@ main.hoja[data-presentation]{margin-top:22px}
   const paths = {
     chart: "M4 3v18h17M8 16v-5M13 16V6M18 16v-8",
     refresh: "M20 7V3l-3 3a8 8 0 1 0 3 9M20 3v5h-5",
-    appearance: "M4 5h16M4 12h16M4 19h16M8 3v4M16 10v4M10 17v4",
-    comment:
-      "M8 18H5l-3 3V6a3 3 0 0 1 3-3h14a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3H8M7 8h10M7 12h6",
+    appearance: "M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4",
+    comment: "M21 12a8.5 8.5 0 0 1-12.4 7.6L3 21l1.4-5.6A8.5 8.5 0 1 1 21 12Z",
     note: "M14 3H5v18h14V8l-5-5Zm0 0v5h5M8 12h8M8 16h5",
     review: "M8 5h13M8 12h13M8 19h13M3 5h.01M3 12h.01M3 19h.01",
-    share: "M12 15V3m-4 4 4-4 4 4M5 12v8h14v-8",
+    share: "M12 3v12M8 7l4-4 4 4M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6",
     more: "M5 12h.01M12 12h.01M19 12h.01",
     search: "M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14M15 15l6 6",
     filter: "M4 6h16M7 12h10M10 18h4",
@@ -5923,9 +5922,9 @@ main.hoja[data-presentation]{margin-top:22px}
       return e;
     };
     const icons = {
-      comment: "M21 11a8 8 0 0 1-8 8H5l-3 3V11a9 9 0 0 1 19 0Z",
+      comment: "M21 12a8.5 8.5 0 0 1-12.4 7.6L3 21l1.4-5.6A8.5 8.5 0 1 1 21 12Z",
       review: "M21 11a8 8 0 0 1-8 8H5l-3 3V11a9 9 0 0 1 19 0Z",
-      share: "M12 16V3m-4 4 4-4 4 4M5 12v8h14v-8",
+      share: "M12 3v12M8 7l4-4 4 4M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6",
       more: "M5 12h.01M12 12h.01M19 12h.01",
       note: "m15 4 5 5-10 10-6 1 1-6Z",
     };
@@ -5993,20 +5992,23 @@ main.hoja[data-presentation]{margin-top:22px}
     .bottifact-controls-ready body:has(>main.hoja){padding-bottom:calc(96px + env(safe-area-inset-bottom))}
     .bf-topbar-titulo{flex:1;min-width:0;font:500 13px/1.3 var(--sans,system-ui);color:var(--tinta,#252322);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:0;transition:opacity 160ms}
     .bf-topbar.bf-titulada .bf-topbar-titulo{opacity:1}.bf-topbar.bf-titulada .procedencia{visibility:hidden}
-    .barra.navegacion-editorial.bf-topbar{align-items:center}
+    /* Thin, icon-only bar: 48px with the document header, 32px targets, no labels. */
+    .barra.capitulos.navegacion-editorial.bf-topbar{align-items:center;min-height:48px;padding-block:4px;gap:16px}
+    .barra.navegacion-editorial.bf-topbar .firma-editorial svg{width:24px;height:24px}.barra.navegacion-editorial.bf-topbar .firma-editorial>span{font-size:22px}
+    .barra.capitulos.navegacion-editorial.bf-topbar nav button{min-height:36px;padding-block:6px}
     /* Title and provenance share one cell so swapping them never changes the bar height. */
     .barra.navegacion-editorial.bf-topbar>:is(.bf-topbar-titulo,.procedencia){grid-column:2;grid-row:1}.barra.navegacion-editorial.bf-topbar>.procedencia{justify-self:end}.barra.navegacion-editorial.bf-topbar>.bottifact-toolbar{grid-column:3;grid-row:1}
-    .bf-topbar nav.bottifact-toolbar{position:static;inset:auto;justify-self:end;margin:0 0 0 auto;width:auto;max-width:none;padding:0;gap:2px;border:0;border-radius:0;background:transparent;box-shadow:none;isolation:auto}
+    .bf-topbar nav.bottifact-toolbar{position:static;inset:auto;justify-self:end;margin:0 0 0 auto;width:auto;max-width:none;padding:0;gap:0;border:0;border-radius:0;background:transparent;box-shadow:none;isolation:auto}
     .bf-topbar nav.bottifact-toolbar::before{display:none}
     .bf-topbar .bottifact-toolbar>details+details{border:0;padding:0;margin:0}
-    .bf-topbar .bottifact-toolbar>details>summary,.bf-topbar .bottifact-toolbar .apariencia-menu>summary{height:36px;min-height:36px;min-width:36px;padding:0 10px;gap:7px;flex-direction:row;border-radius:8px;font:500 13px/1 var(--sans,system-ui)}
-    .bf-topbar .bottifact-toolbar>details>summary.bf-tool-active,.bf-topbar .bottifact-toolbar>details[open]>summary{box-shadow:none}
-    .bf-topbar [data-review-tool]>summary .bf-tool-label,.bf-topbar .apariencia-menu .bf-tool-label{display:none}
-    .bf-topbar .bottifact-toolbar>.bf-share>summary,.bf-topbar .bottifact-toolbar>.bf-share[open]>summary{background:var(--tinta,#252322);color:var(--papel,#faf9f7)}
-    @media(hover:hover){.bf-topbar .bottifact-toolbar>.bf-share>summary:hover{background:color-mix(in srgb,var(--tinta,#252322) 84%,var(--papel,#faf9f7));color:var(--papel,#faf9f7)}}
-    .bf-topbar .bottifact-toolbar .bf-menu{position:fixed;top:60px;bottom:auto;right:12px;left:auto;transform:none}
-    .bf-topbar-flotante .bottifact-toolbar .bf-menu{top:64px}
-    @media(max-width:600px){.bf-topbar-propia{height:52px;padding-inline:10px}.bf-topbar .bf-tool-label{display:none}.bf-topbar .bottifact-toolbar>details>summary,.bf-topbar .bottifact-toolbar .apariencia-menu>summary{height:40px;min-height:40px;min-width:40px;padding:0 10px;flex-direction:row}.bf-topbar [data-review-tool]>summary .bf-review-count{position:relative;top:auto;right:auto;box-shadow:none}.bf-topbar .bottifact-toolbar .bf-menu{left:8px;right:8px;width:auto}}
+    .bf-topbar .bottifact-toolbar>details>summary,.bf-topbar .bottifact-toolbar .apariencia-menu>summary{position:relative;display:grid;place-items:center;width:32px;min-width:32px;height:32px;min-height:32px;padding:0;gap:0;flex-direction:row;border-radius:8px;color:var(--tinta-2,#625f5a);background:transparent}
+    .bf-topbar .bottifact-toolbar svg{width:18px;height:18px;stroke-width:1.6}
+    .bf-topbar .bottifact-toolbar>details>summary.bf-tool-active,.bf-topbar .bottifact-toolbar>details[open]>summary{box-shadow:none;color:var(--tinta,#252322);background:var(--panel,#edeae5)}
+    .bf-topbar .bf-tool-label{display:none}
+    .bf-topbar [data-review-tool]>summary .bf-review-count{position:absolute;inset:3px 2px auto auto;order:0;min-width:14px;height:14px;padding:0 3px;border-radius:7px;font:600 9px/14px var(--sans,system-ui);box-shadow:0 0 0 2px var(--papel,#faf9f7)}
+    .bf-topbar .bottifact-toolbar .bf-menu{position:fixed;top:54px;bottom:auto;right:12px;left:auto;transform:none}
+    .bf-topbar-flotante .bottifact-toolbar .bf-menu{top:56px}
+    @media(max-width:600px){.bf-topbar .bottifact-toolbar>details>summary,.bf-topbar .bottifact-toolbar .apariencia-menu>summary{width:40px;min-width:40px;height:40px;min-height:40px}.bf-topbar .bottifact-toolbar .bf-menu{left:8px;right:8px;width:auto}}
     @media(max-width:700px){.barra.navegacion-editorial.bf-topbar .procedencia{display:none}}
     @media print{.bf-topbar-propia{display:none!important}}
     @media print{.bottifact-toolbar,.bf-controls-status,.bf-dock-tooltip{display:none!important}}
@@ -10914,4 +10916,4 @@ globalThis.BottifactTableModel=TableModel;
 })();
 
 </script>
-<script type="application/json" data-nota-manifiesto>{"version": "4", "paginas": ["contenido"], "modulos": ["packages/core/components/interface.js", "packages/core/components/reader-controls.js", "packages/core/components/audio.js", "packages/core/components/controls.js", "packages/core/components/editorial-pieces.js", "packages/core/components/reader.js", "packages/core/components/geography.js", "packages/core/components/globe.js", "packages/core/components/fleet.js", "packages/core/components/chart-core.js", "packages/core/components/analytics.js", "packages/core/components/scene.js", "packages/core/components/code.js", "packages/core/components/table-model.js", "packages/core/components/data-explorer.js", "packages/core/components/review.js"], "fuentes": {"packages/core/styles/fonts.css": "c496fb4f095a14cbb6a82503a4a828720c01a8120df3c73113495d832e5d40cb", "packages/core/styles/artifact.css": "aca08879982e2bd68ea380f6397daf2b3f77ac8187eeea5c910cef7679cc95b9", "packages/core/components/interface.js": "ffd922850a2dd39f346f6615264b5522ccfc26ce17285fee36c79d026b3a0cce", "packages/core/components/reader-controls.js": "e22280240e81c5b9705405913e2f9890aa7f625bd71b65f620c83a876a84031d", "packages/core/components/audio.js": "db6014d04e8710e87912c453eedbe9c24b7feb8bfb02934f5c0cca26da682232", "packages/core/components/controls.js": "b3881b4411e12ae56a1859a56dd14c2fb073712fa732874fce50e9c2061d0aa5", "packages/core/components/editorial-pieces.js": "92fe9a7f2ef55283134b683157ef09f443dcf34a3d468ef2aa95991b1b898660", "packages/core/components/reader.js": "c72e24aafde5398ac64d2470bdd37bb95b6f89c342a443677b7cf9870135c42f", "packages/core/components/geography.js": "ab22b9e5a09917e034cb58fd089b2ea2fce01976d5c41d4090bfe8eb75ba4dea", "packages/core/components/globe.js": "588a7b68964a3abc594820ad86712012209754257aca093529ae02a077dd07d9", "packages/core/components/fleet.js": "ed17adec2f3d5e87392cadb6300204dff67695a7b7a13fe435810f542036f150", "packages/core/components/chart-core.js": "87e968e0719e71fd654d6811c61e55011f6253496490327b76774a2b30dadb4c", "packages/core/components/analytics.js": "da4b6067d3d730ed190c2930bd55a0d0b18197583559f9344144a351f3fc19ed", "packages/core/components/scene.js": "b7e1b0ce3975307a826836b430a282e9529f467848a294a3255eb1bd2b6b2752", "packages/core/components/code.js": "168bd7f6db1decf8fab0be483ecd155600fe5beae957ef763cf2551e78a716fd", "packages/core/components/table-model.js": "efcfff7d7240cf9355d3809df35c9e0b35fe8903e4164cfbb316e2e4e64f6fff", "packages/core/components/data-explorer.js": "da8a86cee698a19b32cc87bb80681413ac1c370521245a68ba00a3006086b1f3", "packages/core/components/review.js": "d9979091500d3123267825be612f841c1f6f479e9e59f34348cf6b682692ef40"}}</script>
+<script type="application/json" data-nota-manifiesto>{"version": "4", "paginas": ["contenido"], "modulos": ["packages/core/components/interface.js", "packages/core/components/reader-controls.js", "packages/core/components/audio.js", "packages/core/components/controls.js", "packages/core/components/editorial-pieces.js", "packages/core/components/reader.js", "packages/core/components/geography.js", "packages/core/components/globe.js", "packages/core/components/fleet.js", "packages/core/components/chart-core.js", "packages/core/components/analytics.js", "packages/core/components/scene.js", "packages/core/components/code.js", "packages/core/components/table-model.js", "packages/core/components/data-explorer.js", "packages/core/components/review.js"], "fuentes": {"packages/core/styles/fonts.css": "c496fb4f095a14cbb6a82503a4a828720c01a8120df3c73113495d832e5d40cb", "packages/core/styles/artifact.css": "aca08879982e2bd68ea380f6397daf2b3f77ac8187eeea5c910cef7679cc95b9", "packages/core/components/interface.js": "ca989e19b6091c7a351e7e70e81067b5b958a8a0f37b56dfdd0b25f7de6a9240", "packages/core/components/reader-controls.js": "917c7cc14d486b15ded31cb3a92e5e0533b6b353b04392888a5d44592fac895a", "packages/core/components/audio.js": "db6014d04e8710e87912c453eedbe9c24b7feb8bfb02934f5c0cca26da682232", "packages/core/components/controls.js": "b3881b4411e12ae56a1859a56dd14c2fb073712fa732874fce50e9c2061d0aa5", "packages/core/components/editorial-pieces.js": "92fe9a7f2ef55283134b683157ef09f443dcf34a3d468ef2aa95991b1b898660", "packages/core/components/reader.js": "c72e24aafde5398ac64d2470bdd37bb95b6f89c342a443677b7cf9870135c42f", "packages/core/components/geography.js": "ab22b9e5a09917e034cb58fd089b2ea2fce01976d5c41d4090bfe8eb75ba4dea", "packages/core/components/globe.js": "588a7b68964a3abc594820ad86712012209754257aca093529ae02a077dd07d9", "packages/core/components/fleet.js": "ed17adec2f3d5e87392cadb6300204dff67695a7b7a13fe435810f542036f150", "packages/core/components/chart-core.js": "87e968e0719e71fd654d6811c61e55011f6253496490327b76774a2b30dadb4c", "packages/core/components/analytics.js": "da4b6067d3d730ed190c2930bd55a0d0b18197583559f9344144a351f3fc19ed", "packages/core/components/scene.js": "b7e1b0ce3975307a826836b430a282e9529f467848a294a3255eb1bd2b6b2752", "packages/core/components/code.js": "168bd7f6db1decf8fab0be483ecd155600fe5beae957ef763cf2551e78a716fd", "packages/core/components/table-model.js": "efcfff7d7240cf9355d3809df35c9e0b35fe8903e4164cfbb316e2e4e64f6fff", "packages/core/components/data-explorer.js": "da8a86cee698a19b32cc87bb80681413ac1c370521245a68ba00a3006086b1f3", "packages/core/components/review.js": "d9979091500d3123267825be612f841c1f6f479e9e59f34348cf6b682692ef40"}}</script>
