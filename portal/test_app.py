@@ -156,6 +156,18 @@ class PortalTests(unittest.TestCase):
         self.assertEqual(self.other.get(self.path+'/review').json()['snapshot']['events'],[])
         self.assertEqual(self.guest.get('/api/inbox').status_code,401)
 
+    def test_mentionable_people_are_collaborators_and_only_for_commenters(self):
+        self.access()
+        people=self.other.get(self.path+'/review').json()['people']
+        self.assertEqual(people,[{'name':'Propietaria','email':'owner@example.com'}])
+        self.assertEqual(self.owner.get(self.path+'/review').json()['people'],[{'name':'Otra persona','email':'other@example.com'}])
+        self.access(grants=[{'email':'other@example.com','role':'viewer'}])
+        self.assertEqual(self.other.get(self.path+'/review').json()['people'],[])
+        self.assertEqual(self.owner.get(self.path+'/review').json()['people'],[{'name':'Otra persona','email':'other@example.com'}])
+        stranger=self.client('stranger@example.com','Ajena')
+        self.owner.put(self.path+'/access',json={'visibility':'public','grants':[],'comments':'readers','guests':False})
+        self.assertNotIn('other@example.com',[x['email'] for x in stranger.get(self.path+'/review').json()['people']])
+
     def test_idempotency_ownership_and_revocation(self):
         self.access();event=self.event()
         self.assertEqual(self.other.post(self.path+'/review',json=event).status_code,200)

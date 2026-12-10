@@ -131,6 +131,9 @@
         "Añadir comentario": "comment",
         "Añadir nota personal": "note",
         "Ver comentarios y notas": "review",
+        "Siguiente comentario": "arrow",
+        "Mostrar u ocultar resueltos": "review",
+        "Enviar pendientes al agente": "copy",
         "Preparar contexto para IA": "copy",
         "Gestionar artefacto": "settings",
         "Referencias y conexiones": "graph",
@@ -140,7 +143,10 @@
       };
       window.BottifactUI?.decorate(b, actionIcons[label] || "arrow");
       const hints = {
-        "Añadir comentario": "Señala cualquier punto del documento",
+        "Añadir comentario": "Tecla C · selecciona texto o señala un punto",
+        "Siguiente comentario": "Tecla J · K vuelve al anterior",
+        "Mostrar u ocultar resueltos": "Lo hecho desaparece del documento",
+        "Enviar pendientes al agente": "Copia los pendientes para Claude, Codex o Hermes",
         "Añadir nota personal": "Privada, sólo para ti",
         "Ver comentarios y notas": "Hilos, respuestas y pendientes",
         "Preparar contexto para IA":
@@ -207,6 +213,29 @@
       if (review) review.querySelector("button:last-child").click();
       else return bridge?.action("review");
     });
+    if (review) {
+      const reviewAction = (name) => () =>
+        document.dispatchEvent(
+          new CustomEvent("bottifact:review-action", { detail: { name } }),
+        );
+      action(reviewMenu, "Siguiente comentario", reviewAction("next"));
+      const resolved = action(
+        reviewMenu,
+        "Mostrar u ocultar resueltos",
+        reviewAction("resolved"),
+      );
+      const agent = action(
+        reviewMenu,
+        "Enviar pendientes al agente",
+        reviewAction("agent"),
+      );
+      resolved.hidden = !!review.querySelector('[data-review-action="resolved"]')?.hidden;
+      agent.hidden = !!review.querySelector('[data-review-action="agent"]')?.hidden;
+      document.addEventListener("bottifact:review-count", (e) => {
+        resolved.hidden = !e.detail.resolved;
+        agent.hidden = !e.detail.open;
+      });
+    }
     const contextHeading = make(
       "div",
       "Llevar la revisión a tu trabajo",

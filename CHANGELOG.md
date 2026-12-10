@@ -7,6 +7,14 @@
 
 # Changelog
 
+## Unreleased — Comments in place
+
+- Comment in place: press C to comment on the selection or pick a point, write in a one-line composer (Enter sends) and read each thread in a popover beside its pin instead of a side panel. Reply, edit your own comments, archive and mark threads Done there; Done threads disappear until you choose to show them.
+- Walk open threads with J/K, highlight quoted text without changing the document, and preview a thread on hover.
+- Keep comments across versions: store the text around each quote, follow edited blocks to the closest match, and collect removed points under "sin ubicar" with their original quote.
+- Mention collaborators with @ in the portal (verified commenters see the people who can read the review); a long press comments on touch screens; one button copies pending comments for an agent. The portal forwards C/J/K to the open document.
+- Manage artifact visibility, people, editors and comment permissions with `margen share` using a personal token.
+
 ## 2026.10.22-library.2 — Reader actions and file publishing
 
 - Keep footers optional and author-owned; platform credit is opt-in. Presentations preserve their own closing slides.
