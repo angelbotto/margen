@@ -1899,7 +1899,8 @@ body:has(.revision-barra) { padding-bottom:0; }
 .conversacion { display:grid; gap:8px; }.conversacion li { width:fit-content; max-width:90%; margin:0; padding:12px 16px; background:var(--panel); border:1px solid var(--linea); border-radius:16px 16px 16px 3px; font:14px/1.6 var(--sans); overflow-wrap:anywhere; }.conversacion .respuesta { justify-self:end; background:var(--panel-2); border-radius:16px 16px 3px 16px; }.conversacion strong { display:block; font:11px/1.6 var(--mono); color:var(--tinta-2); margin-bottom:4px; }
 .pie-editorial { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.5fr); gap:28px 48px; padding-block:32px; border-top:1px solid var(--linea); font:14px/1.6 var(--sans); color:var(--tinta-2); }
 .pie-editorial h3 { font:27px/1.2 var(--serif); color:var(--tinta); margin:0 0 12px; }.pie-editorial p { margin:8px 0; }.pie-editorial nav { display:grid; justify-items:start; gap:6px; }.pie-editorial .pie-carta { text-align:right; }.pie-editorial .pie-colofon { grid-column:1/-1; display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px; font:11px/1.6 var(--mono); }
-.barra.capitulos.navegacion-editorial { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:24px; padding:10px max(var(--gutter),calc((100% - var(--ancho)) / 2)); overflow:visible; min-height:68px; }
+/* 44px from the first paint: the reader bar keeps this height, so nothing below shifts when it mounts. */
+.barra.capitulos.navegacion-editorial { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:24px; padding:0 max(var(--gutter),calc((100% - var(--ancho)) / 2)); overflow:visible; min-height:44px; }
 .navegacion-editorial .firma-editorial { min-width:0; }.navegacion-editorial .firma-editorial > span { font-size:30px; }
 .navegacion-scroll { min-width:0; overflow-x:auto; scrollbar-width:thin; }
 .barra.capitulos.navegacion-editorial nav { justify-content:flex-end; gap:0; width:max-content; min-width:100%; }
@@ -5730,12 +5731,11 @@ main.hoja[data-presentation]{margin-top:22px}
   const paths = {
     chart: "M4 3v18h17M8 16v-5M13 16V6M18 16v-8",
     refresh: "M20 7V3l-3 3a8 8 0 1 0 3 9M20 3v5h-5",
-    appearance: "M4 5h16M4 12h16M4 19h16M8 3v4M16 10v4M10 17v4",
-    comment:
-      "M8 18H5l-3 3V6a3 3 0 0 1 3-3h14a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3H8M7 8h10M7 12h6",
+    appearance: "M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4",
+    comment: "M21 12a8.5 8.5 0 0 1-12.4 7.6L3 21l1.4-5.6A8.5 8.5 0 1 1 21 12Z",
     note: "M14 3H5v18h14V8l-5-5Zm0 0v5h5M8 12h8M8 16h5",
     review: "M8 5h13M8 12h13M8 19h13M3 5h.01M3 12h.01M3 19h.01",
-    share: "M12 15V3m-4 4 4-4 4 4M5 12v8h14v-8",
+    share: "M12 3v12M8 7l4-4 4 4M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6",
     more: "M5 12h.01M12 12h.01M19 12h.01",
     search: "M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14M15 15l6 6",
     filter: "M4 6h16M7 12h10M10 18h4",

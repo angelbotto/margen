@@ -1328,7 +1328,8 @@ body:has(.revision-barra) { padding-bottom:0; }
 .conversacion { display:grid; gap:8px; }.conversacion li { width:fit-content; max-width:90%; margin:0; padding:12px 16px; background:var(--panel); border:1px solid var(--linea); border-radius:16px 16px 16px 3px; font:14px/1.6 var(--sans); overflow-wrap:anywhere; }.conversacion .respuesta { justify-self:end; background:var(--panel-2); border-radius:16px 16px 3px 16px; }.conversacion strong { display:block; font:11px/1.6 var(--mono); color:var(--tinta-2); margin-bottom:4px; }
 .pie-editorial { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.5fr); gap:28px 48px; padding-block:32px; border-top:1px solid var(--linea); font:14px/1.6 var(--sans); color:var(--tinta-2); }
 .pie-editorial h3 { font:27px/1.2 var(--serif); color:var(--tinta); margin:0 0 12px; }.pie-editorial p { margin:8px 0; }.pie-editorial nav { display:grid; justify-items:start; gap:6px; }.pie-editorial .pie-carta { text-align:right; }.pie-editorial .pie-colofon { grid-column:1/-1; display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px; font:11px/1.6 var(--mono); }
-.barra.capitulos.navegacion-editorial { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:24px; padding:10px max(var(--gutter),calc((100% - var(--ancho)) / 2)); overflow:visible; min-height:68px; }
+/* 44px from the first paint: the reader bar keeps this height, so nothing below shifts when it mounts. */
+.barra.capitulos.navegacion-editorial { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:24px; padding:0 max(var(--gutter),calc((100% - var(--ancho)) / 2)); overflow:visible; min-height:44px; }
 .navegacion-editorial .firma-editorial { min-width:0; }.navegacion-editorial .firma-editorial > span { font-size:30px; }
 .navegacion-scroll { min-width:0; overflow-x:auto; scrollbar-width:thin; }
 .barra.capitulos.navegacion-editorial nav { justify-content:flex-end; gap:0; width:max-content; min-width:100%; }
