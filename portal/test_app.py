@@ -187,7 +187,9 @@ class PortalTests(unittest.TestCase):
         token=self.owner.post('/api/tokens',json={'label':'Hermes'}).json()['token']
         c=TestClient(self.app,base_url=ORIGIN,headers={'Authorization':'Bearer '+token})
         self.assertEqual(c.post('/api/artifacts',json={'title':'Desde agente','html':HTML}).status_code,200)
-        self.assertEqual(c.put(self.path+'/access',json={'visibility':'public'}).status_code,403)
+        self.assertEqual(c.put(self.path+'/access',json={'visibility':'public'}).status_code,200)
+        # Personal agent tokens still cannot administer account connections.
+        self.assertEqual(c.post('/api/tokens',json={'label':'Another agent'}).status_code,403)
         hashes=self.owner.get('/api/tokens').json()['tokens'];self.owner.delete('/api/tokens/'+hashes[0]['hash'])
         self.assertEqual(c.get('/api/session').status_code,401)
         uid=self.owner.get('/api/session').json()['user']['id'];code=self.store.login_once(uid)

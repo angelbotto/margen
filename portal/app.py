@@ -617,7 +617,9 @@ def create_app(data=None, origin=None, issuer=None, audience=None):
 
     @app.put('/api/artifacts/{aid}/access')
     async def access(aid: str, request: Request):
-        u = account(request,True);body = await payload(request)
+        # Personal tokens may manage their account's artifacts; the manage check
+        # below still excludes readers, editors and assignment connectors.
+        u = account(request);body = await payload(request)
         visibility = body.get('visibility');scope = body.get('comments','reviewers');guests = body.get('guests',False)
         if visibility not in ['private','invited','unlisted','public'] or scope not in ['reviewers','readers'] or not isinstance(guests,bool):
             raise HTTPException(422,'Configuración de acceso inválida.')
