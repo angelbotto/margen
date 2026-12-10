@@ -1,4 +1,5 @@
 import json
+import re
 import tempfile
 import time
 import unittest
@@ -148,7 +149,39 @@ class PortalTests(unittest.TestCase):
         self.assertIn('sandbox allow-scripts allow-downloads',response.headers['content-security-policy'])
         self.assertNotIn('allow-same-origin',response.headers['content-security-policy'])
         self.assertIn('BottifactReviewBridge',response.text)
-        self.assertIn('no-store',response.headers['cache-control'])
+        self.assertEqual(response.headers['cache-control'],'private, no-cache')
+        etag=response.headers['etag']
+        cached=self.owner.get(self.path+'/render',headers={'If-None-Match':etag})
+        self.assertEqual((cached.status_code,cached.content),(304,b''))
+        self.assertIn('sandbox',cached.headers['content-security-policy'])
+        for c in [self.other,self.guest]:
+            self.assertEqual(c.get(self.path+'/render',headers={'If-None-Match':etag}).status_code,404)
+        self.assertIn('no-store',self.owner.get(self.path).headers['cache-control'])
+
+    def test_static_assets_cache_by_content_hash(self):
+        page=self.owner.get('/').text
+        asset=re.search(r'href="(/static/style\.css\?v=[a-f0-9]{12})"',page)[1]
+        self.assertEqual(self.guest.get(asset).headers['cache-control'],'public, max-age=31536000, immutable')
+        self.assertEqual(self.guest.get('/static/style.css').headers['cache-control'],'public, no-cache')
+        self.assertEqual(self.guest.get('/static/style.css?v=000000000000').headers['cache-control'],'public, no-cache')
+        self.assertIn('/static/login.js?v=',self.guest.get('/login').text)
+
+    def test_render_cache_is_bounded_by_bytes(self):
+        def publish(n,size=0):
+            html=HTML.replace('Cifra de ejemplo','Cifra '+str(n)+'x'*size).replace('informe-prueba','informe-'+str(n))
+            return self.owner.post('/api/artifacts',json={'title':'Doc','html':html}).json()['id']
+        big=publish(0,9*1024*1024)
+        self.assertEqual(self.owner.get('/api/artifacts/'+big+'/render').status_code,200)
+        self.assertEqual(len(self.app.state.render_cache),0)
+        self.tearDown()
+        with patch.dict('os.environ',{'MARGEN_RENDER_CACHE_MB':'0.3'}):self.setUp()
+        ids=[publish(n) for n in range(3)]
+        for aid in ids:self.assertEqual(self.owner.get('/api/artifacts/'+aid+'/render').status_code,200)
+        cache=self.app.state.render_cache
+        self.assertEqual([k[0] for k in cache],ids[1:])
+        self.assertLessEqual(sum(map(len,cache.values())),0.3*1024*1024)
+        self.owner.get('/api/artifacts/'+ids[1]+'/render')
+        self.assertEqual(next(iter(cache))[0],ids[2])
 
     def test_verified_grant_viewer_commenter_editor(self):
         self.access(grants=[{'email':'other@example.com','role':'viewer'}])

@@ -17,7 +17,7 @@ COPY scripts/install.sh /app/portal/install.sh
 COPY scripts/install.ps1 /app/portal/install.ps1
 COPY --from=package /src/dist /releases
 RUN mkdir -p /data /backups && chown -R ${APP_UID}:${APP_GID} /data /backups /releases
-ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 BOTTIFACT_DATA=/data
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 BOTTIFACT_DATA=/data MARGEN_ACCESS_LOG=1
 USER ${APP_UID}:${APP_GID}
 EXPOSE 8080
 CMD ["uvicorn", "portal.app:app", "--host", "0.0.0.0", "--port", "8080", "--no-proxy-headers", "--no-access-log"]
