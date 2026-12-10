@@ -44,7 +44,7 @@ The base includes appearance (themes, typography and sound), anchored review, co
 
 ## Interface and mobile tables
 
-Follow [interface direction](interface-direction.md): primary, secondary and quiet actions; consistent SVG icons; one floating dock. Retain text for ambiguous actions. Icon-only controls need accessible names, focus/hover hints and sufficient touch targets. Use `BottifactUI.decorate` for portable controls without replacing live nodes or handlers; never decorate source data as controls.
+Follow [interface direction](interface-direction.md): primary, secondary and quiet actions; consistent SVG icons; one top tool bar. Retain text for ambiguous actions. Icon-only controls need accessible names, focus/hover hints and sufficient touch targets. Use `BottifactUI.decorate` for portable controls without replacing live nodes or handlers; never decorate source data as controls.
 
 The comment composer prioritizes text, author and privacy. Privacy stays visible in the composer; context and session are progressive options. Overlapping pins expose their count and all threads. Do not expose storage infrastructure or optional metadata as a large form. Preserve feedback anchors and immutable entry types when editing existing notes.
 
