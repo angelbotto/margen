@@ -83,6 +83,8 @@
     .bf-topbar-propia{position:fixed;inset:0 0 auto;z-index:130;height:52px;display:flex;align-items:center;gap:12px;padding:0 max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left));background:color-mix(in srgb,var(--papel,#faf9f7) 90%,transparent);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-bottom:1px solid color-mix(in srgb,var(--linea,#d8d5ce) 70%,transparent);color:var(--tinta,#252322);font:13px/1 var(--sans,system-ui)}
     .bf-topbar-flotante{inset:12px 12px auto auto;height:auto;padding:4px;border:1px solid var(--linea,#d8d5ce);border-radius:12px;box-shadow:0 4px 18px #00000014}
     .bf-con-barra body{padding-top:52px}
+    /* Room after the last line keeps the end of a document readable and its last sections reachable. */
+    .bottifact-controls-ready body:has(>main.hoja){padding-bottom:calc(96px + env(safe-area-inset-bottom))}
     .bf-topbar-titulo{flex:1;min-width:0;font:500 13px/1.3 var(--sans,system-ui);color:var(--tinta,#252322);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:0;transition:opacity 160ms}
     .bf-topbar.bf-titulada .bf-topbar-titulo{opacity:1}.bf-topbar.bf-titulada .procedencia{visibility:hidden}
     .barra.navegacion-editorial.bf-topbar{align-items:center;min-height:56px;padding-block:6px}
