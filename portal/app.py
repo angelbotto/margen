@@ -784,8 +784,26 @@ def create_app(data=None, origin=None, issuer=None, audience=None):
     reader_script='<script>'+static_text['interface.js']+'\n'+static_text['bridge.js']+'\n'+static_text['reader-controls.js']+'</script><style>'+static_text['review-additions.css']+'</style><style>@media screen{:where(html[data-margen-surface]:not([data-trama])){background-color:var(--papel)}}</style>'
     render_csp="sandbox allow-scripts allow-downloads; default-src 'none'; script-src 'unsafe-inline' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"
 
-    @lru_cache(maxsize=16)
+    from collections import OrderedDict
+    render_cache=app.state.render_cache=OrderedDict()
+    render_cache_lock=threading.Lock()
+    render_budget=int(float(os.environ.get('MARGEN_RENDER_CACHE_MB','64'))*1024*1024)
+
     def rendered(aid,vid,sha):
+        # LRU bounded by total bytes; large documents are rebuilt instead of evicting everything else.
+        key=(aid,vid,sha)
+        with render_cache_lock:
+            if key in render_cache:
+                render_cache.move_to_end(key)
+                return render_cache[key]
+        result=build_render(aid,vid,sha)
+        if len(result)<=min(8*1024*1024,render_budget):
+            with render_cache_lock:
+                render_cache[key]=result
+                while sum(map(len,render_cache.values()))>render_budget:render_cache.popitem(last=False)
+        return result
+
+    def build_render(aid,vid,sha):
         content=(store.files/(sha+'.html')).read_text()
         # The shared reader supplies current rhythm; remove only its old marked CSS block.
         # Stored source, revisions, custom CSS and permissions remain unchanged.
