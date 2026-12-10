@@ -9,6 +9,7 @@
 
 ## Unreleased — Comments in place
 
+- Move Comments, Share and Preferences from the bottom-centre dock to a thin top bar that hides while you read down and returns when you scroll up. It joins the document header, shows the title once the heading scrolls away, highlights Share and opens menus downward. Mobile shows icons only; presentations keep their slide controls with the tools floating top right.
 - Comment in place: press C to comment on the selection or pick a point, write in a one-line composer (Enter sends) and read each thread in a popover beside its pin instead of a side panel. Reply, edit your own comments, archive and mark threads Done there; Done threads disappear until you choose to show them.
 - Walk open threads with J/K, highlight quoted text without changing the document, and preview a thread on hover.
 - Keep comments across versions: store the text around each quote, follow edited blocks to the closest match, and collect removed points under "sin ubicar" with their original quote.

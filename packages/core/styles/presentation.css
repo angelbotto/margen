@@ -40,7 +40,7 @@ main.hoja[data-presentation]{margin-top:22px}
  @page presentation{size:A4 landscape;margin:10mm}
 }
 
-:root[data-presentation-view] .regla,:root[data-presentation-view] .barra nav{display:none}
+:root[data-presentation-view] .regla,:root[data-presentation-view] .barra nav:not(.bottifact-toolbar){display:none}
 @media print{main[data-presentation]{--tinta:#252322;--tinta-2:#514b45;--tinta-3:#625c55;--papel:#fff;--panel:#f5f4f2;--linea:#c9c6c1;--linea-fuerte:#98938d;color:var(--tinta)}}
 
 .presentation-print-brand{display:none}
