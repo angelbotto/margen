@@ -1875,6 +1875,44 @@
       toast(error.message);
     }
   });
+  // C/J/K reach the document even when focus sits in the host chrome.
+  document.addEventListener("keydown", (e) => {
+    const frame = $("#artifact-frame");
+    if (
+      !current ||
+      !frame?.offsetParent ||
+      e.defaultPrevented ||
+      e.metaKey ||
+      e.ctrlKey ||
+      e.altKey ||
+      e.isComposing ||
+      document.querySelector("dialog[open]") ||
+      e.target.closest?.("input,textarea,select,[contenteditable]")
+    )
+      return;
+    const key = e.key.toLowerCase();
+    const name =
+      key === "c"
+        ? e.shiftKey
+          ? "note"
+          : "comment"
+        : !e.shiftKey && key === "j"
+          ? "next"
+          : !e.shiftKey && key === "k"
+            ? "previous"
+            : null;
+    if (!name) return;
+    e.preventDefault();
+    if (!$("#reader-dock").classList.contains("with-pins")) {
+      if (name === "comment") $("#comment-document").click();
+      return;
+    }
+    frame.focus();
+    frame.contentWindow.postMessage(
+      { bottifact: 1, op: "review-action", name },
+      "*",
+    );
+  });
   $("#comment-document").addEventListener("click", () => {
     if (!user) {
       identify();

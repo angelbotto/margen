@@ -76,7 +76,16 @@ def main():
     c=sub.add_parser('liberar',aliases=['release']);c.add_argument('--artifact-id','--artefacto-id',dest='artefacto_id',required=True);c.add_argument('--version',required=True);c.add_argument('--expected-current','--actual-esperada',dest='actual_esperada',required=True)
     c=sub.add_parser('feedback',help='Prepare a private feedback bundle for an existing session.');c.add_argument('--artifact-id',required=True);c.add_argument('--output',type=Path,required=True);c.add_argument('--agent',default='');c.add_argument('--session',default='');c.add_argument('--kind',choices=['all','comment','note'],default='all')
     c=sub.add_parser('continuity',help='Read a cited project brief; excludes private notes.');c.add_argument('--space',default='');c.add_argument('--output',type=Path)
-    c=sub.add_parser('share',help='Grant verified domains access to an artifact. Requires explicit sharing authorization.');c.add_argument('--artifact-id',required=True);c.add_argument('--domain',action='append',default=[]);c.add_argument('--remove-domain',action='append',default=[]);c.add_argument('--role',choices=['viewer','commenter'],default='commenter');c.add_argument('--visibility',choices=['private','invited'])
+    c=sub.add_parser('share',help='Change artifact visibility, people, domains and comment permissions. Requires sharing authorization.')
+    c.add_argument('--artifact-id',required=True)
+    c.add_argument('--domain',action='append',default=[])
+    c.add_argument('--remove-domain',action='append',default=[])
+    c.add_argument('--email',action='append',default=[])
+    c.add_argument('--remove-email',action='append',default=[])
+    c.add_argument('--role',choices=['viewer','commenter','editor'],default='commenter',help='Role for added people or domains; editor is available only for individual emails.')
+    c.add_argument('--visibility',choices=['private','invited','unlisted','public'])
+    c.add_argument('--comments',choices=['reviewers','readers'])
+    c.add_argument('--guests',choices=['yes','no'],help='Allow signed-in guest accounts to comment when comments are open to readers.')
     args=p.parse_args()
     args.command={'connect': 'conectar', 'publish': 'publicar', 'comments': 'comentarios', 'status': 'estado', 'list': 'listar', 'preferences': 'preferencias', 'rename': 'renombrar', 'versions': 'versiones', 'compare': 'comparar', 'release': 'liberar'}.get(args.command,args.command)
     if args.command=='conectar':
@@ -110,8 +119,9 @@ def main():
         print('Publicar artefactos nuevos como privados al terminar: '+('sí' if config['publish_on_create'] else 'no'));return
     if args.command=='share':
         if not re.fullmatch('[a-f0-9]{32}',args.artifact_id):raise SystemExit('Invalid artifact ID.')
-        if not (args.domain or args.remove_domain or args.visibility):raise SystemExit('Choose --domain, --remove-domain or --visibility.')
-        if args.visibility=='private' and args.domain:raise SystemExit('Private access cannot include a domain.')
+        if not (args.domain or args.remove_domain or args.email or args.remove_email or args.visibility or args.comments or args.guests):raise SystemExit('Choose --visibility, --email, --remove-email, --domain, --remove-domain, --comments or --guests. Use versions --artifact-id ID to inspect access.')
+        if args.visibility=='private' and (args.domain or args.email):raise SystemExit('Private access cannot include people or domains.')
+        if args.domain and args.role=='editor':raise SystemExit('Domains can only view or comment. Grant editor access to an individual with --email.')
         # The portable CLI intentionally has no portal runtime dependency.
         def domain(value):
             value=value.strip().lower().removeprefix('@')
@@ -119,6 +129,12 @@ def main():
             return value
         added=[domain(d) for d in args.domain];removed=[domain(d) for d in args.remove_domain]
         if set(added)&set(removed):raise SystemExit('Do not add and remove the same domain.')
+        def email(value):
+            value=value.strip().lower()
+            if len(value)>254 or not re.fullmatch(r'[^\s@]{1,64}@[^\s@.]+(?:\.[^\s@.]+)+',value):raise SystemExit('Use a valid individual email address.')
+            return value
+        people_added=[email(e) for e in args.email];people_removed=[email(e) for e in args.remove_email]
+        if set(people_added)&set(people_removed):raise SystemExit('Do not add and remove the same email.')
         path='/api/artifacts/'+args.artifact_id
         current=request(base,token,path)
         if not current.get('permissions',{}).get('manage'):raise SystemExit('Only the owner or portal administrator can change access.')
@@ -126,12 +142,17 @@ def main():
         domains={g['domain']:g['role'] for g in current['domain_grants']}
         for d in removed:domains.pop(d,None)
         for d in added:domains[d]=args.role
-        visibility=args.visibility or ('invited' if added and current['visibility']=='private' else current['visibility'])
-        body={'visibility':visibility,'comments':current['comments'],'guests':bool(current['guests']),'grants':current['grants'],'domain_grants':[{'domain':d,'role':r} for d,r in sorted(domains.items())]}
+        people={g['email']:g['role'] for g in current['grants']}
+        for e in people_removed:people.pop(e,None)
+        for e in people_added:people[e]=args.role
+        visibility=args.visibility or ('invited' if (added or people_added) and current['visibility']=='private' else current['visibility'])
+        if visibility=='private':people.clear();domains.clear()
+        if len(people)>100 or len(domains)>25:raise SystemExit('Maximum 100 people and 25 domains per artifact.')
+        body={'visibility':visibility,'comments':args.comments or current['comments'],'guests':args.guests=='yes' if args.guests is not None else bool(current['guests']),'grants':[{'email':e,'role':r} for e,r in sorted(people.items())],'domain_grants':[{'domain':d,'role':r} for d,r in sorted(domains.items())]}
         if current.get('access_revision'):body['expected_access']=current['access_revision']
         request(base,token,path+'/access',body,method='PUT')
         saved=request(base,token,path)
-        print(json.dumps({'url':base+'/a/'+args.artifact_id,'visibility':saved['visibility'],'domain_grants':saved['domain_grants'],'notice':'Existing personal grants are preserved unless private visibility is selected. No invitation email is sent.'},ensure_ascii=False,indent=2));return
+        print(json.dumps({'url':base+'/a/'+args.artifact_id,'visibility':saved['visibility'],'grants':saved['grants'],'domain_grants':saved['domain_grants'],'comments':saved['comments'],'guests':bool(saved['guests']),'notice':'Unspecified access settings are preserved. Private visibility clears all people and domains. No invitation email is sent.'},ensure_ascii=False,indent=2));return
     if args.command=='publicar':
         args.agente,args.sesion=source_defaults(args.agente,args.sesion)
         if args.archivo.stat().st_size>20*1024*1024:raise SystemExit('El HTML supera 20 MB.')
@@ -148,7 +169,7 @@ def main():
             if len(own)>1:raise SystemExit('Hay varios artefactos con ese documento-id. Elige --artefacto-id para conservar el enlace correcto.')
             if own:aid=own[0]['id']
         if aid and (len(aid)!=32 or any(x not in '0123456789abcdef' for x in aid)):raise SystemExit('ID de artefacto inválido.')
-        if aid and args.visibilidad:raise SystemExit('Las revisiones conservan permisos; usa Compartir en el portal para cambiarlos.')
+        if aid and args.visibilidad:raise SystemExit('Las revisiones conservan permisos; usa share --artifact-id '+aid+' --visibility '+args.visibilidad+' para cambiarlos.')
         body={'title':args.titulo,'space':args.espacio,'html':content,'mode':args.modo or ('draft' if aid else 'published'),'source':{'agent':args.agente,'session':args.sesion,'device':args.dispositivo or os.environ.get('BOTTIFACT_DEVICE','') or socket.gethostname()}}
         if args.expected_current:body['expected_current']=args.expected_current
         attachments=args.archivo.with_suffix('.attachments.json')

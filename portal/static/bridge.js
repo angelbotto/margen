@@ -32,6 +32,7 @@
       captureContext();return;
     }
     if(message.op==='embed-closed'){document.dispatchEvent(new CustomEvent('margen:embed-closed'));return;}
+    if(message.op==='review-action'){if(['comment','note','next','previous','resolved','agent','list'].includes(message.name))document.dispatchEvent(new CustomEvent('bottifact:review-action',{detail:{name:message.name}}));return;}
     if(message.op==='focus-thread'){document.dispatchEvent(new CustomEvent('bottifact:focus-thread',{detail:message.thread}));return;}
     if(message.op==='snapshot'){latest=message.data;listeners.forEach(fn=>fn(latest));return;}
     const request=pending.get(message.id);if(!request)return;

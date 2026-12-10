@@ -617,7 +617,9 @@ def create_app(data=None, origin=None, issuer=None, audience=None):
 
     @app.put('/api/artifacts/{aid}/access')
     async def access(aid: str, request: Request):
-        u = account(request,True);body = await payload(request)
+        # Personal tokens may manage their account's artifacts; the manage check
+        # below still excludes readers, editors and assignment connectors.
+        u = account(request);body = await payload(request)
         visibility = body.get('visibility');scope = body.get('comments','reviewers');guests = body.get('guests',False)
         if visibility not in ['private','invited','unlisted','public'] or scope not in ['reviewers','readers'] or not isinstance(guests,bool):
             raise HTTPException(422,'Configuración de acceso inválida.')
@@ -656,8 +658,16 @@ def create_app(data=None, origin=None, issuer=None, audience=None):
         u = who(request)
         with store.db() as db:
             a = artifact_for(db,aid,u);p = permissions(db,a,u)
-            return {'snapshot':snapshot(db,a,u),
+            return {'snapshot':snapshot(db,a,u),'people':mentionable(db,a,u,p),
                     'permissions':p,'author':u['name'] if u else '', 'actor':u['id'] if u else '', 'verified':bool(u and u['verified']),'artifact':{'id':aid,'title':a['title'],'url':origin+'/a/'+aid,'version':a['current_version']}}
+
+    def mentionable(db,a,u,p):
+        # Verified collaborators who can read the review; @email notifies them.
+        if not (u and u['verified'] and p['comment']):return []
+        rows=db.execute("""SELECT * FROM users WHERE verified=1 AND id!=? AND (id=? OR lower(email) IN (SELECT lower(email) FROM grants WHERE artifact=?)
+                           OR id IN (SELECT DISTINCT actor FROM events WHERE artifact=?))""",(u['id'],a['owner'],a['id'],a['id'])).fetchall()
+        people=[{'name':r['name'],'email':r['email']} for r in rows if permissions(db,a,dict(r))['review']]
+        return sorted(people,key=lambda x:x['name'].lower())[:50]
 
     @app.post('/api/artifacts/{aid}/review')
     async def add_review(aid: str, request: Request):

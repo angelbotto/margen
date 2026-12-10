@@ -29,7 +29,41 @@ margen share --artifact-id ARTIFACT_ID --visibility private
 
 `--domain` and `--remove-domain` are repeatable. Additions are merged with existing domain grants; personal grants, comment settings, document ID, versions and URL are preserved unless Private is explicitly selected. Without `--visibility`, a private artifact becomes invited when a domain is added; public/unlisted artifacts retain their broader visibility. Use `--visibility invited` to restrict a document to authorized people and domains. The command reports the saved audience after writing it and refuses an older portal that lacks domain support.
 
-The updated UI and CLI include `expected_access`, the manager-only access revision returned by the artifact endpoint. A stale save returns 409 without restoring an audience another manager revoked. Reopen Share or rerun the command to read the latest settings. Legacy clients without this token retain last-write behavior.
+The updated UI and CLI include `expected_access`, the manager-only access revision returned by the artifact endpoint. A stale save returns 409 without restoring an audience another manager revoked. Inspect the current permissions and confirm the intended change before rerunning the command. Legacy clients without this token retain last-write behavior.
+
+## Public links, individual permissions and comments
+
+The same command can manage the complete artifact audience. `public` allows anonymous reading and public-library discovery; `unlisted` allows anonymous reading by link without public-library discovery. Neither exposes draft versions. `invited` restricts access to authorized accounts and domains; `private` clears both kinds of grants.
+
+```bash
+# Inspect the saved audience and your effective permissions (read-only).
+margen versions --artifact-id ARTIFACT_ID
+# Change access on the existing URL, without uploading another version.
+margen share --artifact-id ARTIFACT_ID --visibility public
+margen share --artifact-id ARTIFACT_ID --visibility unlisted
+# Allow a specific account to edit; domain grants cannot be editors.
+margen share --artifact-id ARTIFACT_ID --email teammate@example.com --role editor --visibility invited
+margen share --artifact-id ARTIFACT_ID --remove-email teammate@example.com
+# Limit comments to reviewers, or allow signed-in readers to comment.
+margen share --artifact-id ARTIFACT_ID --comments reviewers --guests no
+margen share --artifact-id ARTIFACT_ID --comments readers --guests yes
+```
+
+`--email` and `--remove-email` are repeatable. `--role` applies to every added email and domain in that invocation; use separate commands when they need different roles. An email addition changes private to invited unless an explicit visibility is supplied. On a public or unlisted artifact, adding a person or domain retains the broader audience unless `--visibility invited` is supplied. Changing comment settings alone never broadens visibility. Guests must still sign in; `--guests yes` does not permit anonymous comment writes. Unspecified grants and settings are preserved, except that Private clears every grant. The output reports the audience read back from the server.
+
+## Agent authorization
+
+Agents using the owner's confirmed personal CLI connection can create new public artifacts when the user has authorized that audience:
+
+```bash
+margen publish --file /path/artifact.html --title 'Document title' --visibility public
+```
+
+Without `--visibility`, new artifacts remain private. `publish_on_create` enables automatic private publication; it is not a public default. For an existing document, use `share` to change visibility; publishing a revision preserves its audience and defaults to a draft. A user's standing instruction for a specific project or document can authorize future public publication in that scope. Keep that authorization in the agent's task/project instructions and pass `--visibility public` explicitly; there is no account-wide public-default preference.
+
+Personal API tokens use their account's artifact permissions and have no per-token artifact or visibility scopes. Account connection management still requires a browser session. Use separate, revocable connections for your devices; each teammate must use their own verified account rather than the owner's token. An individual editor can revise an existing artifact but cannot change its permissions. Only its owner or a portal administrator can manage access. Assignment connectors (`margen-agent`) remain draft-only and cannot use these commands to acquire public-publishing rights.
+
+Both the portal and CLI must support these changes. Older portals reject token-based access updates with 403 even for the owner; update the portal before using `share`. Do not fall back to browser cookies or a different account when a token is rejected.
 
 ## API and compatibility
 
@@ -46,6 +80,8 @@ The updated UI and CLI include `expected_access`, the manager-only access revisi
 ```
 
 An explicit `domain_grants: []` revokes domain grants. Omission preserves the domain audience for older clients, except when changing to Private, which clears all grants. Invalid input is rejected atomically. Duplicate normalized domains are rejected. The SQLite migration adds an indexed `domain_grants` table without changing existing audiences; normal database backups include it.
+
+Authenticate API calls with `Authorization: Bearer TOKEN` for the authorized account. To change only visibility, first GET the artifact as a manager, preserve `comments`, `guests`, `grants` and `domain_grants`, set the chosen `visibility`, and include `expected_access` from its `access_revision` in the PUT body. This is a replacement endpoint: omitted personal grants or comment settings are not a partial update. After success, GET again to verify the saved audience. On 409, inspect the changed permissions instead of blindly retrying an old body. A new artifact can be created with `POST /api/artifacts` and an explicit `visibility: "public"`; the normal title, HTML and stable document-ID requirements still apply.
 
 Authorization is enforced on direct reads, rendered versions, review, library/search and context links. Matching is computed from the verified identity, never from a query parameter, guest display name, project label or theme. The shared library reports the effective role using the same precedence as direct reads.
 
