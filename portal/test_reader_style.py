@@ -190,4 +190,35 @@ class EditorialReferenceInertTemplateTest(unittest.TestCase):
             with self.subTest(html=source):
                 self.assertEqual(head_insertion_point(source), source.index(marker) + len(marker))
 
+class HostedFontsTest(unittest.TestCase):
+    MANIFEST = {'css': 'fonts.abc.css', 'preload': {'sans': 'geist.woff2', 'lectura': 'literata.woff2'}}
+    FACE = "@font-face {\n  font-family: 'Geist';\n  src: url(data:font/woff2;base64,AAAA) format('woff2');\n}"
+
+    def host(self, html):
+        from portal.reader_style import hosted_fonts
+        return hosted_fonts(html, self.MANIFEST)
+
+    def test_marked_block_becomes_linked_css(self):
+        html = '<head><meta name="nota-estilo-inicial" content="libro"><style data-nota-fuente="packages/core/styles/fonts.css">/* geist · x */'+self.FACE+'</style><style data-nota-fuente="packages/core/styles/artifact.css">p{}</style></head>'
+        result = self.host(html)
+        self.assertNotIn('data:font/woff2', result)
+        self.assertIn('<link rel="stylesheet" href="/static/fonts/fonts.abc.css">', result)
+        self.assertIn('href="/static/fonts/geist.woff2" as="font" type="font/woff2" crossorigin', result)
+        self.assertIn('literata.woff2', result)
+        self.assertIn('<style data-nota-fuente="packages/core/styles/artifact.css">p{}</style>', result)
+
+    def test_mixed_style_keeps_other_rules_and_families(self):
+        other = "@font-face{font-family:'Propia';src:url(data:font/woff2;base64,BBBB)}"
+        html = '<head><style>'+self.FACE+other+'p{color:red}</style></head>'
+        result = self.host(html)
+        self.assertIn(other+'p{color:red}', result)
+        self.assertNotIn('AAAA', result)
+        self.assertNotIn('literata.woff2', result)
+
+    def test_scripts_and_documents_without_embedded_fonts_stay_verbatim(self):
+        for html in ('<head><style>p{}</style></head>', '<script>"<style>'+self.FACE+'</style>"</script>'):
+            with self.subTest(html=html[:20]):
+                self.assertEqual(self.host(html), html)
+
+
 if __name__ == '__main__': unittest.main()

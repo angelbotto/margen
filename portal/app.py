@@ -768,10 +768,11 @@ def create_app(data=None, origin=None, issuer=None, audience=None):
             if not v: raise HTTPException(404,'Versión no encontrada.')
             content=(store.files/(v['sha']+'.html')).read_text()
         from urllib.parse import quote
-        from portal.reader_style import without_embedded_flow, refresh_editorial_reference, with_initial_theme, head_insertion_point
+        from portal.reader_style import without_embedded_flow, refresh_editorial_reference, with_initial_theme, head_insertion_point, hosted_fonts
         # The shared reader supplies current rhythm; remove only its old marked CSS block.
         # Stored source, revisions, custom CSS and permissions remain unchanged.
         content=with_initial_theme(without_embedded_flow(content))
+        content=hosted_fonts(content,json.loads((ROOT/'static/fonts/manifest.json').read_text()))
         content=refresh_editorial_reference(content,
             (ROOT/'static/editorial-reference.css').read_text(),
             (ROOT/'static/editorial-code.js').read_text(),
@@ -788,7 +789,7 @@ def create_app(data=None, origin=None, issuer=None, audience=None):
         script='<script>'+(ROOT/'static/interface.js').read_text()+'\n'+bridge+'\n'+reader_controls+'</script><style>'+(ROOT/'static/review-additions.css').read_text()+'</style><style>@media screen{:where(html[data-margen-surface]:not([data-trama])){background-color:var(--papel)}}</style>'
         position=head_insertion_point(content)
         result=content[:position]+script+content[position:]
-        return HTMLResponse(result,headers={'Content-Security-Policy':"sandbox allow-scripts allow-downloads; default-src 'none'; script-src 'unsafe-inline' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"})
+        return HTMLResponse(result,headers={'Content-Security-Policy':"sandbox allow-scripts allow-downloads; default-src 'none'; script-src 'unsafe-inline' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src data: blob:; font-src 'self' data:; media-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"})
 
     @app.get('/login')
     def login_page(): return HTMLResponse((ROOT/'static/login.html').read_text())
@@ -829,6 +830,13 @@ def create_app(data=None, origin=None, issuer=None, audience=None):
         # El render del artefacto conserva su propia CSP y su sandbox opaco.
         return HTMLResponse(content,headers={'Content-Security-Policy':PORTAL_CSP.replace("frame-src 'self';","frame-src 'self' "+' '.join(MEDIA_FRAMES)+';')})
 
+    class FontFiles(StaticFiles):
+        # Rendered documents run in an opaque sandbox origin; font fetches are CORS requests.
+        async def get_response(self, path, scope):
+            response=await super().get_response(path,scope)
+            response.headers['Access-Control-Allow-Origin']='*'
+            return response
+    app.mount('/static/fonts',FontFiles(directory=ROOT/'static/fonts'),name='fonts')
     app.mount('/static',StaticFiles(directory=ROOT/'static'),name='static')
     return app
 
