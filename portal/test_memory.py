@@ -127,6 +127,8 @@ class MemoryTests(unittest.TestCase):
 
     def test_metrics_survive_restart_and_use_templates(self):
         self.owner.get(self.path)
+        for handler in self.app.router.on_shutdown:
+            handler()
         report = Metrics(self.store.root).report()
         self.assertGreater(report["samples"], 0)
         self.assertNotIn(self.a["id"], json.dumps(report))

@@ -13,7 +13,7 @@ import threading
 import time
 import uuid
 from urllib.parse import urlsplit
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from pathlib import Path
 from functools import lru_cache
 
@@ -27,6 +27,7 @@ from portal.knowledge import enrich, connections, knowledge_network
 from portal.context_graph import network as context_network, mount as mount_context, cited_version_readable
 from portal.auth import mount_auth
 from portal.preview import preview_html
+from portal.observability import access_log, init as init_observability
 from portal.search import index_document, match_query, normalized, window
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
@@ -151,11 +152,13 @@ class Store:
                     db.execute('INSERT INTO audit(actor,action,artifact,at) VALUES(?,?,?,?)', (uid,'merge-alias',old['id'],int(time.time())))
 
     @contextmanager
-    def db(self):
-        with self.lock:
+    def db(self, read=False):
+        # WAL lets readers run beside the single writer; only writes serialize here.
+        with nullcontext() if read else self.lock:
             db = sqlite3.connect(self.root / 'bottifact.sqlite3', timeout=30)
             db.row_factory = sqlite3.Row
             db.execute('PRAGMA foreign_keys=ON')
+            if read: db.execute('PRAGMA query_only=ON')
             from portal.search import normalized
             db.create_function('norm',1,lambda v:normalized(str(v or '')),deterministic=True)
             try:
@@ -267,15 +270,21 @@ def create_app(data=None, origin=None, issuer=None, audience=None):
     issuer = (issuer or os.environ.get('BOTTIFACT_ISSUER', '')).rstrip('/')
     audience = audience or os.environ.get('BOTTIFACT_AUDIENCE', '')
     jwks = jwt.PyJWKClient(issuer + '/cdn-cgi/access/certs', cache_keys=True, lifespan=300) if issuer and audience else None
-    from collections import deque
     from portal.telemetry import Metrics
     metrics=Metrics(store.root)
+    app.router.on_shutdown.append(metrics.flush)
+    asset_versions={p.relative_to(ROOT/'static').as_posix():hashlib.sha256(p.read_bytes()).hexdigest()[:12] for p in (ROOT/'static').rglob('*') if p.is_file()}
+    asset_revision=digest(json.dumps(asset_versions,sort_keys=True))
+
+    def versioned(html):
+        # Pages name each asset by content hash, so /static/* may be cached as immutable.
+        return re.sub(r'((?:href|src)=")/static/(?!fonts/)([^"?#]+)"',lambda m:m[1]+'/static/'+m[2]+('?v='+asset_versions[m[2]] if m[2] in asset_versions else '')+'"',html)
     rate = {}
     rate_lock = threading.Lock()
 
     def who(request):
         auth = request.headers.get('authorization', '')
-        with store.db() as db:
+        with store.db(read=True) as db:
             if auth.startswith('Bearer '):
                 row = db.execute('SELECT u.*,t.label AS agent_label FROM tokens t JOIN users u ON u.id=t.user_id WHERE t.hash=?', (digest(auth[7:]),)).fetchone()
                 if not row: raise HTTPException(401, 'Conexión del agente inválida o revocada.')
@@ -327,11 +336,22 @@ def create_app(data=None, origin=None, issuer=None, audience=None):
             status=response.status_code
         finally:
             route=getattr(request.scope.get('route'),'path','other')
-            try:
-                await run_in_threadpool(metrics.record,route,(time.perf_counter()-started)*1000,status)
-            except sqlite3.Error:
-                pass  # Telemetry must not prevent reading or publishing.
-        response.headers['Cache-Control'] = 'private, no-store'
+            ms=(time.perf_counter()-started)*1000
+            if access_log.handlers:
+                access_log.info(json.dumps({'at':round(time.time(),3),'method':request.method,'route':route,'status':status,'ms':round(ms,1)},separators=(',',':')))
+            if metrics.record(route,ms,status):
+                try:
+                    await run_in_threadpool(metrics.flush)
+                except sqlite3.Error:
+                    pass  # Telemetry must not prevent reading or publishing.
+        path=request.url.path
+        if path.startswith('/static/'):
+            version=asset_versions.get(path[8:])
+            # /static/fonts/ names carry their content hash; other assets carry it as ?v=.
+            immutable=path.startswith('/static/fonts/') or (version and request.query_params.get('v')==version)
+            response.headers['Cache-Control'] = 'public, max-age=31536000, immutable' if immutable and response.status_code in (200,304) else 'public, no-cache'
+        elif 'Cache-Control' not in response.headers:
+            response.headers['Cache-Control'] = 'private, no-store'
         response.headers['X-Content-Type-Options'] = 'nosniff'
         response.headers['Referrer-Policy'] = 'no-referrer'
         response.headers['X-Robots-Tag'] = 'noindex, nofollow'
@@ -603,7 +623,7 @@ def create_app(data=None, origin=None, issuer=None, audience=None):
     @app.get('/api/artifacts/{aid}')
     def artifact(aid: str, request: Request):
         u = who(request)
-        with store.db() as db:
+        with store.db(read=True) as db:
             a = artifact_for(db,aid,u);p = permissions(db,a,u)
             owner=bool(u and u['id']==a['owner'])
             fmt=db.execute('SELECT capabilities FROM version_formats WHERE version=?',(a['current_version'],)).fetchone()
@@ -656,7 +676,7 @@ def create_app(data=None, origin=None, issuer=None, audience=None):
     @app.get('/api/artifacts/{aid}/review')
     def review(aid: str, request: Request):
         u = who(request)
-        with store.db() as db:
+        with store.db(read=True) as db:
             a = artifact_for(db,aid,u);p = permissions(db,a,u)
             return {'snapshot':snapshot(db,a,u),'people':mentionable(db,a,u,p),
                     'permissions':p,'author':u['name'] if u else '', 'actor':u['id'] if u else '', 'verified':bool(u and u['verified']),'artifact':{'id':aid,'title':a['title'],'url':origin+'/a/'+aid,'version':a['current_version']}}
@@ -743,14 +763,14 @@ def create_app(data=None, origin=None, issuer=None, audience=None):
 
     @app.get('/api/artifacts/{aid}/preview')
     def preview(aid: str, request: Request):
-        with store.db() as db:
+        with store.db(read=True) as db:
             a=artifact_for(db,aid,who(request))
             v=db.execute('SELECT sha FROM versions WHERE id=? AND artifact=?',(a['current_version'],aid)).fetchone()
         return HTMLResponse(static_preview(v['sha'],a['title']),headers={'Content-Security-Policy':"sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src 'none'; script-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"})
 
     @app.get('/api/artifacts/{aid}/attachments/{vid}/{path:path}')
     def attachment(aid: str, vid: str, path: str, request: Request):
-        with store.db() as db:
+        with store.db(read=True) as db:
             a=artifact_for(db,aid,who(request))
             if version_state(db,vid)=='draft' and not permissions(db,a,who(request))['edit']:raise HTTPException(404)
             if not db.execute('SELECT 1 FROM versions WHERE id=? AND artifact=?',(vid,aid)).fetchone(): raise HTTPException(404)
@@ -758,43 +778,50 @@ def create_app(data=None, origin=None, issuer=None, audience=None):
         if not file.is_relative_to(root) or not file.is_file(): raise HTTPException(404)
         return FileResponse(file,filename=file.name,media_type='application/octet-stream',headers={'Content-Security-Policy':"sandbox; default-src 'none'"})
 
+    from urllib.parse import quote
+    from portal.reader_style import without_embedded_flow, refresh_editorial_reference, with_initial_theme, head_insertion_point
+    static_text={name:(ROOT/'static'/name).read_text() for name in ('editorial-reference.css','editorial-code.js','editorial-pieces.js','bridge.js','review.js','reader-controls.js','interface.js','review-additions.css','runtime-refresh.json')}
+    reader_script='<script>'+static_text['interface.js']+'\n'+static_text['bridge.js']+'\n'+static_text['reader-controls.js']+'</script><style>'+static_text['review-additions.css']+'</style><style>@media screen{:where(html[data-margen-surface]:not([data-trama])){background-color:var(--papel)}}</style>'
+    render_csp="sandbox allow-scripts allow-downloads; default-src 'none'; script-src 'unsafe-inline' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"
+
+    @lru_cache(maxsize=16)
+    def rendered(aid,vid,sha):
+        content=(store.files/(sha+'.html')).read_text()
+        # The shared reader supplies current rhythm; remove only its old marked CSS block.
+        # Stored source, revisions, custom CSS and permissions remain unchanged.
+        content=with_initial_theme(without_embedded_flow(content))
+        content=refresh_editorial_reference(content,static_text['editorial-reference.css'],static_text['editorial-code.js'],
+            static_text['editorial-pieces.js'],json.loads(static_text['runtime-refresh.json']))
+        content=re.sub(r'href="([^"]+)" data-margen-original="([^"]+)"',lambda m:'data-bottifact-link href="/api/artifacts/'+aid+'/attachments/'+vid+'/'+quote(m[2],safe='')+'"',content)
+        # Actualiza sólo el adaptador de revisión de la vista; conserva el HTML fuente en disco.
+        content=re.sub(r'(<script\s+data-nota-modulo=[\"\'](?:revision|packages/core/components/review)\.js[\"\'][^>]*>).*?</script>',
+                       lambda m:m[1]+static_text['review.js']+'</script>',content,flags=re.S)
+        position=head_insertion_point(content)
+        return (content[:position]+reader_script+content[position:]).encode()
+
     @app.get('/api/artifacts/{aid}/render')
     def render(aid: str, request: Request):
         u=who(request)
-        with store.db() as db:
+        with store.db(read=True) as db:
             a=artifact_for(db,aid,u);vid=request.query_params.get('version') or a['current_version']
             if not cited_version_readable(db,a,vid,u,permissions):raise HTTPException(404,'Versión no disponible.')
             v=db.execute('SELECT * FROM versions WHERE id=? AND artifact=?',(vid,aid)).fetchone()
             if not v: raise HTTPException(404,'Versión no encontrada.')
-            content=(store.files/(v['sha']+'.html')).read_text()
-        from urllib.parse import quote
-        from portal.reader_style import without_embedded_flow, refresh_editorial_reference, with_initial_theme, head_insertion_point
-        # The shared reader supplies current rhythm; remove only its old marked CSS block.
-        # Stored source, revisions, custom CSS and permissions remain unchanged.
-        content=with_initial_theme(without_embedded_flow(content))
-        content=refresh_editorial_reference(content,
-            (ROOT/'static/editorial-reference.css').read_text(),
-            (ROOT/'static/editorial-code.js').read_text(),
-            (ROOT/'static/editorial-pieces.js').read_text(),
-            json.loads((ROOT/'static/runtime-refresh.json').read_text()))
-        content=re.sub(r'href="([^"]+)" data-margen-original="([^"]+)"',lambda m:'data-bottifact-link href="/api/artifacts/'+aid+'/attachments/'+vid+'/'+quote(m[2],safe='')+'"',content)
         # El iframe y la cabecera CSP fuerzan origen opaco, incluso al abrir esta URL fuera del portal.
-        bridge=(ROOT/'static/bridge.js').read_text()
-        # Actualiza sólo el adaptador de revisión de la vista; conserva el HTML fuente en disco.
-        revision=(ROOT/'static/review.js').read_text()
-        content=re.sub(r'(<script\s+data-nota-modulo=[\"\'](?:revision|packages/core/components/review)\.js[\"\'][^>]*>).*?</script>',
-                       lambda m:m[1]+revision+'</script>',content,flags=re.S)
-        reader_controls=(ROOT/'static/reader-controls.js').read_text()
-        script='<script>'+(ROOT/'static/interface.js').read_text()+'\n'+bridge+'\n'+reader_controls+'</script><style>'+(ROOT/'static/review-additions.css').read_text()+'</style><style>@media screen{:where(html[data-margen-surface]:not([data-trama])){background-color:var(--papel)}}</style>'
-        position=head_insertion_point(content)
-        result=content[:position]+script+content[position:]
-        return HTMLResponse(result,headers={'Content-Security-Policy':"sandbox allow-scripts allow-downloads; default-src 'none'; script-src 'unsafe-inline' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"})
+        etag='"'+digest(aid+vid+v['sha']+asset_revision)[:32]+'"'
+        headers={'Content-Security-Policy':render_csp,'Cache-Control':'private, no-cache','ETag':etag}
+        if etag in request.headers.get('if-none-match',''):return Response(status_code=304,headers=headers)
+        return Response(rendered(aid,vid,v['sha']),media_type='text/html; charset=utf-8',headers=headers)
+
+    login_html=versioned((ROOT/'static/login.html').read_text())
+    install_html=versioned((ROOT/'static/install.html').read_text()).replace('https://artifacts.botto.is',__import__('html').escape(origin,quote=True))
+    index_html=versioned((ROOT/'static/index.html').read_text())
 
     @app.get('/login')
-    def login_page(): return HTMLResponse((ROOT/'static/login.html').read_text())
+    def login_page(): return HTMLResponse(login_html)
 
     @app.get('/install')
-    def install_page(): return HTMLResponse((ROOT/'static/install.html').read_text().replace('https://artifacts.botto.is',__import__('html').escape(origin,quote=True)))
+    def install_page(): return HTMLResponse(install_html)
 
     @app.get('/install.sh')
     def shell_installer():
@@ -822,7 +849,7 @@ def create_app(data=None, origin=None, issuer=None, audience=None):
     @app.get('/a/{aid}')
     def page(request: Request, aid: str=''):
         if not aid and request.query_params.get('view') not in {'themes', 'components', 'developers'} and not (who(request) or {}).get('verified'): return RedirectResponse('/login', status_code=303)
-        content=(ROOT/'static/index.html').read_text()
+        content=index_html
         if not aid:return HTMLResponse(content)
         content=content.replace('<body class="portal-app">','<body class="portal-app reading">').replace('<section id="library">','<section id="library" hidden>')
         # Sólo el lector monta reproductores (portal/static/media-embeds.js), y sólo en estas rutas exactas.
@@ -833,4 +860,5 @@ def create_app(data=None, origin=None, issuer=None, audience=None):
     return app
 
 
+init_observability('portal')
 app=create_app()

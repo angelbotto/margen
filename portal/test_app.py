@@ -1,4 +1,5 @@
 import json
+import re
 import tempfile
 import time
 import unittest
@@ -126,7 +127,22 @@ class PortalTests(unittest.TestCase):
         self.assertIn('sandbox allow-scripts allow-downloads',response.headers['content-security-policy'])
         self.assertNotIn('allow-same-origin',response.headers['content-security-policy'])
         self.assertIn('BottifactReviewBridge',response.text)
-        self.assertIn('no-store',response.headers['cache-control'])
+        self.assertEqual(response.headers['cache-control'],'private, no-cache')
+        etag=response.headers['etag']
+        cached=self.owner.get(self.path+'/render',headers={'If-None-Match':etag})
+        self.assertEqual((cached.status_code,cached.content),(304,b''))
+        self.assertIn('sandbox',cached.headers['content-security-policy'])
+        for c in [self.other,self.guest]:
+            self.assertEqual(c.get(self.path+'/render',headers={'If-None-Match':etag}).status_code,404)
+        self.assertIn('no-store',self.owner.get(self.path).headers['cache-control'])
+
+    def test_static_assets_cache_by_content_hash(self):
+        page=self.owner.get('/').text
+        asset=re.search(r'href="(/static/style\.css\?v=[a-f0-9]{12})"',page)[1]
+        self.assertEqual(self.guest.get(asset).headers['cache-control'],'public, max-age=31536000, immutable')
+        self.assertEqual(self.guest.get('/static/style.css').headers['cache-control'],'public, no-cache')
+        self.assertEqual(self.guest.get('/static/style.css?v=000000000000').headers['cache-control'],'public, no-cache')
+        self.assertIn('/static/login.js?v=',self.guest.get('/login').text)
 
     def test_verified_grant_viewer_commenter_editor(self):
         self.access(grants=[{'email':'other@example.com','role':'viewer'}])

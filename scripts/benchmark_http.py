@@ -18,7 +18,7 @@ from portal.app import create_app, COOKIE
 from portal.search import index_document
 
 
-def measure(size, concurrency, samples):
+def measure(size, concurrency, samples, route="library"):
     with tempfile.TemporaryDirectory(prefix="margen-http-") as folder:
         app = create_app(folder, origin="https://benchmark.example.invalid")
         store = app.state.store
@@ -71,14 +71,17 @@ def measure(size, concurrency, samples):
                 headers={"Cookie": COOKIE + "=" + token},
             ) as c:
                 start = time.perf_counter()
-                r = c.get(
-                    "/api/artifacts",
-                    params={
-                        "q": "capacity" if i % 2 else "",
-                        "limit": 60,
-                        "view": "mine",
-                    },
-                )
+                if route == "render":
+                    r = c.get("/api/artifacts/" + aid + "/render")
+                else:
+                    r = c.get(
+                        "/api/artifacts",
+                        params={
+                            "q": "capacity" if i % 2 else "",
+                            "limit": 60,
+                            "view": "mine",
+                        },
+                    )
                 return (time.perf_counter() - start) * 1000, r.status_code
 
         request(0)
@@ -88,6 +91,7 @@ def measure(size, concurrency, samples):
         seconds = time.perf_counter() - start
         times = sorted(ms for ms, status in rows)
         return {
+            "route": route,
             "artifacts": size,
             "concurrency": concurrency,
             "requests": samples,
@@ -103,6 +107,7 @@ if __name__ == "__main__":
     p.add_argument("--size", type=int, default=1000)
     p.add_argument("--samples", type=int, default=40)
     p.add_argument("--concurrency", type=int, nargs="+", default=[1, 4, 8])
+    p.add_argument("--route", choices=["library", "render"], default="library")
     p.add_argument("--output", type=Path, required=True)
     a = p.parse_args()
     if (
@@ -115,7 +120,7 @@ if __name__ == "__main__":
         "scope": "Local ASGI TestClient; includes authorization, SQL and telemetry. No external network, browser, concurrent writes or production SLA.",
         "python": sys.version.split()[0],
         "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-        "results": [measure(a.size, c, a.samples) for c in a.concurrency],
+        "results": [measure(a.size, c, a.samples, a.route) for c in a.concurrency],
     }
     a.output.write_text(json.dumps(result, indent=2) + "\n")
     print(json.dumps(result, indent=2))
