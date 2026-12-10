@@ -64,6 +64,9 @@ it("groups comments and preferences under one more menu and keeps sharing visibl
  expect(tools[2].tabIndex).toBe(-1);
  const labels=[...tools[0].parentElement!.querySelectorAll('.bf-menu button')].map(b=>b.getAttribute('aria-label'));
  expect(labels).toContain('Añadir comentario');expect(labels.at(-1)).toBe('Preferencias');
+ const add=[...tools[0].parentElement!.querySelectorAll('.bf-menu button')].find(b=>b.getAttribute('aria-label')==='Añadir comentario') as HTMLElement;
+ expect(add.querySelector('small')).toBeNull();expect(add.title).toMatch(/^Tecla C/);
+ expect(tools[0].parentElement!.querySelector('.bf-menu p')).toBeNull();
  expect(document.querySelector('.bottifact-toolbar>button')).toBeNull();
  document.dispatchEvent(new CustomEvent('bottifact:review-mode',{detail:{active:true}}));
  expect(tools[0].classList.contains('bf-tool-active')).toBe(true);

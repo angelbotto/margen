@@ -61,8 +61,6 @@
     .bottifact-toolbar .bf-menu{width:min(340px,calc(100vw - 24px));padding:8px;border-radius:14px;box-shadow:0 4px 12px #00000008,0 18px 60px #00000020}
     .bottifact-toolbar .bf-menu button{min-height:44px;border-radius:8px;gap:12px;padding:11px 12px}
     .bottifact-toolbar .bf-menu button svg{flex:none;align-self:center;width:18px;height:18px}
-    .bf-action-copy{display:flex;flex-direction:column;gap:3px;font-weight:500;line-height:1.4}
-    .bf-action-copy small{font:400 11px/1.45 var(--sans,system-ui);color:var(--tinta-2,#625f5a)}
     .bottifact-toolbar .bf-menu-heading{font:600 10px/1.4 var(--sans,system-ui);letter-spacing:.04em;padding:9px 8px;border:0;margin:0;color:var(--tinta-2,#625f5a)}
     .bottifact-toolbar .bf-menu-heading:not(:first-child){border-top:1px solid var(--linea,#ddd);margin-top:5px;padding-top:14px}
     .bf-favorites-row{display:flex;justify-content:space-between;align-items:center;gap:6px;margin:4px 0}
@@ -108,14 +106,13 @@
     /* Preferences open from the "more" menu; the original trigger only anchors the panel under the bar. */
     .bf-topbar nav.bottifact-toolbar>.apariencia-menu[data-apariencia-menu]>summary{position:absolute;left:16px;right:auto;bottom:0;width:1px;min-width:0;height:1px;min-height:0;padding:0;border:0;overflow:hidden;clip-path:inset(50%);pointer-events:none}
     .bf-topbar-flotante nav.bottifact-toolbar>.apariencia-menu[data-apariencia-menu]>summary{left:auto;right:0}
-    .bf-topbar .bottifact-toolbar .bf-menu{position:fixed;top:50px;bottom:auto;right:12px;left:auto;transform:none;width:min(280px,calc(100vw - 24px));padding:6px;border-radius:12px}
+    .bf-topbar .bottifact-toolbar .bf-menu{position:fixed;top:50px;bottom:auto;right:12px;left:auto;transform:none;width:min(248px,calc(100vw - 24px));padding:6px;border-radius:12px}
     .bf-topbar-con-titulo .bf-more>.bf-menu{position:absolute;top:calc(100% + 8px);left:-4px;right:auto}
     .bf-topbar-flotante .bottifact-toolbar .bf-menu{top:62px}
-    .bf-topbar nav.bottifact-toolbar .bf-menu button{min-height:34px;padding:7px 10px;gap:10px;border-radius:7px;font:400 14px/1.35 var(--sans,system-ui);color:var(--tinta,#252322);white-space:normal;text-decoration:none}
+    .bf-topbar nav.bottifact-toolbar .bf-menu button{min-height:34px;padding:7px 10px;gap:10px;border-radius:7px;font:400 14px/1.35 var(--sans,system-ui);color:var(--tinta,#252322);white-space:nowrap;text-decoration:none}
     .bf-topbar nav.bottifact-toolbar .bf-menu button:hover:not(:disabled){background:var(--panel,#edeae5);color:var(--tinta,#252322)}
     .bf-topbar nav.bottifact-toolbar .bf-menu button svg{width:16px;height:16px;color:var(--tinta-2,#625f5a)}
-    .bf-topbar .bf-action-copy{gap:1px;font-weight:400}.bf-topbar .bf-action-copy small{font-size:11.5px}
-    .bf-menu-sep{height:1px;margin:5px 4px;background:var(--linea,#d8d5ce)}.bf-topbar .bottifact-toolbar .bf-menu p{margin:4px 10px 6px;font-size:11.5px}
+    .bf-menu-sep{height:1px;margin:5px 4px;background:var(--linea,#d8d5ce)}
     @media(max-width:600px){.barra.capitulos.navegacion-editorial.bf-topbar-con-titulo{gap:2px;padding-inline:max(8px,env(safe-area-inset-left)) max(8px,env(safe-area-inset-right))}.bf-topbar .bottifact-toolbar>details>summary,.bf-topbar .bottifact-toolbar>.bf-share>summary{width:40px;min-width:40px;height:40px;min-height:40px;padding:0}.bf-topbar .bf-share .bf-tool-label{display:none}.bf-topbar .bottifact-toolbar .bf-menu,.bf-topbar-con-titulo .bf-more>.bf-menu{position:fixed;top:52px;left:8px;right:8px;width:auto}.bf-topbar nav.bottifact-toolbar .bf-menu button{min-height:44px}}
     @media(max-width:700px){.barra.navegacion-editorial.bf-topbar .procedencia{display:none}}
     @media print{.bf-topbar-propia{display:none!important}}
@@ -196,14 +193,8 @@
         "Gestionar artefacto": "Versiones y datos del documento",
       };
       b.setAttribute("aria-label", label);
-      if (hints[label]) {
-        const text = make("span", null, "bf-action-copy");
-        for (const n of [...b.childNodes])
-          if (n.nodeType === 3 || n.classList?.contains("bf-control-label"))
-            text.append(n);
-        text.append(make("small", hints[label]));
-        b.append(text);
-      }
+      // One line per row, as in Claude's menus; shortcuts and details stay in the title.
+      if (hints[label]) b.title = hints[label];
       b.type = "button";
       b.addEventListener(
         "click",
@@ -292,14 +283,6 @@
       review?.querySelector("button:last-child")?.click();
       say("Selecciona los hilos y usa Copiar contexto en la revisión local.");
     });
-    reviewMenu.p.append(
-      make(
-        "p",
-        bridge
-          ? "Los permisos del documento determinan quién participa."
-          : "Revisión local en este navegador. Exporta para compartirla.",
-      ),
-    );
     const shareMenu = menu("Compartir", "share");
     action(shareMenu, "Enlace y acceso", async () => {
       if (bridge) return bridge.action("share");
@@ -679,9 +662,7 @@
           const stats = value.reader?.activity;
           activity.hidden = !value.reader?.manage && !stats?.visible;
           const label = Number.isSafeInteger(stats?.views) ? `Actividad · ${stats.views.toLocaleString("es")} visitas` : "Actividad del artefacto";
-          const copy = activity.querySelector(".bf-action-copy");
-          if (copy) copy.firstChild.textContent = label;
-          else activity.textContent = label;
+          activity.textContent = label;
         }
         comment.disabled = !value.permissions.comment && !!value.author;
         note.disabled = !value.verified;
