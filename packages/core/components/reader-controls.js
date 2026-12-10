@@ -84,8 +84,10 @@
     .bf-topbar-flotante{inset:12px 12px auto auto;height:auto;padding:4px;border:1px solid var(--linea,#d8d5ce);border-radius:12px;box-shadow:0 4px 18px #00000014}
     .bf-con-barra body{padding-top:52px}
     .bf-topbar-titulo{flex:1;min-width:0;font:500 13px/1.3 var(--sans,system-ui);color:var(--tinta,#252322);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:0;transition:opacity 160ms}
-    .bf-topbar.bf-titulada .bf-topbar-titulo{opacity:1}.bf-topbar.bf-titulada .procedencia{display:none}
-    .barra.navegacion-editorial.bf-topbar{grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;min-height:56px;padding-block:6px}
+    .bf-topbar.bf-titulada .bf-topbar-titulo{opacity:1}.bf-topbar.bf-titulada .procedencia{visibility:hidden}
+    .barra.navegacion-editorial.bf-topbar{align-items:center;min-height:56px;padding-block:6px}
+    /* Title and provenance share one cell so swapping them never changes the bar height. */
+    .barra.navegacion-editorial.bf-topbar>:is(.bf-topbar-titulo,.procedencia){grid-column:2;grid-row:1}.barra.navegacion-editorial.bf-topbar>.procedencia{justify-self:end}.barra.navegacion-editorial.bf-topbar>.bottifact-toolbar{grid-column:3;grid-row:1}
     .bf-topbar nav.bottifact-toolbar{position:static;inset:auto;justify-self:end;margin:0 0 0 auto;width:auto;max-width:none;padding:0;gap:2px;border:0;border-radius:0;background:transparent;box-shadow:none;isolation:auto}
     .bf-topbar nav.bottifact-toolbar::before{display:none}
     .bf-topbar .bottifact-toolbar>details+details{border:0;padding:0;margin:0}
@@ -96,8 +98,8 @@
     @media(hover:hover){.bf-topbar .bottifact-toolbar>.bf-share>summary:hover{background:color-mix(in srgb,var(--tinta,#252322) 84%,var(--papel,#faf9f7));color:var(--papel,#faf9f7)}}
     .bf-topbar .bottifact-toolbar .bf-menu{position:fixed;top:60px;bottom:auto;right:12px;left:auto;transform:none}
     .bf-topbar-flotante .bottifact-toolbar .bf-menu{top:64px}
-    @media(max-width:600px){.bf-topbar-propia{height:52px;padding-inline:10px}.bf-topbar .bf-tool-label{display:none}.bf-topbar .bottifact-toolbar>details>summary,.bf-topbar .bottifact-toolbar .apariencia-menu>summary{height:40px;min-height:40px;min-width:40px;padding:0 10px;flex-direction:row}.bf-topbar [data-review-tool]>summary .bf-review-count{position:relative;top:auto;right:auto;box-shadow:none}.bf-topbar .bottifact-toolbar .bf-menu{left:8px;right:8px;width:auto}.bf-topbar.bf-titulada .procedencia{display:none}}
-    @media(max-width:700px){.barra.navegacion-editorial.bf-topbar>.bottifact-toolbar{grid-column:-2;grid-row:1}.barra.navegacion-editorial.bf-topbar .procedencia{display:none}}
+    @media(max-width:600px){.bf-topbar-propia{height:52px;padding-inline:10px}.bf-topbar .bf-tool-label{display:none}.bf-topbar .bottifact-toolbar>details>summary,.bf-topbar .bottifact-toolbar .apariencia-menu>summary{height:40px;min-height:40px;min-width:40px;padding:0 10px;flex-direction:row}.bf-topbar [data-review-tool]>summary .bf-review-count{position:relative;top:auto;right:auto;box-shadow:none}.bf-topbar .bottifact-toolbar .bf-menu{left:8px;right:8px;width:auto}}
+    @media(max-width:700px){.barra.navegacion-editorial.bf-topbar .procedencia{display:none}}
     @media print{.bf-topbar-propia{display:none!important}.bf-con-barra body{padding-top:0}}
     @media print{.bottifact-toolbar,.bf-controls-status,.bf-dock-tooltip{display:none!important}}
     `;
