@@ -285,6 +285,8 @@ for filename,identity in json.loads((ROOT/'packages/core/registry/compatibility.
 if (ROOT/"portal/static").is_dir():
  for source,target in [("packages/core/components/interface.js","interface.js"),("packages/core/components/review.js","review.js"),("packages/core/components/reader-controls.js","reader-controls.js")]:
   (ROOT/"portal/static"/target).write_bytes((ROOT/source).read_bytes())
+ # Documents with their own design get the same in-place comments: the portal adds this mount and review.js.
+ (ROOT/"portal/static/review-mount.html").write_text(revision()+"\n")
 
  # External copy keeps the account UI compatible with its strict style-src policy.
  interface = (ROOT/'packages/core/components/interface.js').read_text()
