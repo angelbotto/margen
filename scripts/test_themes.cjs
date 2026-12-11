@@ -69,9 +69,12 @@ for(const mode of ['light','dark']){
   const resolved=generated[bg].replace(/^var\(--([\w-]+)\)$/,(_,key)=>generated[key]);
   assert.ok(contrast(palette.tinta,resolved)>=4.5,`Kaira ${mode}: selected/table text on ${bg}`);assertions++;
  }
- const initial=load({initial:'kaira',mode,dark:mode!=='dark'});
+ // The author's mode only wins over the system with themePolicy: project.
+ const initial=load({initial:'kaira',mode,policy:'project',dark:mode!=='dark'});
  equal(initial.dataset.theme,`kaira-${mode}`);
  equal(initial.dataset.themeFamily,'kaira');
+ const system=load({initial:'kaira',mode,dark:mode!=='dark'});
+ equal(system.dataset.theme,`kaira-${mode==='dark'?'light':'dark'}`);
  // Only the reader's own choice carries to another document.
  const chosen=load({initial:'editorial',mode:'system'});chosen.api.set({family:'kaira',mode});
  const restored=load({initial:'editorial',mode:'system',stored:Object.fromEntries(chosen.values)});
