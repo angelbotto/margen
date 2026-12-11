@@ -166,6 +166,18 @@ class PortalTests(unittest.TestCase):
         self.assertEqual(self.guest.get('/static/style.css?v=000000000000').headers['cache-control'],'public, no-cache')
         self.assertIn('/static/login.js?v=',self.guest.get('/login').text)
 
+    def test_render_mounts_in_place_comments_in_documents_with_their_own_design(self):
+        module='<script data-nota-modulo="packages/core/components/review.js">'
+        def rendered(html,doc):
+            aid=self.owner.post('/api/artifacts',json={'title':'Doc','html':'<meta name="nota-documento" content="'+doc+'">'+html}).json()['id']
+            return self.owner.get('/api/artifacts/'+aid+'/render').text
+        own=rendered('<body><main><p>Propio</p></main></body>','propio')
+        self.assertEqual(own.count(module),1)
+        self.assertEqual(own.count('data-revision hidden'),1)
+        self.assertLess(own.index(module),own.index('</body>'))
+        self.assertEqual(self.owner.get(self.path+'/render').text.count(module),1)
+        self.assertNotIn(module,rendered('<body><div>Sin main</div></body>','sin-main'))
+
     def test_render_cache_is_bounded_by_bytes(self):
         def publish(n,size=0):
             html=HTML.replace('Cifra de ejemplo','Cifra '+str(n)+'x'*size).replace('informe-prueba','informe-'+str(n))

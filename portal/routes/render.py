@@ -40,7 +40,7 @@ def router(ctx):
         if not file.is_relative_to(root) or not file.is_file(): raise HTTPException(404)
         return FileResponse(file,filename=file.name,media_type='application/octet-stream',headers={'Content-Security-Policy':"sandbox; default-src 'none'"})
 
-    static_text={name:(ROOT/'static'/name).read_text() for name in ('editorial-reference.css','editorial-code.js','editorial-pieces.js','bridge.js','review.js','reader-controls.js','interface.js','review-additions.css','runtime-refresh.json','fonts/manifest.json')}
+    static_text={name:(ROOT/'static'/name).read_text() for name in ('editorial-reference.css','editorial-code.js','editorial-pieces.js','bridge.js','review.js','reader-controls.js','interface.js','review-additions.css','review-mount.html','runtime-refresh.json','fonts/manifest.json')}
     reader_script='<script>'+static_text['interface.js']+'\n'+static_text['bridge.js']+'\n'+static_text['reader-controls.js']+'</script><style>'+static_text['review-additions.css']+'</style><style>@media screen{:where(html[data-margen-surface]:not([data-trama])){background-color:var(--papel)}}</style>'
     render_csp="sandbox allow-scripts allow-downloads; default-src 'none'; script-src 'unsafe-inline' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src data: blob:; font-src 'self' data:; media-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"
 
@@ -62,6 +62,14 @@ def router(ctx):
                 while sum(map(len,render_cache.values()))>render_budget:render_cache.popitem(last=False)
         return result
 
+    review_module='<script data-nota-modulo="packages/core/components/review.js">'
+    def with_review(content):
+        # Documents with their own design get the same in-place comments (C, pins, threads) as Margen ones.
+        if re.search(r'<script\s+data-nota-modulo=["\'](?:revision|packages/core/components/review)\.js',content) or not re.search(r'<main[\s>]',content,re.I):return content
+        mount=static_text['review-mount.html']+review_module+static_text['review.js']+'</script>'
+        end=content.lower().rfind('</body>')
+        return content[:end]+mount+content[end:] if end>=0 else content+mount
+
     def build_render(aid,vid,sha):
         content=(store.files/(sha+'.html')).read_text()
         # The shared reader supplies current rhythm; remove only its old marked CSS block.
@@ -74,6 +82,7 @@ def router(ctx):
         # Actualiza sólo el adaptador de revisión de la vista; conserva el HTML fuente en disco.
         content=re.sub(r'(<script\s+data-nota-modulo=[\"\'](?:revision|packages/core/components/review)\.js[\"\'][^>]*>).*?</script>',
                        lambda m:m[1]+static_text['review.js']+'</script>',content,flags=re.S)
+        content=with_review(content)
         position=head_insertion_point(content)
         return (content[:position]+reader_script+content[position:]).encode()
 
