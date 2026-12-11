@@ -15,7 +15,11 @@
       },
       "fuente_color": "https://github.com/Liftitapp/lms-web-app/blob/d4d830424972a5cb5f5e364c6bdffd3d253a3756/src/shared/tokens/colors.ts",
       "tipografia_origen": "Eina03; CircularStd en la UI compartida",
-      "criterio": "Tokens del LMS actual, contrastados con lms-mf-ui. Oscuro adaptado con neutros de la fuente."
+      "criterio": "Tokens del LMS actual, contrastados con lms-mf-ui. Oscuro adaptado con neutros de la fuente.",
+      "logo_tamano": [
+        36,
+        36
+      ]
     },
     "tikin": {
       "nombre": "Tikin",
@@ -56,7 +60,11 @@
       "fuente_color": "https://github.com/CATABUM-SAS/catabum-V2.0/blob/6e92cb3c33660f22b843f3d655f91ea3b5e9b7d2/app/lib/core/theme/tokens/body_tokens.dart",
       "fuente_secundaria": "https://github.com/CATABUM-SAS/catabum-V2.0/blob/6e92cb3c33660f22b843f3d655f91ea3b5e9b7d2/app/lib/core/theme/tokens/base_tokens.dart",
       "tipografia_origen": "Montserrat en la app; Geist en el admin",
-      "criterio": "Identidad de la app, no los neutros genéricos del admin. Modo claro adaptado; trazos del logo conservados."
+      "criterio": "Identidad de la app, no los neutros genéricos del admin. Modo claro adaptado; trazos del logo conservados.",
+      "logo_tamano": [
+        110,
+        32
+      ]
     }
   }
 }

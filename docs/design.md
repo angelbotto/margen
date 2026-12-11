@@ -17,6 +17,7 @@ The reader inherits document tokens. Its three-tool dock contains Comments with 
 | Semantic | `--acento`, `--peligro`, `--exito`, `--info`, `--aviso` (each with `-suave` except `--aviso`), `--serie-1..5` | Shared section. Derived from the palette with `var()`, so they follow any theme, mode or brand without redefinition. |
 | Depth | `--sombra-tinta`, `--sombra-1..3`, `--velo` | Shared section. Shadows and backdrops mix `--sombra-tinta` with transparency. |
 | Type | `--t-xs..--t-xl`, `--peso-normal/medio/fuerte` | Shared section. See Typography. |
+| Shape and rhythm | `--radio` (radius multiplier, 1), `--densidad` (spacing multiplier, 1) | Shared section. Components write `calc(8px * var(--radio, 1))`; a brand `look` changes them. See [brands](brands.md). |
 
 Rules:
 

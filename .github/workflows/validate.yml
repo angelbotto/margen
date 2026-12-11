@@ -25,6 +25,7 @@ jobs:
           python scripts/test_contract.py
           python scripts/test_sketch_diagram.py
           python scripts/test_project_profile.py
+          python scripts/test_look.py
           node scripts/test_review_store.cjs
           node scripts/test_themes.cjs
           node --test scripts/test_chart_core.mjs

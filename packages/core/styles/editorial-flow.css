@@ -2,11 +2,11 @@
    Reading flow owns margins; flex/grid components retain their own gaps.
    Explicit .prosa works at any depth. Data views and presentation canvases opt out. */
 .hoja {
-  --prosa-parrafo: 16px;
-  --prosa-antes-titulo: 24px;
-  --prosa-despues-titulo: 8px;
-  --prosa-bloque: 32px;
-  --prosa-ceja: 10px;
+  --prosa-parrafo: calc(16px * var(--densidad, 1));
+  --prosa-antes-titulo: calc(24px * var(--densidad, 1));
+  --prosa-despues-titulo: calc(8px * var(--densidad, 1));
+  --prosa-bloque: calc(32px * var(--densidad, 1));
+  --prosa-ceja: calc(10px * var(--densidad, 1));
 }
 @media screen {
   :is(.hoja:not([data-presentation]), .hoja:not([data-presentation]) > .pagina) > article:not([class]):not([style], [data-ritmo="propio"]):not([data-ritmo="propio"] *) {

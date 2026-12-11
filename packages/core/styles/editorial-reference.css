@@ -7,7 +7,7 @@
  /* Scoped selectors without :scope are implicitly descendants of it, so :root
     never matched here and body kept 16px/1.65. :scope is the document element.
     Reader-chosen serif styles keep their own 1.8 rhythm. */
- :scope:not([data-lectura-comoda],[data-estilo=libro],[data-estilo=revista],[data-estilo=bitacora]) .hoja:not([data-presentation]) { font-size:15.5px; line-height:1.55; }
+ :scope:not([data-lectura-comoda],[data-estilo=libro],[data-estilo=revista],[data-estilo=bitacora]) .hoja:not([data-presentation]) { font-size:15.5px; line-height:calc(1.55 + (var(--densidad, 1) - 1) * .5); }
  .hoja:not([data-presentation]) h1:not([data-ritmo=propio] *) { font-size:44.5px; line-height:49.4444px; letter-spacing:-.025em; }
  .hoja:not([data-presentation]) h2:not([data-ritmo=propio] *) { font-size:36.4px; line-height:43.68px; letter-spacing:-.025em; }
  @media(max-width:639px) {
@@ -15,7 +15,7 @@
   .hoja:not([data-presentation]) h2:not([data-ritmo=propio] *) { font-size:28.5px; line-height:38px; }
  }
 }
-.hoja:not([data-presentation]) { row-gap:24px; }
+.hoja:not([data-presentation]) { row-gap:calc(24px * var(--densidad, 1)); }
 .hoja.lectura-guiada:not([data-presentation]) { margin-inline:0; }
 .hoja:not([data-presentation]) .cabecera { gap:16px; }
 /* Code has its own measure and transparent surface. The backdrop blurs the
@@ -38,7 +38,7 @@
 .codigo-editorial .codigo-linea.destacada { background:color-mix(in srgb,var(--naranja) 6%,transparent); box-shadow:inset 1px 0 var(--naranja); }
 .codigo-editorial .codigo-linea.destacada::before { color:var(--naranja); }
 .codigo-editorial code ::selection { background:color-mix(in srgb,var(--naranja) 13%,transparent); }
-.codigo-editorial mark { color:var(--naranja); background:color-mix(in srgb,var(--naranja) 13%,transparent); border:0; border-radius:4px; padding:0 .2rem .1rem; box-shadow:0 0 0 1px color-mix(in srgb,var(--naranja) 19%,transparent),0 0 10px color-mix(in srgb,var(--naranja) 13%,transparent); }
+.codigo-editorial mark { color:var(--naranja); background:color-mix(in srgb,var(--naranja) 13%,transparent); border:0; border-radius:calc(4px * var(--radio, 1)); padding:0 .2rem .1rem; box-shadow:0 0 0 1px color-mix(in srgb,var(--naranja) 19%,transparent),0 0 10px color-mix(in srgb,var(--naranja) 13%,transparent); }
 .codigo-editorial mark * { color:inherit; }
 .codigo.codigo-editorial::before,.codigo.codigo-editorial::after { content:''; position:absolute; pointer-events:none; z-index:1; }
 .codigo.codigo-editorial::before { inset:27.5714px max(-24px,calc(50% - 50vw)) 0; border-block:1px dashed color-mix(in srgb,var(--linea) 80%,transparent); mask-image:linear-gradient(90deg,transparent,black 15%,black 85%,transparent); }
@@ -142,7 +142,7 @@
 /* Reactions are local to this browser: no shared counts are shown. */
 .reacciones { display:grid; gap:8px; }
 .reacciones-botones { display:flex; flex-wrap:wrap; gap:4px; }
-.reacciones button { display:inline-flex; align-items:center; gap:8px; min-height:44px; padding:0 12px; border:1px solid transparent; border-radius:4px; background:transparent; color:var(--tinta-3); font:13.7px/24px var(--sans); cursor:pointer; transition:color 150ms cubic-bezier(.075,.82,.165,1),background-color 150ms cubic-bezier(.075,.82,.165,1); }
+.reacciones button { display:inline-flex; align-items:center; gap:8px; min-height:44px; padding:0 12px; border:1px solid transparent; border-radius:calc(4px * var(--radio, 1)); background:transparent; color:var(--tinta-3); font:13.7px/24px var(--sans); cursor:pointer; transition:color 150ms cubic-bezier(.075,.82,.165,1),background-color 150ms cubic-bezier(.075,.82,.165,1); }
 .reacciones button svg { width:18px; height:18px; flex:none; }
 .reacciones button:hover { color:var(--tinta); background:color-mix(in srgb,var(--panel) 65%,transparent); }
 .reacciones button[aria-pressed=true] { color:var(--tinta); border-color:var(--linea-fuerte); }
@@ -179,7 +179,7 @@
  .marco-lineas::after,.marco-difuso::after { inset-block:-48px; mask-image:linear-gradient(transparent,black 35%,black 65%,transparent); }
 }
 .cards-trazadas,.cards-trazadas.cards-abiertas { grid-template-columns:minmax(0,1fr); gap:8px; border:0; }
-.cards-trazadas > a { padding:16px; gap:8px; border:0; background:transparent; border-radius:4px; transition:background-color 150ms cubic-bezier(.075,.82,.165,1); }
+.cards-trazadas > a { padding:16px; gap:8px; border:0; background:transparent; border-radius:calc(4px * var(--radio, 1)); transition:background-color 150ms cubic-bezier(.075,.82,.165,1); }
 .cards-trazadas h4 { font:400 18.5px/28.7778px var(--serif); }
 .cards-trazadas p { font:13.7px/19.5714px var(--sans); }
 .cards-trazadas .procedencia { font:12.1px/16.1333px var(--mono); }
@@ -197,7 +197,7 @@
 .cronologia :is(h3,h4) { font:400 18.5px/28.7778px var(--serif); }
 .cronologia p { font-size:13.7px; line-height:21.235px; }
 .aviso.aviso-esquina { padding:0; margin-block:32px; }
-.aviso-esquina > div { position:relative; padding:16px; border:0; border-radius:4px; background:radial-gradient(circle at top left,transparent 0 16px,color-mix(in srgb,var(--acento) 12%,transparent) 16px,color-mix(in srgb,var(--acento) 8%,transparent) 90%); }
+.aviso-esquina > div { position:relative; padding:16px; border:0; border-radius:calc(4px * var(--radio, 1)); background:radial-gradient(circle at top left,transparent 0 16px,color-mix(in srgb,var(--acento) 12%,transparent) 16px,color-mix(in srgb,var(--acento) 8%,transparent) 90%); }
 /* The left bar starts below the corner icon, which sits in the transparent hollow. */
 .aviso-esquina > div::before { content:''; position:absolute; left:0; top:15px; width:3px; height:calc(100% - 15px); border-radius:0 0 0 2rem; background:var(--acento); pointer-events:none; }
 .aviso-esquina .titulo { color:color-mix(in srgb,var(--acento) 80%,var(--tinta)); font-weight:600; }

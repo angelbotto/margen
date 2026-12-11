@@ -45,6 +45,10 @@ Use local assets with a declared company name:
 
 Logo paths resolve relative to the profile and must stay inside that directory, including through symlinks. SVG, PNG and JPEG are embedded, with a 500 KB limit per file. SVGs must contain self-contained geometry without scripts, event handlers or external references. Provide separate light/dark variants when contrast requires it; otherwise the light asset is reused. A custom logo and registered `brand` are mutually exclusive. Company logo rights remain with their owners.
 
+## Your own look
+
+A profile can also carry `look`: palette or colors (AA-checked), fonts, radius, density and logo size. `margen marca nueva` writes it for you. Fields, precedence and examples: [brands](brands.md#your-own-brand-without-touching-margen). A profile with a `look` defaults to `themePolicy: "project"`.
+
 ## Publishing
 
 Keep the document ID through revisions. Publish to the intended company or project space with `--space`; detecting a company is not authorization to change an existing artifact's audience or library space. The generated HTML records project/company/format metadata. This release does not automatically create or confirm knowledge-graph entities from that metadata.
