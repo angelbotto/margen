@@ -11,10 +11,42 @@ it('moves existing destinations without dropping handlers or revealing admin', (
   const click = vi.fn(); shared.addEventListener('click', click);
   (window as any).MargenSidebar.init(nav);
   (window as any).MargenSidebar.init(nav);
-  expect(nav.querySelectorAll('.nav-group')).toHaveLength(4);
+  expect(nav.querySelectorAll('.nav-group')).toHaveLength(2);
   expect(nav.querySelector('.nav-library [data-view=shared]')).toBe(shared);
   shared.click(); expect(click).toHaveBeenCalledOnce();
   expect(nav.querySelector<HTMLButtonElement>('[data-view=admin]')!.hidden).toBe(true);
+  expect(nav.querySelector('.nav-settings [data-view=admin]')).not.toBeNull();
+});
+it('shows five entries and keeps every other view one step away', () => {
+  document.body.innerHTML = '<nav class="tabs">' + ['mine', 'brain', 'insights', 'work', 'saved', 'shared', 'inbox', 'public', 'notifications', 'archived', 'all', 'admin', 'themes', 'components', 'developers', 'connections']
+    .map((v) => '<button data-view="' + v + '">' + v + (v === 'notifications' ? ' <span id="notification-count"></span>' : '') + '</button>').join('') + '</nav>';
+  nav = document.querySelector('nav')!;
+  (window as any).MargenSidebar.init(nav);
+  const visible = [...nav.querySelectorAll('.nav-library > [data-view], .nav-parent > [data-view]')].map((b) => (b as HTMLElement).dataset.view);
+  expect(visible.sort()).toEqual(['archived', 'inbox', 'mine', 'shared']);
+  expect(nav.querySelector('.nav-settings > summary')!.textContent).toBe('Ajustes');
+  expect(nav.querySelectorAll('[data-view]')).toHaveLength(16);
+  const more = nav.querySelector<HTMLElement>('#nav-library-more')!, toggle = nav.querySelector<HTMLButtonElement>('.nav-toggle')!;
+  expect(more.hidden).toBe(true);
+  toggle.click();
+  expect(more.hidden).toBe(false);
+  expect(toggle.getAttribute('aria-expanded')).toBe('true');
+});
+it('opens the group that holds the active view and flags pending notices', async () => {
+  document.body.innerHTML = '<nav class="tabs"><button data-view="mine">mine</button><button data-view="saved">saved</button><button data-view="notifications">Avisos <span id="notification-count"></span></button><button data-view="themes">themes</button></nav>';
+  nav = document.querySelector('nav')!;
+  (window as any).MargenSidebar.init(nav);
+  const settings = nav.querySelector<HTMLDetailsElement>('.nav-settings')!;
+  expect(settings.open).toBe(false);
+  nav.querySelector('[data-view=themes]')!.classList.add('active');
+  nav.querySelector('#notification-count')!.textContent = '2';
+  await new Promise((r) => setTimeout(r));
+  expect(settings.open).toBe(true);
+  expect(nav.querySelector<HTMLElement>('.nav-dot')!.hidden).toBe(false);
+  nav.querySelector('[data-view=themes]')!.classList.remove('active');
+  nav.querySelector('[data-view=saved]')!.classList.add('active');
+  await new Promise((r) => setTimeout(r));
+  expect(nav.querySelector<HTMLElement>('#nav-library-more')!.hidden).toBe(false);
 });
 it('searches all spaces, preserves focus and uses selected rows as toggles', () => {
   const sidebar = (window as any).MargenSidebar;

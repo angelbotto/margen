@@ -2,21 +2,37 @@
 """Genera fragmentos autocontenidos desde las fuentes del skill, sin red."""
 from identity import mark as margen_mark, favicon as margen_favicon
 from build_syntax import generate as generate_syntax
+from fonts import generate as generate_fonts
 from pathlib import Path
 import json, base64, hashlib, re, html as html_escape
 ROOT = Path(__file__).resolve().parents[1]
 # code.js is generated from packages/core/syntax/runtime.js, syntax.css and pinned Prism files.
 generate_syntax()
+# Latin-only embedded fonts, plus the linked copies the portal serves (docs/fonts.md).
+generate_fonts()
 interface_path=ROOT/'packages/core/components/interface.js'
 interface_source=interface_path.read_text()
 identity_block='// IDENTITY START\n  const identityMarkup = '+json.dumps(margen_mark())+';\n  const faviconMarkup = '+json.dumps(margen_favicon())+';\n  // IDENTITY END'
-interface_path.write_text(re.sub(r'// IDENTITY START.*?// IDENTITY END',lambda _:identity_block,interface_source,flags=re.S))
+interface_source=re.sub(r'// IDENTITY START.*?// IDENTITY END',lambda _:identity_block,interface_source,flags=re.S)
+# One icon set for portal and documents: packages/core/assets/icons.json.
+icons={k:v for k,v in json.loads((ROOT/'packages/core/assets/icons.json').read_text()).items() if k!='_'}
+icons_block=lambda indent:'// ICONS START\n'+indent+'const {name} = '+json.dumps(icons,indent=None,separators=(',',':'))+';\n'+indent+'// ICONS END'
+interface_source=re.sub(r'// ICONS START.*?// ICONS END',lambda _:icons_block('  ').replace('{name}','paths'),interface_source,flags=re.S)
+interface_path.write_text(interface_source)
+controls_path=ROOT/'packages/core/components/reader-controls.js'
+controls_path.write_text(re.sub(r'// ICONS START.*?// ICONS END',lambda _:icons_block('    ').replace('{name}','icons'),controls_path.read_text(),flags=re.S))
+if (ROOT/'portal/static').is_dir():
+    (ROOT/'portal/static/icons.svg').write_text('<svg xmlns="http://www.w3.org/2000/svg"><!-- Generado por scripts/build.py desde packages/core/assets/icons.json. -->\n'+''.join(
+        '<symbol id="'+k+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">'+v+'</symbol>\n' for k,v in icons.items())+'</svg>\n')
 # Keep review styling identical in standalone and hosted documents.
 review_css=(ROOT/'packages/core/styles/review-composer.css').read_text()
 flow_css=(ROOT/'packages/core/styles/editorial-flow.css').read_text()
 css_path=ROOT/'packages/core/styles/artifact.css'
 css=css_path.read_text()
+tokens_css=(ROOT/'packages/core/styles/tokens.css').read_text()
+shared_tokens=tokens_css.split('/* COMPARTIDOS START */')[1].split('/* COMPARTIDOS END */')[0].strip()
 blocks = [
+    ("TOKENS", shared_tokens),
     ("EDITORIAL FLOW", flow_css),
     ("EDITORIAL REFERENCE", (ROOT/'packages/core/styles/editorial-reference.css').read_text()),
     ("SKETCH DIAGRAM", (ROOT/'packages/core/styles/sketch-diagram.css').read_text()),
@@ -33,7 +49,9 @@ assert marker, 'Missing generated theme boundary'
 css = prefix.rstrip() + '\n\n' + '\n\n'.join('/* '+name+' START */\n'+content.rstrip()+'\n/* '+name+' END */' for name, content in blocks) + '\n\n' + marker + suffix
 css_path.write_text(css)
 if (ROOT/'portal/static').is_dir():
-    (ROOT/'portal/static/review-additions.css').write_text(review_css + "\n" + flow_css)
+    (ROOT/'portal/static/tokens.css').write_text(tokens_css)
+    # Hosted documents published before the shared tokens still get the semantic layer.
+    (ROOT/'portal/static/review-additions.css').write_text(shared_tokens + "\n" + review_css + "\n" + flow_css)
     (ROOT/'portal/static/editorial-reference.css').write_text((ROOT/'packages/core/styles/editorial-reference.css').read_text())
     (ROOT/'portal/static/editorial-code.js').write_text((ROOT/'packages/core/components/code.js').read_text())
     (ROOT/'portal/static/editorial-pieces.js').write_text((ROOT/'packages/core/components/editorial-pieces.js').read_text())
@@ -265,7 +283,7 @@ for filename,identity in json.loads((ROOT/'packages/core/registry/compatibility.
 
 # Recursos compartidos del portal; no se incluyen credenciales ni datos de instancia.
 if (ROOT/"portal/static").is_dir():
- for source,target in [("packages/core/components/interface.js","interface.js"),("packages/core/components/review.js","review.js"),("packages/core/components/reader-controls.js","reader-controls.js"),("packages/core/styles/fonts.css","fonts.css")]:
+ for source,target in [("packages/core/components/interface.js","interface.js"),("packages/core/components/review.js","review.js"),("packages/core/components/reader-controls.js","reader-controls.js")]:
   (ROOT/"portal/static"/target).write_bytes((ROOT/source).read_bytes())
  # Documents with their own design get the same in-place comments: the portal adds this mount and review.js.
  (ROOT/"portal/static/review-mount.html").write_text(revision()+"\n")

@@ -47,7 +47,7 @@
 
 /* Tip: una sola capa por documento, fija y recortada al viewport. */
 .mg-tip { position: fixed; z-index: 95; width: max-content; max-width: min(320px, calc(100vw - 16px)); max-height: calc(100dvh - 16px); overflow: auto;
-  padding: 10px 14px; border: 1px solid var(--linea-fuerte); border-radius: 6px; background: var(--panel); color: var(--tinta-2);
+  padding: 10px 14px; border: 1px solid var(--linea-fuerte); border-radius: calc(6px * var(--radio, 1)); background: var(--panel); color: var(--tinta-2);
   box-shadow: var(--mg-tip-sombra); font: 12px/1.55 var(--mono); pointer-events: auto; }
 .mg-tip strong { display: block; margin-bottom: 4px; color: var(--tinta); font: 400 18px/1.25 var(--serif); }
 .mg-tip span { display: block; overflow-wrap: anywhere; }
@@ -59,7 +59,7 @@
 .mg-leyenda-caja { margin-block: 8px 4px; }
 .mg-leyenda { display: flex; flex-wrap: wrap; gap: 6px 8px; margin: 0; padding: 0; list-style: none; }
 .mg-leyenda li { margin: 0; min-width: 0; }
-.mg-leyenda button { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; max-width: 100%; padding: 6px 10px; border: 1px solid transparent; border-radius: 5px;
+.mg-leyenda button { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; max-width: 100%; padding: 6px 10px; border: 1px solid transparent; border-radius: calc(5px * var(--radio, 1));
   background: transparent; color: var(--tinta-2); font: 12px/1.4 var(--mono); text-align: left; cursor: pointer; overflow-wrap: anywhere; }
 .mg-leyenda button:hover { border-color: var(--linea); }
 .mg-leyenda button[aria-pressed=true] { border-color: var(--linea-fuerte); color: var(--tinta); background: var(--panel); }
@@ -75,7 +75,7 @@
 
 /* Exportación */
 .mg-exportar { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 8px 0; }
-.mg-exportar button { min-height: 32px; padding: 4px 10px; border: 1px solid var(--linea); border-radius: 5px; background: transparent; color: var(--tinta-3); font: 12px/1.4 var(--mono); cursor: pointer; }
+.mg-exportar button { min-height: 32px; padding: 4px 10px; border: 1px solid var(--linea); border-radius: calc(5px * var(--radio, 1)); background: transparent; color: var(--tinta-3); font: 12px/1.4 var(--mono); cursor: pointer; }
 .mg-exportar button:hover { color: var(--tinta); border-color: var(--linea-fuerte); }
 
 /* Ayuda de desplazamiento para las tres figuras que lo conservan (calendario, cohortes, gantt). */
@@ -90,7 +90,7 @@
 /* Attention map v2 (treemap) · lenguaje de cmrg.me: celdas en panel-2, trazo 1 px, serif 18 y mono 11,5. */
 .nota-atencion .atencion-marco { position: relative; max-width: 64rem; padding: 8px; }
 .nota-atencion .atencion-marco::before { content: ''; position: absolute; inset: 0; border: 1px dashed var(--linea); pointer-events: none;
-  -webkit-mask: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); mask: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); }
+  -webkit-mask: linear-gradient(90deg, transparent, black 12%, black 88%, transparent); mask: linear-gradient(90deg, transparent, black 12%, black 88%, transparent); }
 .atencion-caja.atencion-v2 { border: 0; overflow: visible; }
 .atencion-v2 > svg.mg-svg { display: block; }
 .atencion-v2 .atencion-area { fill: var(--panel-2); stroke: var(--grafica-linea); stroke-width: 1; }

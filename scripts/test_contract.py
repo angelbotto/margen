@@ -17,7 +17,7 @@ class ContractTests(unittest.TestCase):
  def test_new_reading_styles_and_sound_default(self):
   for style in ['libro','revista','bitacora']:
    with self.subTest(style=style):self.assertEqual(validate(build('Lectura',self.pages,style=style)),[])
-  self.assertTrue(validate(self.html.replace('data-audio-global aria-pressed="true"','data-audio-global aria-pressed="false"')))
+  self.assertTrue(validate(self.html.replace('data-audio-global aria-pressed="false"','data-audio-global aria-pressed="true"')))
   self.assertTrue(validate(self.html.replace('data-preferencia-tab="sonido"','data-preferencia-tab="otro"')))
  def test_stale_sources_and_missing_module(self):
   self.assertTrue(validate(self.html.replace('data-nota-modulo="packages/core/components/review.js"','data-no-modulo="packages/core/components/review.js"')))

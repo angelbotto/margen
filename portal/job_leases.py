@@ -45,8 +45,10 @@ def expire(db):
         )
 
 
-def mount(app, store, payload, connector, job_for):
-    @app.post("/api/connector/jobs/{key}/heartbeat")
+def mount(router, ctx, connector, job_for):
+    store, payload = ctx.store, ctx.payload
+
+    @router.post("/api/connector/jobs/{key}/heartbeat")
     async def heartbeat(key: str, request: Request):
         b = await payload(request)
         with store.db() as db:

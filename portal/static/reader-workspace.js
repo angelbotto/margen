@@ -57,43 +57,103 @@ window.BottifactReaderWorkspace = {
       d.showModal();
       return { d, body, status };
     }
-    const key = () =>
-      "bottifact-reader:" + (user()?.id || "anonymous") + ":" + current().id;
-    function settings() {
-      let preferences = {};
-      try {
-        preferences = JSON.parse(localStorage.getItem(key()) || "{}");
-      } catch {}
-      return { manage: user()?.id === current().owner, editing: user()?.id === current().owner && typeof edit === "function", preferences };
-    }
-    function preferences(value) {
+    // Reader preferences belong to the account, not to a document: the same in every artifact and device.
+    // Signed-in readers keep them on the portal; guests keep them in this browser.
+    const localKey = () => "margen-reader:" + (user()?.id || "anonymous");
+    const choices = {
+      mode: ["light", "dark", "system"],
+      size: ["s", "m", "l", "xl"],
+      measure: ["narrow", "normal", "wide"],
+      leading: ["tight", "normal", "loose"],
+      contrast: ["normal", "high"],
+    };
+    function valid(value) {
       const next = {};
-      if (!value || typeof value !== "object")
-        throw Error("Preferencias inválidas.");
+      if (!value || typeof value !== "object") return next;
       for (const k of ["theme", "typography"])
-        if (typeof value[k] === "string" && /^[a-z-]{1,40}$/.test(value[k]))
+        if (typeof value[k] === "string" && /^[a-z0-9-]{1,40}$/.test(value[k]))
           next[k] = value[k];
-      if (["light", "dark", "system"].includes(value.mode))
-        next.mode = value.mode;
+      for (const [k, allowed] of Object.entries(choices))
+        if (allowed.includes(value[k])) next[k] = value[k];
       if (typeof value.sound === "boolean") next.sound = value.sound;
-      if (
-        Number.isFinite(value.volume) &&
-        value.volume >= 0 &&
-        value.volume <= 1
-      )
+      if (Number.isFinite(value.volume) && value.volume >= 0 && value.volume <= 1)
         next.volume = value.volume;
       if (Array.isArray(value.favorites))
         next.favorites = value.favorites
-          .filter((s) => typeof s === "string" && /^[a-z-]{1,40}$/.test(s))
+          .filter((s) => typeof s === "string" && /^[a-z0-9-]{1,40}$/.test(s))
           .slice(0, 40);
-      try {
-        localStorage.setItem(key(), JSON.stringify(next));
-      } catch {
-        throw Error(
-          "La preferencia se aplica en esta lectura, pero el navegador no permite guardarla.",
-        );
+      return next;
+    }
+    const remote = () => !!(user()?.verified && !user()?.agent);
+    let saved = { owner: undefined, value: null, loading: null };
+    function load() {
+      const owner = user()?.id || "anonymous";
+      if (saved.owner === owner) return;
+      saved = { owner, value: null, loading: null };
+      if (!remote()) {
+        try {
+          saved.value = valid(JSON.parse(localStorage.getItem(localKey()) || "{}"));
+        } catch {
+          saved.value = {};
+        }
+        return;
       }
-      return { ok: true };
+      const mine = saved;
+      mine.loading = api("/api/me/preferences")
+        .then((r) => valid(r.preferences))
+        .catch(() => {
+          // Without the account's copy a write would erase it; changes last for this reading only.
+          mine.failed = true;
+          return {};
+        })
+        .then((value) => {
+          if (saved !== mine) return;
+          mine.value = { ...value, ...(mine.value || {}) };
+          refresh?.();
+        });
+    }
+    function settings() {
+      load();
+      return { manage: user()?.id === current().owner, editing: user()?.id === current().owner && typeof edit === "function", preferences: saved.value };
+    }
+    let timer = null,
+      waiting = [];
+    async function preferences(value) {
+      if (!value || typeof value !== "object")
+        throw Error("Preferencias inválidas.");
+      load();
+      // The document sends only what the reader changed; it is merged into what the account already has.
+      saved.value = { ...(saved.value || {}), ...valid(value) };
+      if (!remote()) {
+        try {
+          localStorage.setItem(localKey(), JSON.stringify(saved.value));
+        } catch {
+          throw Error("La preferencia se aplica en esta lectura, pero el navegador no permite guardarla.");
+        }
+        return { ok: true };
+      }
+      // Consecutive changes (a slider, several clicks) collapse into one write of the latest state.
+      return new Promise((resolve, reject) => {
+        waiting.push({ resolve, reject });
+        clearTimeout(timer);
+        timer = setTimeout(async () => {
+          const settled = waiting;
+          waiting = [];
+          try {
+            await saved.loading;
+            if (saved.failed)
+              throw Error("No pudimos cargar tus preferencias; este cambio vale sólo para esta lectura.");
+            await api("/api/me/preferences", {
+              method: "PUT",
+              headers: { "X-Margen-Reader-Action": "1" },
+              body: JSON.stringify({ preferences: saved.value }),
+            });
+            settled.forEach((w) => w.resolve({ ok: true }));
+          } catch (error) {
+            settled.forEach((w) => w.reject(error));
+          }
+        }, 300);
+      });
     }
     async function bundle(aid = current()?.id) {
       if (!user()?.verified)

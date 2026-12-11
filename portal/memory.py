@@ -42,19 +42,10 @@ def materiality(store, db, e, current):
     return "cited_text_changed" if quote else "unassessed"
 
 
-def mount(
-    app,
-    store,
-    origin,
-    account,
-    payload,
-    clean,
-    owned,
-    evidence,
-    inspect_decision,
-    threads,
-    snapshot,
-):
+def mount(router, ctx, owned, evidence, inspect_decision):
+    store, origin, account, payload, clean = ctx.store, ctx.origin, ctx.account, ctx.payload, ctx.clean
+    threads, snapshot = ctx.threads, ctx.snapshot
+
     def claims(db, u, project):
         result = []
         for row in db.execute(
@@ -165,7 +156,7 @@ def mount(
                 g.update(dict(row))
         return list(groups.values())[:200]
 
-    @app.get("/api/creator/memory")
+    @router.get("/api/creator/memory")
     def memory(request: Request):
         u = account(request)
         project = request.query_params.get("project", "")
@@ -192,7 +183,7 @@ def mount(
                 "method": "Declared matching subject and period with differing values; candidates require human review, not semantic fact checking.",
             }
 
-    @app.post("/api/creator/claims")
+    @router.post("/api/creator/claims")
     async def save_claim(request: Request):
         u = account(request, True)
         b = await payload(request)
@@ -269,7 +260,7 @@ def mount(
             )
         return {"id": key, "updated": now}
 
-    @app.get("/api/creator/claims/{key}/history")
+    @router.get("/api/creator/claims/{key}/history")
     def history(key: str, request: Request):
         u = account(request)
         with store.db() as db:
@@ -287,7 +278,7 @@ def mount(
                 ]
             }
 
-    @app.post("/api/creator/contradictions")
+    @router.post("/api/creator/contradictions")
     async def link(request: Request):
         u = account(request, True)
         b = await payload(request)
@@ -318,7 +309,7 @@ def mount(
             )
         return {"saved": True}
 
-    @app.post("/api/creator/sessions")
+    @router.post("/api/creator/sessions")
     async def save_session(request: Request):
         u = account(request, True)
         b = await payload(request)
@@ -348,7 +339,7 @@ def mount(
             )
         return {"saved": True}
 
-    @app.get("/api/creator/brief")
+    @router.get("/api/creator/brief")
     def brief(request: Request):
         u = account(request)
         project = request.query_params.get("project", "")
@@ -359,7 +350,13 @@ def mount(
             "",
         ]
         with store.db() as db:
-            lines.append("## Supuestos por revisar")
+            lines.append("## Reglas de voz aprobadas")
+            for r in db.execute(
+                "SELECT rule FROM creator_rules WHERE owner=? AND active=1 AND (?='' OR project IN (?,'')) ORDER BY updated DESC LIMIT 200",
+                (u["id"], project, project),
+            ):
+                lines.append("- " + r["rule"])
+            lines.append("\n## Supuestos por revisar")
             for c in claims(db, u, project):
                 if c["needs_review"] or c["state"] == "open":
                     lines.append("- " + c["statement"])
@@ -423,7 +420,7 @@ def mount(
             "private_notes": False,
         }
 
-    @app.get("/api/creator/evidence-search")
+    @router.get("/api/creator/evidence-search")
     def evidence_search(request: Request):
         from portal.search import match_query
         from portal.workflows import outline

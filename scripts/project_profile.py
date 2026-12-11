@@ -7,7 +7,7 @@ import json
 import re
 import subprocess
 import xml.etree.ElementTree as ET
-from brands import BRANDS
+from brands import BRANDS, logo_box
 from themes import FAMILIES, MODES
 
 FORMATS = ('document', 'chapters', 'presentation')
@@ -39,7 +39,7 @@ def remote_identity(remote):
 def validate_profile(profile):
     if not isinstance(profile, dict) or profile.get('version') != 1:
         raise ValueError('Project profile requires version: 1.')
-    if set(profile) - {'version', 'project', 'company', 'preferences'}:
+    if set(profile) - {'version', 'project', 'company', 'preferences', 'look'}:
         raise ValueError('Unknown project profile field.')
     project = profile.get('project', {})
     if not isinstance(project, dict) or set(project) - {'id', 'name'}:
@@ -62,6 +62,8 @@ def validate_profile(profile):
             raise ValueError('Custom logos require a company name and no registered brand.')
         if not isinstance(logos, dict) or set(logos) - {'light', 'dark'} or not logos.get('light') or not all(isinstance(v,str) and v for v in logos.values()):
             raise ValueError('Logo requires a light path and an optional dark path.')
+    if 'look' in profile and not isinstance(profile['look'], (dict, str)):
+        raise ValueError('look: an object or a path to a brand file.')
     prefs = profile.get('preferences', {})
     if not isinstance(prefs, dict) or set(prefs) - {'theme','mode','typography','format','themePolicy'}:
         raise ValueError('Unknown project preference.')
@@ -99,9 +101,10 @@ def resolve(start, profile_path=None):
     return {**result, '_root': start}
 
 
-def company_logo(company, root):
+def company_logo(company, root, size=None):
     """Embed a bounded local image. SVGs cannot contain executable or remote content."""
     images = []
+    width, height = size or [110, 32]
     for mode in ('light','dark'):
         path = (Path(root) / company['logo'].get(mode,company['logo']['light'])).resolve()
         if not path.is_relative_to(Path(root).resolve()) or not path.is_file():
@@ -132,5 +135,5 @@ def company_logo(company, root):
         else:
             raise ValueError('Company logos support SVG, PNG or JPEG.')
         uri = 'data:'+mime+';base64,'+base64.b64encode(blob).decode()
-        images.append('<img class="marca-logo marca-logo-'+mode+'" src="'+uri+'" alt="" width="140" height="32">')
-    return '<span class="marca-firma" data-company-logo>'+''.join(images)+'<span class="sr-only">'+escape(company['name'])+'</span></span>'
+        images.append('<img class="marca-logo marca-logo-'+mode+'" src="'+uri+'" alt="" width="'+str(width)+'" height="'+str(height)+'">')
+    return '<span class="marca-firma" data-company-logo style="'+logo_box(width, height)+'">'+''.join(images)+'<span class="sr-only">'+escape(company['name'])+'</span></span>'

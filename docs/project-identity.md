@@ -25,7 +25,9 @@ Without a profile, an exact GitHub `origin` organization can identify an existin
 
 Explicit CLI appearance/format flags take precedence over document configuration, then profile preferences, then defaults. Registered companies default to their corporate family, system mode and `sobrio` typography. `--brand margen` keeps the compact Margen identity even when using a corporate palette; `--brand bottifact` remains a compatibility alias.
 
-`themePolicy: "project"` starts with the published project appearance rather than the portal's saved account-wide appearance. Readers can change it during reading. Local standalone preferences remain browser-specific; a sandboxed portal cannot rely on local storage for per-artifact persistence. `themePolicy: "reader"` allows saved portal appearance to take precedence. Sound and favorites remain reader preferences in either policy.
+Reader preferences belong to the reader, not to a document. In the portal they are saved in the reader's account (`GET`/`PUT /api/me/preferences`) and apply to every artifact on every device; guests keep them in their browser. A standalone HTML file keeps them in that browser's local storage under global keys, so they also carry across documents. Only what the reader changes is saved: the author's starting theme is never recorded as a reader choice.
+
+`themePolicy: "project"` always opens with the published project appearance (theme, mode and typography), ignoring the saved ones. Readers can change it while reading; that change is not saved, so it does not leak into other documents. `themePolicy: "reader"` (the default) lets the saved appearance take precedence. Size, line width, leading, contrast, sound and favorite themes remain reader preferences in either policy.
 
 ## Another company's logo
 
@@ -44,6 +46,10 @@ Use local assets with a declared company name:
 ```
 
 Logo paths resolve relative to the profile and must stay inside that directory, including through symlinks. SVG, PNG and JPEG are embedded, with a 500 KB limit per file. SVGs must contain self-contained geometry without scripts, event handlers or external references. Provide separate light/dark variants when contrast requires it; otherwise the light asset is reused. A custom logo and registered `brand` are mutually exclusive. Company logo rights remain with their owners.
+
+## Your own look
+
+A profile can also carry `look`: palette or colors (AA-checked), fonts, radius, density and logo size. `margen marca nueva` writes it for you. Fields, precedence and examples: [brands](brands.md#your-own-brand-without-touching-margen). A profile with a `look` defaults to `themePolicy: "project"`.
 
 ## Publishing
 

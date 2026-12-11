@@ -5,7 +5,7 @@ import json
 import shutil
 import time
 import uuid
-from fastapi import HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse
 from portal import block_source as blocks
 from portal.formats import describe
@@ -37,7 +37,10 @@ def context_source(db,aid,vid):
     return {'format':blocks.SCHEMA,'version':vid,'source_path':'/api/artifacts/'+aid+'/source?version='+vid,'parent_version':row['parent'],'actor':row['actor'],'kind':row['kind'],'changes':json.loads(row['changes']),'document':json.loads(row['document'])}
 
 
-def mount(app,store,origin,account,payload,artifact_for,permissions):
+def router(ctx):
+    router = APIRouter()
+    store, origin, account, payload, artifact_for = ctx.store, ctx.origin, ctx.account, ctx.payload, ctx.artifact_for
+
     def owner(db,aid,u):
         a=artifact_for(db,aid,u,'edit')
         if a['owner']!=u['id']:raise HTTPException(403,'Sólo el autor puede editar este documento.')
@@ -48,7 +51,7 @@ def mount(app,store,origin,account,payload,artifact_for,permissions):
         if not row or type(body.get('revision')) is not int or body['revision']!=row['revision']:raise HTTPException(409,'El borrador cambió en otra pestaña. Conserva tu texto y vuelve a abrirlo.')
         if row['base']!=a['current_version']:raise HTTPException(409,'Hay una nueva versión publicada. Tu borrador se conserva; revisa los cambios antes de continuar.')
 
-    @app.get('/api/artifacts/{aid}/source')
+    @router.get('/api/artifacts/{aid}/source')
     def source(aid:str,request:Request):
         u=account(request)
         with store.db() as db:
@@ -56,7 +59,7 @@ def mount(app,store,origin,account,payload,artifact_for,permissions):
             doc,_=source_for(store,db,a,vid)
             return {'artifact':aid,'version':vid,'document':doc,'history':context_source(db,aid,vid)}
 
-    @app.get('/api/artifacts/{aid}/editor')
+    @router.get('/api/artifacts/{aid}/editor')
     def read(aid:str,request:Request):
         u=account(request,True)
         with store.db() as db:
@@ -65,7 +68,7 @@ def mount(app,store,origin,account,payload,artifact_for,permissions):
             doc,_=source_for(store,db,a,a['current_version'])
             return {'artifact':aid,'base_version':a['current_version'],'source_version':a['current_version'],'revision':0,'document':doc,'stale':False,'updated':None}
 
-    @app.put('/api/artifacts/{aid}/editor')
+    @router.put('/api/artifacts/{aid}/editor')
     async def save(aid:str,request:Request):
         u=account(request,True);body=await payload(request)
         with store.db() as db:
@@ -83,7 +86,7 @@ def mount(app,store,origin,account,payload,artifact_for,permissions):
                        (aid,u['id'],a['current_version'],source_version,revision+1,encoded,json.dumps(template),int(time.time())))
             return draft_json(db.execute('SELECT * FROM editor_drafts WHERE artifact=?',(aid,)).fetchone(),a)
 
-    @app.get('/api/artifacts/{aid}/editor/preview')
+    @router.get('/api/artifacts/{aid}/editor/preview')
     def preview(aid:str,request:Request):
         u=account(request,True)
         with store.db() as db:
@@ -92,7 +95,7 @@ def mount(app,store,origin,account,payload,artifact_for,permissions):
             content=blocks.render_document(json.loads(row['document']),json.loads(row['template']))
         return HTMLResponse(content,headers={'Content-Security-Policy':"sandbox allow-scripts allow-downloads; default-src 'none'; script-src 'unsafe-inline' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"})
 
-    @app.get('/api/artifacts/{aid}/editor/component/{block_id}')
+    @router.get('/api/artifacts/{aid}/editor/component/{block_id}')
     def component(aid:str,block_id:str,request:Request):
         u=account(request,True)
         with store.db() as db:
@@ -105,7 +108,7 @@ def mount(app,store,origin,account,payload,artifact_for,permissions):
             except ValueError as exc:raise HTTPException(404,str(exc))
         return HTMLResponse(content,headers={'Content-Security-Policy':COMPONENT_CSP})
 
-    @app.post('/api/artifacts/{aid}/editor/checkpoint')
+    @router.post('/api/artifacts/{aid}/editor/checkpoint')
     async def checkpoint(aid:str,request:Request):
         u=account(request,True);body=await payload(request);rid=body.get('request_id')
         if not isinstance(rid,str) or not 1<=len(rid)<=80:raise HTTPException(422,'Falta la identidad de esta operación.')
@@ -136,7 +139,7 @@ def mount(app,store,origin,account,payload,artifact_for,permissions):
             db.execute('INSERT INTO audit(actor,action,artifact,at) VALUES(?,?,?,?)',(u['id'],'editor-checkpoint:'+vid,aid,now))
             return {'id':aid,'version':vid,'state':'draft','url':origin+'/a/'+aid+'?version='+vid}
 
-    @app.get('/api/artifacts/{aid}/history')
+    @router.get('/api/artifacts/{aid}/history')
     def history(aid:str,request:Request):
         u=account(request)
         with store.db() as db:
@@ -145,7 +148,7 @@ def mount(app,store,origin,account,payload,artifact_for,permissions):
                 item=dict(r);source=json.loads(item.pop('source') or '{}');item['author']=item['author'] or source.get('author') or source.get('agent') or 'Origen sin registrar';item['changes']=json.loads(item['changes']) if item['changes'] else [];items.append(item)
             return {'current_version':a['current_version'],'versions':items}
 
-    @app.get('/api/artifacts/{aid}/changes')
+    @router.get('/api/artifacts/{aid}/changes')
     def diff(aid:str,request:Request):
         u=account(request)
         with store.db() as db:
@@ -153,7 +156,7 @@ def mount(app,store,origin,account,payload,artifact_for,permissions):
             before,_=source_for(store,db,a,left);after,_=source_for(store,db,a,right)
             return {'from':left,'to':right,'changes':blocks.changes(before,after),'scope':'Bloques editoriales; los componentes conservados requieren comparación visual.'}
 
-    @app.post('/api/artifacts/{aid}/editor/restore')
+    @router.post('/api/artifacts/{aid}/editor/restore')
     async def restore(aid:str,request:Request):
         u=account(request,True);body=await payload(request)
         with store.db() as db:
@@ -165,3 +168,4 @@ def mount(app,store,origin,account,payload,artifact_for,permissions):
             db.execute('INSERT OR REPLACE INTO editor_drafts VALUES(?,?,?,?,?,?,?,?)',(aid,u['id'],a['current_version'],vid,revision+1,json.dumps(doc),json.dumps(template),int(time.time())))
             db.execute('INSERT INTO audit(actor,action,artifact,at) VALUES(?,?,?,?)',(u['id'],'editor-restore:'+vid,aid,int(time.time())))
             return draft_json(db.execute('SELECT * FROM editor_drafts WHERE artifact=?',(aid,)).fetchone(),a)
+    return router

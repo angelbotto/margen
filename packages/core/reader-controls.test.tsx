@@ -153,3 +153,52 @@ it("opens preferences from the more menu and returns focus to it on Escape", () 
  appearance.querySelector('button')!.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
  expect(appearance.open).toBe(false);expect(document.activeElement).toBe(more.querySelector('summary'));
 });
+
+const lettersPanel='<details data-apariencia-menu><summary>Appearance</summary><div class="apariencia-panel" id="p"><section data-preferencia-panel="letras"><div class="apariencia-muestra"></div><button data-comodidad aria-pressed="false">Lectura cómoda</button></section></div></details>';
+it("adds compact reading axes that set root attributes and send only what the reader changed",()=>{
+ document.body.innerHTML=lettersPanel;localStorage.clear();
+ let receive:any;const preferences=vi.fn().mockResolvedValue({ok:true});
+ (window as any).NotaTemas={set:vi.fn(),get:()=>({family:'editorial',mode:'system'})};
+ (window as any).BottifactReviewBridge={subscribe:(fn:any)=>receive=fn,controlsReady:vi.fn(),preferences};
+ window.eval(source);document.dispatchEvent(new Event('DOMContentLoaded'));
+ const root=document.documentElement;
+ expect(document.querySelectorAll('.bf-eje')).toHaveLength(4);
+ expect((document.querySelector('[data-comodidad]') as HTMLElement).hidden).toBe(true);
+ // Host still loading the account: nothing applied, nothing sent.
+ receive({verified:true,permissions:{comment:true},reader:{preferences:null}});
+ receive({verified:true,permissions:{comment:true},reader:{preferences:{size:'l',contrast:'high'}}});
+ expect(root.dataset.tamano).toBe('l');expect(root.dataset.contraste).toBe('alto');
+ expect((document.querySelector('[data-eje="size"][value="l"]') as HTMLInputElement).checked).toBe(true);
+ expect(preferences).not.toHaveBeenCalled();
+ (document.querySelector('[data-eje="leading"][value="loose"]') as HTMLInputElement).click();
+ expect(root.dataset.interlineado).toBe('loose');
+ expect(preferences).toHaveBeenLastCalledWith({leading:'loose'});
+ (document.querySelector('[data-eje="size"][value="m"]') as HTMLInputElement).click();
+ expect(root.dataset.tamano).toBeUndefined();
+ expect(preferences).toHaveBeenLastCalledWith({leading:'loose',size:'m'});
+ expect((window as any).BottifactReaderControls.get().preferences).toMatchObject({size:'m',measure:'normal',leading:'loose',contrast:'high'});
+ for(const a of ['tamano','medida','interlineado','contraste'])delete root.dataset[a];
+ delete (window as any).NotaTemas;
+});
+it("remembers axes globally in standalone HTML",()=>{
+ document.body.innerHTML=lettersPanel;localStorage.clear();localStorage.setItem('margen-lectura','{"measure":"wide"}');
+ window.eval(source);document.dispatchEvent(new Event('DOMContentLoaded'));
+ expect(document.documentElement.dataset.medida).toBe('wide');
+ (document.querySelector('[data-eje="size"][value="xl"]') as HTMLInputElement).click();
+ expect(JSON.parse(localStorage.getItem('margen-lectura')!)).toEqual({measure:'wide',size:'xl'});
+ for(const a of ['tamano','medida'])delete document.documentElement.dataset[a];
+});
+it("does not save appearance changes made in a project-styled document",()=>{
+ document.body.innerHTML=lettersPanel.replace('<section','<section data-preferencia-panel="temas"><input type="radio" data-elegir-tema value="sea"></section><section');
+ const meta=document.createElement('meta');meta.name='margen-theme-policy';meta.content='project';document.head.append(meta);
+ let receive:any;const preferences=vi.fn().mockResolvedValue({ok:true});
+ (window as any).NotaTemas={set:vi.fn(),get:()=>({family:'sea',mode:'system'})};
+ (window as any).BottifactReviewBridge={subscribe:(fn:any)=>receive=fn,controlsReady:vi.fn(),preferences};
+ window.eval(source);document.dispatchEvent(new Event('DOMContentLoaded'));
+ receive({verified:true,permissions:{comment:true},reader:{preferences:{}}});
+ (document.querySelector('[data-elegir-tema]') as HTMLInputElement).click();
+ expect(preferences).not.toHaveBeenCalled();
+ (document.querySelector('[data-eje="measure"][value="narrow"]') as HTMLInputElement).click();
+ expect(preferences).toHaveBeenLastCalledWith({measure:'narrow'});
+ meta.remove();delete document.documentElement.dataset.medida;delete (window as any).NotaTemas;
+});

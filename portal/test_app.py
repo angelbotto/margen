@@ -1,4 +1,5 @@
 import json
+import re
 import tempfile
 import time
 import unittest
@@ -9,6 +10,9 @@ import jwt
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi.testclient import TestClient
 from portal.app import create_app, COOKIE
+from pathlib import Path
+
+ROOT=Path(__file__).resolve().parents[1]
 
 HTML='<title>Informe</title><meta name="nota-documento" content="informe-prueba"><p id="dato">Cifra de ejemplo</p><script data-nota-modulo="packages/core/components/review.js"></script>'
 ORIGIN='https://portal.test'
@@ -84,6 +88,25 @@ class PortalTests(unittest.TestCase):
         self.assertEqual((self.store.files/(row['sha']+'.html')).read_text(),html)
         self.assertNotIn('<style data-margen-editorial-reference>',self.owner.get(self.path+'/render').text)
 
+    def test_reader_links_cached_fonts_and_keeps_portable_source(self):
+        fonts='<style data-nota-fuente="packages/core/styles/fonts.css">'+(ROOT/'packages/core/styles/fonts.css').read_text()+'</style>'
+        html=HTML+fonts
+        artifact=self.owner.post('/api/artifacts',json={'title':'Fuentes','html':html}).json()
+        rendered=self.owner.get('/api/artifacts/'+artifact['id']+'/render')
+        self.assertNotIn('data:font/woff2',rendered.text)
+        manifest=json.loads((ROOT/'portal/static/fonts/manifest.json').read_text())
+        self.assertIn('href="/static/fonts/'+manifest['css']+'"',rendered.text)
+        policy=rendered.headers['content-security-policy']
+        self.assertIn("font-src 'self' data:",policy)
+        self.assertIn("style-src 'self' 'unsafe-inline'",policy)
+        css=self.guest.get('/static/fonts/'+manifest['css'])
+        self.assertEqual(css.status_code,200)
+        font=self.guest.get('/static/fonts/'+manifest['preload']['sans'])
+        self.assertEqual(font.headers['access-control-allow-origin'],'*')
+        with self.store.db() as db:
+            row=db.execute('SELECT sha FROM versions WHERE id=?',(artifact['version'],)).fetchone()
+        self.assertEqual((self.store.files/(row['sha']+'.html')).read_text(),html)
+
     def test_hosted_reader_declares_first_paint_surface(self):
         registry='<script>/* REGISTRO TEMAS */ const themeRegistry = {"familias":[{"id":"editorial","light":"light","dark":"dark"}]};</script>'
         html=HTML+'<meta name="nota-tema-inicial" content="editorial"><meta name="nota-modo-inicial" content="dark">'+registry
@@ -126,7 +149,22 @@ class PortalTests(unittest.TestCase):
         self.assertIn('sandbox allow-scripts allow-downloads',response.headers['content-security-policy'])
         self.assertNotIn('allow-same-origin',response.headers['content-security-policy'])
         self.assertIn('BottifactReviewBridge',response.text)
-        self.assertIn('no-store',response.headers['cache-control'])
+        self.assertEqual(response.headers['cache-control'],'private, no-cache')
+        etag=response.headers['etag']
+        cached=self.owner.get(self.path+'/render',headers={'If-None-Match':etag})
+        self.assertEqual((cached.status_code,cached.content),(304,b''))
+        self.assertIn('sandbox',cached.headers['content-security-policy'])
+        for c in [self.other,self.guest]:
+            self.assertEqual(c.get(self.path+'/render',headers={'If-None-Match':etag}).status_code,404)
+        self.assertIn('no-store',self.owner.get(self.path).headers['cache-control'])
+
+    def test_static_assets_cache_by_content_hash(self):
+        page=self.owner.get('/').text
+        asset=re.search(r'href="(/static/style\.css\?v=[a-f0-9]{12})"',page)[1]
+        self.assertEqual(self.guest.get(asset).headers['cache-control'],'public, max-age=31536000, immutable')
+        self.assertEqual(self.guest.get('/static/style.css').headers['cache-control'],'public, no-cache')
+        self.assertEqual(self.guest.get('/static/style.css?v=000000000000').headers['cache-control'],'public, no-cache')
+        self.assertIn('/static/login.js?v=',self.guest.get('/login').text)
 
     def test_render_mounts_in_place_comments_in_documents_with_their_own_design(self):
         module='<script data-nota-modulo="packages/core/components/review.js">'
@@ -139,6 +177,24 @@ class PortalTests(unittest.TestCase):
         self.assertLess(own.index(module),own.index('</body>'))
         self.assertEqual(self.owner.get(self.path+'/render').text.count(module),1)
         self.assertNotIn(module,rendered('<body><div>Sin main</div></body>','sin-main'))
+
+    def test_render_cache_is_bounded_by_bytes(self):
+        def publish(n,size=0):
+            html=HTML.replace('Cifra de ejemplo','Cifra '+str(n)+'x'*size).replace('informe-prueba','informe-'+str(n))
+            return self.owner.post('/api/artifacts',json={'title':'Doc','html':html}).json()['id']
+        big=publish(0,9*1024*1024)
+        self.assertEqual(self.owner.get('/api/artifacts/'+big+'/render').status_code,200)
+        self.assertEqual(len(self.app.state.render_cache),0)
+        self.tearDown()
+        # Holds two rendered documents (~160 KB each with the shared reader) but not three.
+        with patch.dict('os.environ',{'MARGEN_RENDER_CACHE_MB':'0.4'}):self.setUp()
+        ids=[publish(n) for n in range(3)]
+        for aid in ids:self.assertEqual(self.owner.get('/api/artifacts/'+aid+'/render').status_code,200)
+        cache=self.app.state.render_cache
+        self.assertEqual([k[0] for k in cache],ids[1:])
+        self.assertLessEqual(sum(map(len,cache.values())),0.4*1024*1024)
+        self.owner.get('/api/artifacts/'+ids[1]+'/render')
+        self.assertEqual(next(iter(cache))[0],ids[2])
 
     def test_verified_grant_viewer_commenter_editor(self):
         self.access(grants=[{'email':'other@example.com','role':'viewer'}])

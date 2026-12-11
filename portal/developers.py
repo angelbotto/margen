@@ -16,7 +16,7 @@ from html import escape
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from fastapi import HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse, Response
 from portal.community_markup import static_component
 from portal.community_themes import FONTS, theme_css, apply_theme, visual_component
@@ -139,7 +139,10 @@ def visual_preview_html(item, mode):
     return '<!doctype html><html lang="es" data-margen-community-theme data-color-mode="' + mode + '"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="' + escape(policy, quote=True) + '"><style>' + css + '</style></head><body><main class="hoja">' + markup + '</main></body></html>'
 
 
-def mount(app, store, who, account, payload, clean, is_admin, artifact_for, publish):
+def router(ctx):
+    router = APIRouter()
+    store, who, account, payload, clean = ctx.store, ctx.who, ctx.account, ctx.payload, ctx.clean
+    is_admin, artifact_for, publish = ctx.is_admin, ctx.artifact_for, ctx.publish
     previews = OrderedDict()
     preview_lock = threading.Lock()
     with store.db() as db:
@@ -167,7 +170,7 @@ def mount(app, store, who, account, payload, clean, is_admin, artifact_for, publ
         result['favorite'] = bool(user and db.execute('SELECT 1 FROM developer_favorites WHERE item=? AND owner=?', (item['id'], user['id'])).fetchone())
         return result
 
-    @app.get('/api/developers/catalog')
+    @router.get('/api/developers/catalog')
     def catalog(request: Request):
         user = who(request)
         with store.db() as db:
@@ -177,13 +180,13 @@ def mount(app, store, who, account, payload, clean, is_admin, artifact_for, publ
             return {'items': [decorate(db, i, user) for i in items], 'community_truncated': len(rows) > 200,
                     'can_submit': bool(user and user['verified']), 'admin': is_admin(user)}
 
-    @app.get('/api/developers/items/{key}')
+    @router.get('/api/developers/items/{key}')
     def detail(key: str, request: Request):
         with store.db() as db:
             user = who(request)
             return decorate(db, find(db, key, user), user, True)
 
-    @app.get('/api/developers/items/{key}/download')
+    @router.get('/api/developers/items/{key}/download')
     def download(key: str, request: Request):
         with store.db() as db:
             item = find(db, key, who(request))
@@ -195,7 +198,7 @@ def mount(app, store, who, account, payload, clean, is_admin, artifact_for, publ
         return Response(json.dumps(package, ensure_ascii=False, indent=2), media_type='application/json',
                         headers={'Content-Disposition': 'attachment; filename="margen-' + item['id'] + '.json"'})
 
-    @app.get('/api/developers/items/{key}/preview')
+    @router.get('/api/developers/items/{key}/preview')
     def preview(key: str, request: Request):
         with store.db() as db:
             item = find(db, key, who(request))
@@ -221,7 +224,7 @@ def mount(app, store, who, account, payload, clean, is_admin, artifact_for, publ
             html = html.replace('</body>', library + ''.join('<script>' + source + '</script>' for source in scripts) + '</body>')
         return HTMLResponse(html, headers={'Content-Security-Policy': policy})
 
-    @app.put('/api/developers/items/{key}/favorite')
+    @router.put('/api/developers/items/{key}/favorite')
     async def favorite(key: str, request: Request):
         user = account(request)
         body = await payload(request)
@@ -237,7 +240,7 @@ def mount(app, store, who, account, payload, clean, is_admin, artifact_for, publ
                 db.execute('DELETE FROM developer_favorites WHERE owner=? AND item=?', (user['id'], key))
             return decorate(db, item, user)
 
-    @app.get('/api/developers/submissions')
+    @router.get('/api/developers/submissions')
     def submissions(request: Request):
         user = account(request)
         all_submissions = request.query_params.get('scope') == 'review'
@@ -250,7 +253,7 @@ def mount(app, store, who, account, payload, clean, is_admin, artifact_for, publ
             return {'items': [{**{k: v for k, v in entry(row).items() if k != 'content'}, 'review': row['review']} for row in rows[:200]],
                     'truncated': len(rows) > 200}
 
-    @app.post('/api/developers/submissions')
+    @router.post('/api/developers/submissions')
     async def submit(request: Request):
         user = account(request)
         body = await payload(request)
@@ -275,7 +278,7 @@ def mount(app, store, who, account, payload, clean, is_admin, artifact_for, publ
                 raise HTTPException(409, 'Ya enviaste esa versión. Usa una nueva versión para los cambios.') from None
         return {'id': key, 'status': state, 'url': '/?view=developers&item=' + key}
 
-    @app.put('/api/developers/submissions/{key}/review')
+    @router.put('/api/developers/submissions/{key}/review')
     async def review(key: str, request: Request):
         user = account(request)
         if not is_admin(user):
@@ -301,7 +304,7 @@ def mount(app, store, who, account, payload, clean, is_admin, artifact_for, publ
             db.execute('INSERT INTO developer_reviews(submission,actor,status,note,at) VALUES(?,?,?,?,?)', (key, user['id'], status, note, now))
         return {'id': key, 'status': status, 'revision': row['revision'] + 1}
 
-    @app.put('/api/developers/submissions/{key}/publication')
+    @router.put('/api/developers/submissions/{key}/publication')
     async def publication(key: str, request: Request):
         user = account(request)
         body = await payload(request)
@@ -321,7 +324,7 @@ def mount(app, store, who, account, payload, clean, is_admin, artifact_for, publ
             db.execute('UPDATE developer_submissions SET status=?,visibility=?,revision=revision+1,updated=? WHERE id=?', (status, visibility, int(time.time()), key))
         return {'id': key, 'status': status, 'visibility': visibility, 'url': '/?view=developers&item=' + key}
 
-    @app.post('/api/developers/visual-component')
+    @router.post('/api/developers/visual-component')
     async def component(request: Request):
         account(request)
         body = await payload(request)
@@ -330,7 +333,7 @@ def mount(app, store, who, account, payload, clean, is_admin, artifact_for, publ
             raise HTTPException(422, 'Elige tarjeta, pasos o diagrama.')
         return {'content': visual_component(kind, clean(body.get('title'), 100), clean(body.get('text'), 6000))}
 
-    @app.post('/api/developers/preview')
+    @router.post('/api/developers/preview')
     async def preview_package(request: Request):
         user = account(request)
         item = validate_package(await payload(request), clean)
@@ -348,7 +351,7 @@ def mount(app, store, who, account, payload, clean, is_admin, artifact_for, publ
             previews[token] = (now, user['id'], item, mode)
         return {'url': '/api/developers/previews/' + token}
 
-    @app.get('/api/developers/previews/{token}')
+    @router.get('/api/developers/previews/{token}')
     def live_preview(token: str, request: Request):
         user = account(request)
         with preview_lock:
@@ -358,14 +361,14 @@ def mount(app, store, who, account, payload, clean, is_admin, artifact_for, publ
         return HTMLResponse(visual_preview_html(saved[2], saved[3]), headers={'Content-Security-Policy': PREVIEW_CSP})
 
 
-    @app.get('/api/developers/targets')
+    @router.get('/api/developers/targets')
     def targets(request: Request):
         user = account(request)
         with store.db() as db:
             rows = db.execute('SELECT id,title,current_version FROM artifacts WHERE owner=? ORDER BY updated DESC LIMIT 201', (user['id'],)).fetchall()
             return {'items': [dict(row) for row in rows[:200]], 'truncated': len(rows) > 200}
 
-    @app.post('/api/developers/items/{key}/use')
+    @router.post('/api/developers/items/{key}/use')
     async def use(key: str, request: Request):
         user = account(request)
         body = await payload(request)
@@ -392,3 +395,4 @@ def mount(app, store, who, account, payload, clean, is_admin, artifact_for, publ
                     content = apply_theme(content, item)
                 data = {'html': content, 'title': title, 'space': 'Personal', 'visibility': 'private'}
         return await publish(request, aid, body=data)
+    return router

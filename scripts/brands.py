@@ -14,15 +14,20 @@ def identity(marca, theme):
     return None if marca in ('bottifact', 'margen') else marca or (theme if theme in BRANDS else None)
 
 
-def logo(marca):
+def logo(marca, size=None):
     brand = BRANDS[marca]
     source = (ROOT / brand['logo']).read_text()
     images = []
-    width, height = brand.get('logo_tamano', [36 if marca=='liftit' else 110, 32])
+    width, height = size or brand['logo_tamano']
     for mode, color in brand.get('logo_tintas', {'light':'#181A2A', 'dark':'#F4F4F4'}).items():
         # SVG como imagen aislada: no inserta scripts ni IDs en el documento.
         svg = source.replace('currentColor', color)
         data = base64.b64encode(svg.encode()).decode()
         images.append('<img class="marca-logo marca-logo-'+mode+'" src="data:image/svg+xml;base64,'+data+'" alt="" width="'+str(width)+'" height="'+str(height)+'">')
     label = '<span class="marca-nombre">'+escape(brand['nombre'])+'</span>' if brand['logo_tipo']=='isotipo' else ''
-    return '<span class="marca-firma" data-marca="'+marca+'">'+''.join(images)+label+'</span>'
+    return '<span class="marca-firma" data-marca="'+marca+'" style="'+logo_box(width, height)+'">'+''.join(images)+label+'</span>'
+
+
+def logo_box(width, height):
+    """The logo size travels with the brand definition, not with per-brand CSS."""
+    return '--logo-ancho:'+str(width)+'px;--logo-alto:'+str(height)+'px'

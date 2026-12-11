@@ -97,7 +97,10 @@ window.MargenPortalShell = (() => {
     const selected = sidebar.querySelector('[data-view="' + view + '"]');
     if (!selected) return;
     $('#shell-current').textContent = selected.textContent.trim();
-    $('#shell-group').textContent = selected.closest('.nav-group')?.getAttribute('aria-label') || 'Biblioteca';
+    const group = selected.closest('.nav-group')?.getAttribute('aria-label') || 'Biblioteca';
+    $('#shell-group').textContent = group;
+    // "Biblioteca / Biblioteca" says nothing: the crumb only shows a parent that differs.
+    $('#shell-group').hidden = $('#shell-group').nextElementSibling.hidden = group === selected.textContent.trim();
     for (const button of sidebar.querySelectorAll('[data-view]')) {
       button.title = button.textContent.trim();
       button.setAttribute('aria-label', button.textContent.trim());

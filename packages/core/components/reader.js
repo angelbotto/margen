@@ -9,16 +9,18 @@
   const initialTheme=document.querySelector('meta[name="nota-tema-inicial"]')?.content;
   const initialMode=document.querySelector('meta[name="nota-modo-inicial"]')?.content;
   const initialStyle=document.querySelector('meta[name="nota-estilo-inicial"]')?.content;
-  const preferenceKey=key=>((initialTheme||initialMode||initialStyle)?key+':'+location.pathname:key);
+  // One reader, one set of preferences: the keys are global. themePolicy "project" keeps the author's
+  // appearance on open and does not save changes made while reading it; the other axes still apply.
+  const projectPolicy=document.querySelector('meta[name="margen-theme-policy"]')?.content==='project';
   const scheme=matchMedia('(prefers-color-scheme: dark)');
   const legacy=value=>themeRegistry.aliases[value]||[families.has(value)?value:'editorial','system'];
   let [family,mode]=legacy(initialTheme);
   if(modes.includes(initialMode))mode=initialMode;
-  try {
-    const saved=JSON.parse(localStorage.getItem(preferenceKey('nota-apariencia-v2'))||'null');
+  if(!projectPolicy)try {
+    const saved=JSON.parse(localStorage.getItem('nota-apariencia-v2')||'null');
     if(saved&&families.has(saved.family)&&modes.includes(saved.mode)){family=saved.family;mode=saved.mode;}
     else {
-      const old=localStorage.getItem(preferenceKey('nota-tema'));
+      const old=localStorage.getItem('nota-tema');
       if(old)[family,mode]=legacy(old);
     }
   } catch {}
@@ -44,7 +46,7 @@
       menu.querySelectorAll('[data-tema-actual]').forEach(label=>label.textContent=name);
       menu.querySelectorAll('[data-modo-estado]').forEach(label=>label.textContent=mode==='system'?'Ahora en '+modeNames[effective].toLowerCase()+', según tu dispositivo.':'Modo '+modeNames[effective].toLowerCase()+' para cualquier tema.');
     });
-    if(persist)try{localStorage.setItem(preferenceKey('nota-apariencia-v2'),JSON.stringify({family,mode}));}catch{}
+    if(persist&&!projectPolicy)try{localStorage.setItem('nota-apariencia-v2',JSON.stringify({family,mode}));}catch{}
     document.dispatchEvent(new CustomEvent('nota:tema',{detail:{family,mode,effective,palette:root.dataset.theme}}));
   }
   function setAppearance(next={}) {
@@ -64,36 +66,37 @@
   });
   scheme.addEventListener('change',()=>{if(mode==='system')syncAppearance();});
   window.NotaTemas=Object.freeze({set:setAppearance,get:()=>({family,mode,effective:root.dataset.colorMode,palette:root.dataset.theme})});
-  syncAppearance(true);
+  // Only what the reader chooses is saved; the author's starting theme is not.
+  syncAppearance();
   // Variante optativa: las notas antiguas conservan su escala de lectura.
-  function comfort(enabled) {
+  function comfort(enabled,persist=true) {
     root.toggleAttribute('data-lectura-comoda', enabled);
     document.querySelectorAll('[data-comodidad]').forEach(button => button.setAttribute('aria-pressed', String(enabled)));
-    try { localStorage.setItem('nota-lectura-comoda', String(enabled)); } catch {}
+    if(persist)try { localStorage.setItem('nota-lectura-comoda', String(enabled)); } catch {}
   }
   let comfortable = false;
   try { comfortable = localStorage.getItem('nota-lectura-comoda') === 'true'; } catch {}
-  if (document.querySelector('[data-comodidad]')) comfort(comfortable);
+  if (document.querySelector('[data-comodidad]')) comfort(comfortable,false);
   document.addEventListener('click', e => {
     if (e.target.closest('[data-comodidad]')) comfort(!root.hasAttribute('data-lectura-comoda'));
   });
 
   // Tipografía y trama son ejes optativos, independientes de la paleta.
-  function readingStyle(value) {
+  function readingStyle(value,persist=true) {
     if(!['editorial','sobrio','tecnico','libro','revista','bitacora'].includes(value))value='editorial';
     if(value==='editorial')delete root.dataset.estilo;else root.dataset.estilo=value;
     document.querySelectorAll('[data-elegir-estilo]').forEach(input=>input.checked=input.value===value);
-    try{localStorage.setItem(preferenceKey('nota-estilo'),value);}catch{}
+    if(persist&&!projectPolicy)try{localStorage.setItem('nota-estilo',value);}catch{}
   }
-  function paper(enabled) {
+  function paper(enabled,persist=true) {
     root.toggleAttribute('data-trama',enabled);
     document.querySelectorAll('[data-papel-tramado]').forEach(b=>b.setAttribute('aria-pressed',String(enabled)));
-    try{localStorage.setItem('nota-trama',String(enabled));}catch{}
+    if(persist)try{localStorage.setItem('nota-trama',String(enabled));}catch{}
   }
   let style=initialStyle||'editorial',texture=false;
-  try{style=localStorage.getItem(preferenceKey('nota-estilo'))||style;texture=localStorage.getItem('nota-trama')==='true';}catch{}
-  if(document.querySelector('[data-elegir-estilo]'))readingStyle(style);
-  if(document.querySelector('[data-papel-tramado]'))paper(texture);
+  try{if(!projectPolicy)style=localStorage.getItem('nota-estilo')||style;texture=localStorage.getItem('nota-trama')==='true';}catch{}
+  if(document.querySelector('[data-elegir-estilo]'))readingStyle(style,false);
+  if(document.querySelector('[data-papel-tramado]'))paper(texture,false);
   document.addEventListener('change',e=>{if(e.target.matches('[data-elegir-estilo]'))readingStyle(e.target.value);});
   document.addEventListener('click',e=>{if(e.target.closest('[data-papel-tramado]'))paper(!root.hasAttribute('data-trama'));});
 
@@ -231,7 +234,7 @@
   update();
 
   document.querySelectorAll('[data-copiar]').forEach(button => {
-    if(button.closest('.codigo,.terminal')){button.classList.add('nota-icono');button.setAttribute('aria-label',button.getAttribute('aria-label')||'Copiar código');button.title=button.getAttribute('aria-label');button.innerHTML='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V3H4v13h4"/></svg>';
+    if(button.closest('.codigo,.terminal')){button.classList.add('nota-icono');button.setAttribute('aria-label',button.getAttribute('aria-label')||'Copiar código');button.title=button.getAttribute('aria-label');button.innerHTML='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="11" rx="1.5"/><path d="M15.5 8.5V6a1.5 1.5 0 0 0-1.5-1.5H6A1.5 1.5 0 0 0 4.5 6v8A1.5 1.5 0 0 0 6 15.5h2.5"/></svg>';
       const block=button.closest('.codigo,.terminal');block.classList.add('codigo-compacto');block.classList.remove('codigo-sin-titulo');
     }
     button.addEventListener('click',async () => {

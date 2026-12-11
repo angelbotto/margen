@@ -27,7 +27,7 @@
 
 /* Comentarios locales: pines anclados al contenido, composer mínimo y hilos que se leen en el sitio. */
 (()=>{'use strict';const instances=new WeakMap();
- const svg=d=>'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+d+'</svg>';
+ const svg=d=>'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+d+'</svg>';
  const ICON={
   comment:'<path d="M20 11.5a8 8 0 0 1-8 8H5l-3 3V11.5a9 9 0 0 1 18 0Z"/>',
   check:'<path d="m5 12.5 4.5 4.5L19 7"/>',

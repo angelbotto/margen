@@ -7,7 +7,7 @@
  /* Scoped selectors without :scope are implicitly descendants of it, so :root
     never matched here and body kept 16px/1.65. :scope is the document element.
     Reader-chosen serif styles keep their own 1.8 rhythm. */
- :scope:not([data-lectura-comoda],[data-estilo=libro],[data-estilo=revista],[data-estilo=bitacora]) .hoja:not([data-presentation]) { font-size:15.5px; line-height:1.55; }
+ :scope:not([data-lectura-comoda],[data-estilo=libro],[data-estilo=revista],[data-estilo=bitacora]) .hoja:not([data-presentation]) { font-size:15.5px; line-height:calc(1.55 + (var(--densidad, 1) - 1) * .5); }
  .hoja:not([data-presentation]) h1:not([data-ritmo=propio] *) { font-size:44.5px; line-height:49.4444px; letter-spacing:-.025em; }
  .hoja:not([data-presentation]) h2:not([data-ritmo=propio] *) { font-size:36.4px; line-height:43.68px; letter-spacing:-.025em; }
  @media(max-width:639px) {
@@ -15,7 +15,7 @@
   .hoja:not([data-presentation]) h2:not([data-ritmo=propio] *) { font-size:28.5px; line-height:38px; }
  }
 }
-.hoja:not([data-presentation]) { row-gap:24px; }
+.hoja:not([data-presentation]) { row-gap:calc(24px * var(--densidad, 1)); }
 .hoja.lectura-guiada:not([data-presentation]) { margin-inline:0; }
 .hoja:not([data-presentation]) .cabecera { gap:16px; }
 /* Code has its own measure and transparent surface. The backdrop blurs the
@@ -38,15 +38,15 @@
 .codigo-editorial .codigo-linea.destacada { background:color-mix(in srgb,var(--naranja) 6%,transparent); box-shadow:inset 1px 0 var(--naranja); }
 .codigo-editorial .codigo-linea.destacada::before { color:var(--naranja); }
 .codigo-editorial code ::selection { background:color-mix(in srgb,var(--naranja) 13%,transparent); }
-.codigo-editorial mark { color:var(--naranja); background:color-mix(in srgb,var(--naranja) 13%,transparent); border:0; border-radius:4px; padding:0 .2rem .1rem; box-shadow:0 0 0 1px color-mix(in srgb,var(--naranja) 19%,transparent),0 0 10px color-mix(in srgb,var(--naranja) 13%,transparent); }
+.codigo-editorial mark { color:var(--naranja); background:color-mix(in srgb,var(--naranja) 13%,transparent); border:0; border-radius:calc(4px * var(--radio, 1)); padding:0 .2rem .1rem; box-shadow:0 0 0 1px color-mix(in srgb,var(--naranja) 19%,transparent),0 0 10px color-mix(in srgb,var(--naranja) 13%,transparent); }
 .codigo-editorial mark * { color:inherit; }
 .codigo.codigo-editorial::before,.codigo.codigo-editorial::after { content:''; position:absolute; pointer-events:none; z-index:1; }
-.codigo.codigo-editorial::before { inset:27.5714px max(-24px,calc(50% - 50vw)) 0; border-block:1px dashed color-mix(in srgb,var(--linea) 80%,transparent); mask-image:linear-gradient(90deg,transparent,#000 15%,#000 85%,transparent); }
-.codigo.codigo-editorial::after { inset:11.5714px 0 -16px; border-inline:1px dashed color-mix(in srgb,var(--linea) 80%,transparent); mask-image:linear-gradient(transparent,#000 1rem,#000 calc(100% - 1rem),transparent); }
+.codigo.codigo-editorial::before { inset:27.5714px max(-24px,calc(50% - 50vw)) 0; border-block:1px dashed color-mix(in srgb,var(--linea) 80%,transparent); mask-image:linear-gradient(90deg,transparent,black 15%,black 85%,transparent); }
+.codigo.codigo-editorial::after { inset:11.5714px 0 -16px; border-inline:1px dashed color-mix(in srgb,var(--linea) 80%,transparent); mask-image:linear-gradient(transparent,black 1rem,black calc(100% - 1rem),transparent); }
 .codigo.codigo-editorial > .marco-lineas { display:none; }
 @media(min-width:640px) {
  .codigo.codigo-editorial::before { inset-inline:max(-64px,calc(50% - 50vw)); }
- .codigo.codigo-editorial::after { inset-block:-20.4286px -48px; mask-image:linear-gradient(transparent,#000 35%,#000 65%,transparent); }
+ .codigo.codigo-editorial::after { inset-block:-20.4286px -48px; mask-image:linear-gradient(transparent,black 35%,black 65%,transparent); }
 }
 /* A wide code sample uses the same centered measure even inside a prose section.
    Data canvases, custom layouts and presentations keep their own geometry. */
@@ -68,7 +68,7 @@
  /* Read sections are struck through in documents (.visto, reader.js) and in
     chapters (.aqui-visto, chapters.js); both fade to half strength. */
  .lectura-guiada:not([data-presentation]) .indice :is(li.visto,li.aqui-visto) a { color:color-mix(in srgb,var(--tinta-3) 50%,transparent); text-decoration-color:color-mix(in srgb,var(--tinta-3) 50%,transparent); }
- .lectura-guiada:not([data-presentation]) .indice a { filter:drop-shadow(1px 1px 3px rgb(0 0 0/.2)); }
+ .lectura-guiada:not([data-presentation]) .indice a { filter:drop-shadow(1px 1px 3px color-mix(in srgb,var(--sombra-tinta) 20%,transparent)); }
  .lectura-guiada:not([data-presentation]) .indice a[aria-current],.lectura-guiada:not([data-presentation]) .indice a:hover { color:color-mix(in srgb,var(--tinta) 65%,var(--tinta-3)); }
  .lectura-guiada:not([data-presentation]) .indice a:focus-visible { outline:2px dashed var(--foco); outline-offset:2px; }
  /* Focused navigation must stay readable and operable through wide figures. */
@@ -80,7 +80,7 @@
  .indice :is(.visto,.aqui-visto) .indice-tachado path { stroke-dashoffset:0; }
  /* This gradient follows the article origin. It is not attached to the viewport.
     Short chapters retain a readable index; keyboard focus removes the mask. */
- .indice[data-indice-mascara] { mask-image:linear-gradient(to bottom,transparent var(--indice-fade-y,0px),rgb(0 0 0/.12) calc(var(--indice-fade-y,0px) + 192px),rgb(0 0 0/.38) calc(var(--indice-fade-y,0px) + 384px),rgb(0 0 0/.72) calc(var(--indice-fade-y,0px) + 576px),#000 calc(var(--indice-fade-y,0px) + 768px)); }
+ .indice[data-indice-mascara] { mask-image:linear-gradient(to bottom,transparent var(--indice-fade-y,0px),color-mix(in srgb,black 12%,transparent) calc(var(--indice-fade-y,0px) + 192px),color-mix(in srgb,black 38%,transparent) calc(var(--indice-fade-y,0px) + 384px),color-mix(in srgb,black 72%,transparent) calc(var(--indice-fade-y,0px) + 576px),black calc(var(--indice-fade-y,0px) + 768px)); }
  .indice[data-indice-mascara]:focus-within { mask-image:none; }
 }
 @media(max-width:1327px) { .indice-tachado { display:none; } }
@@ -93,8 +93,8 @@
    and review dock; never interactive; removed for reduced transparency. */
 @media screen {
  .lectura-bordes > span { position:fixed; left:0; right:0; z-index:20; height:clamp(40px,10vh,160px); pointer-events:none; -webkit-backdrop-filter:blur(var(--b)); backdrop-filter:blur(var(--b)); }
- .lectura-bordes > span:nth-child(-n+4) { top:0; mask-image:linear-gradient(to top,transparent var(--d),#000 calc(var(--d) + 25%)); }
- .lectura-bordes > span:nth-child(n+5) { bottom:0; mask-image:linear-gradient(to bottom,transparent var(--d),#000 calc(var(--d) + 25%)); }
+ .lectura-bordes > span:nth-child(-n+4) { top:0; mask-image:linear-gradient(to top,transparent var(--d),black calc(var(--d) + 25%)); }
+ .lectura-bordes > span:nth-child(n+5) { bottom:0; mask-image:linear-gradient(to bottom,transparent var(--d),black calc(var(--d) + 25%)); }
  .lectura-bordes > span:nth-child(4n+1) { --b:1px; --d:0%; }
  .lectura-bordes > span:nth-child(4n+2) { --b:2px; --d:25%; }
  .lectura-bordes > span:nth-child(4n+3) { --b:4px; --d:50%; }
@@ -142,7 +142,7 @@
 /* Reactions are local to this browser: no shared counts are shown. */
 .reacciones { display:grid; gap:8px; }
 .reacciones-botones { display:flex; flex-wrap:wrap; gap:4px; }
-.reacciones button { display:inline-flex; align-items:center; gap:8px; min-height:44px; padding:0 12px; border:1px solid transparent; border-radius:4px; background:transparent; color:var(--tinta-3); font:13.7px/24px var(--sans); cursor:pointer; transition:color 150ms cubic-bezier(.075,.82,.165,1),background-color 150ms cubic-bezier(.075,.82,.165,1); }
+.reacciones button { display:inline-flex; align-items:center; gap:8px; min-height:44px; padding:0 12px; border:1px solid transparent; border-radius:calc(4px * var(--radio, 1)); background:transparent; color:var(--tinta-3); font:13.7px/24px var(--sans); cursor:pointer; transition:color 150ms cubic-bezier(.075,.82,.165,1),background-color 150ms cubic-bezier(.075,.82,.165,1); }
 .reacciones button svg { width:18px; height:18px; flex:none; }
 .reacciones button:hover { color:var(--tinta); background:color-mix(in srgb,var(--panel) 65%,transparent); }
 .reacciones button[aria-pressed=true] { color:var(--tinta); border-color:var(--linea-fuerte); }
@@ -170,16 +170,16 @@
 .marcos-editoriales :is(.ancho,.amplio):not(.pieza):not(.aviso),.marco-difuso,.marco-punteado { padding:0; }
 .marcos-editoriales :is(.ancho,.amplio):not(.pieza):not(.aviso):not(.codigo),.marco-difuso:not(.codigo),.marco-punteado:not(.codigo) { padding:16px 0; }
 .marcos-editoriales :is(.ancho,.amplio,.marco-punteado,.marco-difuso) :is(.ancho,.amplio,.marco-punteado,.marco-difuso):not(.pieza):not(.aviso) { padding:0; }
-.marco-lineas::before,.marco-difuso::before { inset:0 max(-24px,calc(50% - 50vw)); border-block:1px dashed color-mix(in srgb,var(--linea) 80%,transparent); mask-image:linear-gradient(90deg,transparent,#000 15%,#000 85%,transparent); }
-.marco-lineas::after,.marco-difuso::after { inset:-16px max(-16px,calc(50% - 50vw)); border-inline:1px dashed color-mix(in srgb,var(--linea) 80%,transparent); mask-image:linear-gradient(transparent,#000 1rem,#000 calc(100% - 1rem),transparent); }
+.marco-lineas::before,.marco-difuso::before { inset:0 max(-24px,calc(50% - 50vw)); border-block:1px dashed color-mix(in srgb,var(--linea) 80%,transparent); mask-image:linear-gradient(90deg,transparent,black 15%,black 85%,transparent); }
+.marco-lineas::after,.marco-difuso::after { inset:-16px max(-16px,calc(50% - 50vw)); border-inline:1px dashed color-mix(in srgb,var(--linea) 80%,transparent); mask-image:linear-gradient(transparent,black 1rem,black calc(100% - 1rem),transparent); }
 .marcos-editoriales .marco-difuso::before { border-block-style:dashed; }
 .marcos-editoriales .marco-difuso::after { border-inline-style:dashed; }
 @media(min-width:640px) {
  .marco-lineas::before,.marco-difuso::before { inset-inline:max(-64px,calc(50% - 50vw)); }
- .marco-lineas::after,.marco-difuso::after { inset-block:-48px; mask-image:linear-gradient(transparent,#000 35%,#000 65%,transparent); }
+ .marco-lineas::after,.marco-difuso::after { inset-block:-48px; mask-image:linear-gradient(transparent,black 35%,black 65%,transparent); }
 }
 .cards-trazadas,.cards-trazadas.cards-abiertas { grid-template-columns:minmax(0,1fr); gap:8px; border:0; }
-.cards-trazadas > a { padding:16px; gap:8px; border:0; background:transparent; border-radius:4px; transition:background-color 150ms cubic-bezier(.075,.82,.165,1); }
+.cards-trazadas > a { padding:16px; gap:8px; border:0; background:transparent; border-radius:calc(4px * var(--radio, 1)); transition:background-color 150ms cubic-bezier(.075,.82,.165,1); }
 .cards-trazadas h4 { font:400 18.5px/28.7778px var(--serif); }
 .cards-trazadas p { font:13.7px/19.5714px var(--sans); }
 .cards-trazadas .procedencia { font:12.1px/16.1333px var(--mono); }
@@ -197,7 +197,7 @@
 .cronologia :is(h3,h4) { font:400 18.5px/28.7778px var(--serif); }
 .cronologia p { font-size:13.7px; line-height:21.235px; }
 .aviso.aviso-esquina { padding:0; margin-block:32px; }
-.aviso-esquina > div { position:relative; padding:16px; border:0; border-radius:4px; background:radial-gradient(circle at top left,transparent 0 16px,color-mix(in srgb,var(--acento) 12%,transparent) 16px,color-mix(in srgb,var(--acento) 8%,transparent) 90%); }
+.aviso-esquina > div { position:relative; padding:16px; border:0; border-radius:calc(4px * var(--radio, 1)); background:radial-gradient(circle at top left,transparent 0 16px,color-mix(in srgb,var(--acento) 12%,transparent) 16px,color-mix(in srgb,var(--acento) 8%,transparent) 90%); }
 /* The left bar starts below the corner icon, which sits in the transparent hollow. */
 .aviso-esquina > div::before { content:''; position:absolute; left:0; top:15px; width:3px; height:calc(100% - 15px); border-radius:0 0 0 2rem; background:var(--acento); pointer-events:none; }
 .aviso-esquina .titulo { color:color-mix(in srgb,var(--acento) 80%,var(--tinta)); font-weight:600; }
@@ -217,7 +217,7 @@
 }
 @media print { .aviso.aviso-esquina { margin-block:16pt; }.galeria-fotografica .galeria-pista > figure { height:auto; min-height:0; } }
 
-.galeria-fotografica .galeria-pista { mask-image:linear-gradient(to right,transparent,#000 var(--galeria-fade-inicio,0px),#000 calc(100% - var(--galeria-fade-fin,0px)),transparent); }
+.galeria-fotografica .galeria-pista { mask-image:linear-gradient(to right,transparent,black var(--galeria-fade-inicio,0px),black calc(100% - var(--galeria-fade-fin,0px)),transparent); }
 .galeria-fotografica .galeria-pista:focus-within { mask-image:none; }
 @media print { .galeria-fotografica .galeria-pista { mask-image:none; } }
 @media(prefers-reduced-transparency:reduce) { .galeria-fotografica .galeria-pista { mask-image:none; } }
@@ -249,9 +249,9 @@ body.web-editorial { --web-alto:100dvh; height:auto; overflow:visible; overscrol
 .web-pie small { color:var(--tinta-3); font:12.1px/16.1333px var(--mono); }
 .web-pie:focus-within { z-index:4; background:var(--papel); }
 .web-bordes { position:sticky; top:0; height:0; z-index:3; pointer-events:none; }
-.web-bordes::before,.web-bordes::after { content:''; position:absolute; left:0; right:0; height:clamp(40px,calc(var(--web-alto)*.1),160px); backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); mask-image:linear-gradient(#000,transparent); }
+.web-bordes::before,.web-bordes::after { content:''; position:absolute; left:0; right:0; height:clamp(40px,calc(var(--web-alto)*.1),160px); backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); mask-image:linear-gradient(black,transparent); }
 .web-bordes::before { top:0; }
-.web-bordes::after { top:calc(var(--web-alto) - clamp(40px,calc(var(--web-alto)*.1),160px)); mask-image:linear-gradient(transparent,#000); }
+.web-bordes::after { top:calc(var(--web-alto) - clamp(40px,calc(var(--web-alto)*.1),160px)); mask-image:linear-gradient(transparent,black); }
 .web-editorial:focus-within .web-bordes { visibility:hidden; }
 .web-salto { position:absolute; top:8px; left:24px; z-index:6; padding:12px; color:var(--tinta); background:var(--papel); transform:translateY(-200%); }
 .web-salto:focus { transform:none; }
