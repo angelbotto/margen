@@ -4,7 +4,20 @@ import argparse,json
 from pathlib import Path
 from contract_artifact import build,THEMES,STYLES,MODES,composition_warnings
 from brands import BRANDS
-from project_profile import resolve, FORMATS
+from project_profile import resolve, FORMATS, validate_profile
+import look as looks
+
+def combine(sources):
+ """Project look, then document config, then --look; later values win per key and per font role."""
+ spec,blobs={},{}
+ for value,base in sources:
+  if not value:continue
+  current,current_blobs=looks.load(value,base or Path('.'))
+  fonts={**spec.get('fonts',{}),**current.get('fonts',{})}
+  for role in current.get('fonts',{}):blobs.pop(role,None)
+  blobs.update(current_blobs);spec.update(current)
+  if fonts:spec['fonts']=fonts
+ return (spec,blobs) if len(spec)>1 else None
 
 def main():
  p=argparse.ArgumentParser(description=__doc__);group=p.add_mutually_exclusive_group(required=True);group.add_argument('--content','--contenido',dest='contenido',type=Path);group.add_argument('--config',type=Path)
@@ -14,6 +27,7 @@ def main():
  p.add_argument('--project-profile',type=Path,help='Explicit project profile, with local logo paths relative to it.')
  p.add_argument('--no-project',action='store_true',help='Disable project discovery.')
  p.add_argument('--format',choices=FORMATS,help='Document, chapters or presentation; default follows page count.')
+ p.add_argument('--look',type=Path,help='Brand/look file (palette, fonts, radius, density, logo size) that overrides the project look.')
  p.add_argument('--theme-policy',choices=['project','reader'],help='Project defaults or saved reader appearance.')
  p.add_argument('--date','--fecha',dest='fecha',help='Explicit publication date, YYYY-MM-DD. Never inferred.');p.add_argument('--document-id','--documento-id',dest='documento_id');p.add_argument('--title','--titulo',dest='titulo');p.add_argument('--description','--descripcion',dest='descripcion',default='');p.add_argument('--output','--salida',dest='salida',required=True,type=Path);args=p.parse_args()
  try:
@@ -27,9 +41,13 @@ def main():
   if args.salida.resolve() in [path.resolve() for path in sources]:raise ValueError('La salida no puede sobrescribir las fuentes de contenido.')
   if args.no_project and (args.project_profile or args.project_root):raise ValueError('--no-project cannot be combined with a project root/profile.')
   project={} if args.no_project else resolve(args.project_root or (args.config or args.contenido).resolve().parent,args.project_profile)
+  if config.get('company') is not None:
+   validate_profile({'version':1,'company':config['company']})
+   project={**project,'company':config['company'],'_root':args.config.parent.resolve()}
+  look=combine([(project.get('look'),project.get('_root')),(config.get('look'),args.config.parent if args.config else None),(str(args.look.resolve()) if args.look else None,Path('.'))])
   prefs=project.get('preferences',{})
   def option(cli,key,legacy=None):return cli if cli is not None else config.get(key,config.get(legacy)) if key in config or legacy in config else prefs.get(key)
-  result=build(title,pages,description,mode=option(args.modo,'mode','modo'),theme=option(args.tema,'theme','tema'),style=option(args.estilo,'typography','estilo'),document_id=option(args.documento_id,'document_id','documento_id'),marca=option(args.marca,'brand','marca'),project=project,format=option(args.format,'format'),theme_policy=option(args.theme_policy,'themePolicy'),date=args.fecha if args.fecha is not None else config.get('date',config.get('fecha')),footer=config.get('footer',config.get('pie')),reactions=config.get('reactions',config.get('reacciones',False)))
+  result=build(title,pages,description,mode=option(args.modo,'mode','modo'),theme=option(args.tema,'theme','tema'),style=option(args.estilo,'typography','estilo'),document_id=option(args.documento_id,'document_id','documento_id'),marca=option(args.marca,'brand','marca'),project=project,format=option(args.format,'format'),theme_policy=option(args.theme_policy,'themePolicy'),date=args.fecha if args.fecha is not None else config.get('date',config.get('fecha')),footer=config.get('footer',config.get('pie')),reactions=config.get('reactions',config.get('reacciones',False)),look=look)
 
   for warning in composition_warnings(result):print('COMPOSITION: '+warning)
   args.salida.parent.mkdir(parents=True,exist_ok=True);args.salida.write_text(result)

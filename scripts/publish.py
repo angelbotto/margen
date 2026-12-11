@@ -62,6 +62,11 @@ def source_defaults(agent, session):
     return agent,session
 
 def main():
+    if sys.argv[1:2] in (['marca'],['brand']):
+        # Local and offline: a project's own brand never needs the portal connection.
+        sys.path.insert(0,str(Path(__file__).resolve().parent))
+        from look import cli
+        return cli(sys.argv[2:])
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--config',type=Path,default=CONFIG)
     sub=p.add_subparsers(dest='command',required=True)
     c=sub.add_parser('conectar',aliases=['connect']);c.add_argument('--server','--servidor',dest='servidor',required=True);c.add_argument('--token-file','--token-archivo',dest='token_archivo',type=Path);c.add_argument('--email',help='Your own verified account email, never copied from someone else’s token.')

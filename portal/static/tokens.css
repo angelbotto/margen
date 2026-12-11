@@ -39,6 +39,10 @@
   --peso-normal: 400;
   --peso-medio: 500;
   --peso-fuerte: 600;
+
+  /* Forma y ritmo. Una marca o un documento los cambia; los componentes multiplican por ellos. */
+  --radio: 1;
+  --densidad: 1;
 }
 /* COMPARTIDOS END */
 
