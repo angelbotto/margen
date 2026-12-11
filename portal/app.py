@@ -784,6 +784,11 @@ def create_app(data=None, origin=None, issuer=None, audience=None):
         revision=(ROOT/'static/review.js').read_text()
         content=re.sub(r'(<script\s+data-nota-modulo=[\"\'](?:revision|packages/core/components/review)\.js[\"\'][^>]*>).*?</script>',
                        lambda m:m[1]+revision+'</script>',content,flags=re.S)
+        # Documents with their own design get the same in-place comments (C, pins, threads) as Margen ones.
+        if not re.search(r'<script\s+data-nota-modulo=["\'](?:revision|packages/core/components/review)\.js',content) and re.search(r'<main[\s>]',content,re.I):
+            mount=(ROOT/'static/review-mount.html').read_text()+'<script data-nota-modulo="packages/core/components/review.js">'+revision+'</script>'
+            end=content.lower().rfind('</body>')
+            content=content[:end]+mount+content[end:] if end>=0 else content+mount
         reader_controls=(ROOT/'static/reader-controls.js').read_text()
         script='<script>'+(ROOT/'static/interface.js').read_text()+'\n'+bridge+'\n'+reader_controls+'</script><style>'+(ROOT/'static/review-additions.css').read_text()+'</style><style>@media screen{:where(html[data-margen-surface]:not([data-trama])){background-color:var(--papel)}}</style>'
         position=head_insertion_point(content)

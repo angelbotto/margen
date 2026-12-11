@@ -128,6 +128,18 @@ class PortalTests(unittest.TestCase):
         self.assertIn('BottifactReviewBridge',response.text)
         self.assertIn('no-store',response.headers['cache-control'])
 
+    def test_render_mounts_in_place_comments_in_documents_with_their_own_design(self):
+        module='<script data-nota-modulo="packages/core/components/review.js">'
+        def rendered(html,doc):
+            aid=self.owner.post('/api/artifacts',json={'title':'Doc','html':'<meta name="nota-documento" content="'+doc+'">'+html}).json()['id']
+            return self.owner.get('/api/artifacts/'+aid+'/render').text
+        own=rendered('<body><main><p>Propio</p></main></body>','propio')
+        self.assertEqual(own.count(module),1)
+        self.assertEqual(own.count('data-revision hidden'),1)
+        self.assertLess(own.index(module),own.index('</body>'))
+        self.assertEqual(self.owner.get(self.path+'/render').text.count(module),1)
+        self.assertNotIn(module,rendered('<body><div>Sin main</div></body>','sin-main'))
+
     def test_verified_grant_viewer_commenter_editor(self):
         self.access(grants=[{'email':'other@example.com','role':'viewer'}])
         self.assertEqual(self.other.get(self.path).status_code,200)
