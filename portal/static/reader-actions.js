@@ -16,8 +16,16 @@
     return node;
   };
   const ICONS = {saved: 'bookmark', liked: 'heart'};
+  // Shared set: inline from interface.js when present, otherwise the same icon from the sprite.
+  const svg = (name) => {
+    if (window.BottifactUI) return window.BottifactUI.icon(name);
+    const node = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    for (const [k, v] of Object.entries({viewBox: '0 0 24 24', width: '16', height: '16', 'aria-hidden': 'true', focusable: 'false'})) node.setAttribute(k, v);
+    node.innerHTML = '<use href="/static/icons.svg#' + name + '"/>';
+    return node;
+  };
   const icon = (node, key, count) => {
-    node.replaceChildren(...(window.BottifactUI ? [window.BottifactUI.icon(ICONS[key])] : []));
+    node.replaceChildren(svg(ICONS[key]));
     if (count) node.append(make('span', {class: 'reader-action-count', 'aria-hidden': 'true'}, String(count)));
   };
   const finite = (v, min, max) => typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max;
@@ -63,7 +71,7 @@
     const dialog = make('dialog', {class: 'reader-actions-dialog', 'aria-labelledby': 'reader-actions-heading'});
     const head = make('div', {class: 'dialog-head'});
     const heading = make('h2', {id: 'reader-actions-heading'}, 'Guardar o marcar');
-    const close = make('button', {type: 'button', class: 'icon', 'aria-label': 'Cerrar'}); if (window.BottifactUI) close.append(window.BottifactUI.icon('close'));
+    const close = make('button', {type: 'button', class: 'icon', 'aria-label': 'Cerrar'}); close.append(svg('close'));
     head.append(heading, close);
     const subject = make('p', {class: 'reader-actions-title'});
     const choices = make('div', {class: 'reader-actions-choices'});
