@@ -5826,6 +5826,8 @@ main.hoja[data-presentation]{margin-top:22px}
     @media(prefers-reduced-motion:reduce){.bf-topbar{transition:none}}
     .bf-topbar-propia{position:fixed;inset:0 0 auto;z-index:130;height:52px;display:flex;align-items:center;gap:12px;padding:0 max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left));background:color-mix(in srgb,var(--papel, Canvas) 90%,transparent);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-bottom:1px solid color-mix(in srgb,var(--linea, GrayText) 70%,transparent);color:var(--tinta, CanvasText);font:13px/1 var(--sans,system-ui)}
     .bf-topbar-propia.bf-topbar-flotante{inset:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) auto auto;height:auto;padding:4px;border:1px solid var(--linea, GrayText);border-radius:12px;box-shadow:0 4px 18px color-mix(in srgb,var(--sombra-tinta) 7.8%,transparent)}.bf-topbar-flotante.bf-oculta{transform:translateY(calc(-100% - 24px))}
+    /* Opaque and without a backdrop filter: a filter would become the containing block of the fixed menus and clip them. */
+    .bf-topbar-propia.bf-topbar-flotante{background:var(--papel, Canvas);-webkit-backdrop-filter:none;backdrop-filter:none}.bf-topbar-propia[hidden]{display:none!important}
     /* Room after the last line keeps the end of a document readable and its last sections reachable. */
     .bottifact-controls-ready body:has(>main.hoja){padding-bottom:calc(96px + env(safe-area-inset-bottom))}
     /* Thin bar in the manner of Claude's artifact header: mark, title and a "more" menu on the left, Compartir on the right. */
@@ -5859,8 +5861,10 @@ main.hoja[data-presentation]{margin-top:22px}
     .bf-topbar nav.bottifact-toolbar .bf-menu button:hover:not(:disabled){background:var(--panel, Canvas);color:var(--tinta, CanvasText)}
     .bf-topbar nav.bottifact-toolbar .bf-menu button svg{width:16px;height:16px;color:var(--tinta-2, GrayText)}
     .bf-menu-sep{height:1px;margin:5px 4px;background:var(--linea, GrayText)}
-    @media(max-width:600px){.barra.capitulos.navegacion-editorial.bf-topbar-con-titulo{gap:2px;padding-inline:max(8px,env(safe-area-inset-left)) max(8px,env(safe-area-inset-right))}.bf-topbar .bottifact-toolbar>details>summary,.bf-topbar .bottifact-toolbar>.bf-share>summary{width:40px;min-width:40px;height:40px;min-height:40px;padding:0}.bf-topbar .bf-share .bf-tool-label{display:none}.bf-topbar .bottifact-toolbar .bf-menu,.bf-topbar-con-titulo .bf-more>.bf-menu{position:fixed;top:52px;left:8px;right:8px;width:auto}.bf-topbar nav.bottifact-toolbar .bf-menu button{min-height:44px}}
+    @media(max-width:600px){.barra.capitulos.navegacion-editorial.bf-topbar-con-titulo{gap:2px;padding-inline:max(8px,env(safe-area-inset-left)) max(8px,env(safe-area-inset-right))}.bf-topbar .bottifact-toolbar>details>summary,.bf-topbar .bottifact-toolbar>.bf-share>summary{width:40px;min-width:40px;height:40px;min-height:40px;padding:0}.bf-topbar .bf-share .bf-tool-label{display:none}.bf-topbar .bottifact-toolbar .bf-menu,.bf-topbar-con-titulo .bf-more>.bf-menu{position:fixed;top:52px;left:8px;right:8px;width:auto}.bf-topbar nav.bottifact-toolbar .bf-menu button{min-height:44px}.bf-topbar-flotante .bottifact-toolbar .bf-menu{top:calc(env(safe-area-inset-top) + 64px)}}
     @media(max-width:700px){.barra.navegacion-editorial.bf-topbar .procedencia{display:none}}
+    /* Chapters stay in the same 44 px row on phones: mark, scrolling chapter tabs, then the tools. */
+    @media(max-width:700px){.barra.capitulos.navegacion-editorial.bf-topbar{gap:0 8px;padding-inline:max(12px,env(safe-area-inset-left)) max(8px,env(safe-area-inset-right))}.barra.navegacion-editorial.bf-topbar>.navegacion-scroll{grid-row:1;grid-column:2;align-self:stretch;display:flex;align-items:center;min-width:0}.barra.navegacion-editorial.bf-topbar>.navegacion-scroll nav{flex-wrap:nowrap}}
     @media print{.bf-topbar-propia{display:none!important}}
     @media print{.bottifact-toolbar,.bf-controls-status,.bf-dock-tooltip{display:none!important}}
     /* Reading axes. Without a choice the document keeps its own size, measure, leading and contrast. */
@@ -5956,6 +5960,11 @@ main.hoja[data-presentation]{margin-top:22px}
         Preferencias: "appearance",
         "Volver al inicio": "up",
         Imprimir: "print",
+        "Imprimir o guardar PDF": "print",
+        "Enlace y acceso": "link",
+        "Actividad del artefacto": "chart",
+        "Editar contenido": "edit",
+        "Historial de cambios": "clock",
       };
       window.BottifactUI?.decorate(b, actionIcons[label] || "arrow");
       const hints = {
@@ -6143,7 +6152,9 @@ main.hoja[data-presentation]{margin-top:22px}
     delete shareMenu.d.querySelector("summary").dataset.tooltip;
     // Tools live in a thin top bar that hides while reading down and returns on the way up.
     const header = document.querySelector("header.barra.navegacion-editorial");
-    // Raw, imported and slide documents keep their own layout: the tools float top right instead.
+    // Raw, imported and slide documents keep their own layout. In the portal their tools live in the
+    // host's strip above the frame, so nothing covers the document; a standalone file floats them top right.
+    const hostChrome = !!bridge && !header && !appearance;
     const top = header || make("div", null, "bf-topbar-propia bf-topbar-flotante");
     top.classList.add("bf-topbar");
     const heading = document.querySelector("main h1") || document.querySelector("h1");
@@ -6158,6 +6169,8 @@ main.hoja[data-presentation]{margin-top:22px}
     }
     top.append(bar);
     if (!header) document.body.prepend(top);
+    // The portal draws these tools in its strip; the hidden bar keeps the counts and menus the strip mirrors.
+    if (hostChrome) top.hidden = true;
     document.body.append(status);
     // ref is the turning point of the current scroll direction, so slow or smooth scrolls still count.
     let ref = scrollY;
@@ -6540,7 +6553,10 @@ main.hoja[data-presentation]{margin-top:22px}
           const stats = value.reader?.activity;
           activity.hidden = !value.reader?.manage && !stats?.visible;
           const label = Number.isSafeInteger(stats?.views) ? `Actividad · ${stats.views.toLocaleString("es")} visitas` : "Actividad del artefacto";
-          activity.textContent = label;
+          // Only the label changes; the icon and the row's alignment stay as in every other entry.
+          const text = activity.querySelector(".bf-control-label") || activity;
+          text.textContent = label;
+          activity.setAttribute("aria-label", label);
         }
         comment.disabled = !value.permissions.comment && !!value.author;
         note.disabled = !value.verified;
@@ -6551,7 +6567,7 @@ main.hoja[data-presentation]{margin-top:22px}
           applied = true;
         }
       });
-      bridge.controlsReady?.();
+      bridge.controlsReady?.(hostChrome ? { chrome: "host" } : {});
     }
     const keyOf = {
       "data-elegir-tema": "theme",
@@ -6941,7 +6957,9 @@ main.hoja[data-presentation]{margin-top:22px}
    // Las reacciones locales del pie no se duplican con el «Me gusta» de la cuenta.
    document.querySelectorAll('[data-reacciones]').forEach(n=>{n.hidden=true;});
    addEventListener('scroll',schedule,{passive:true,capture:true});addEventListener('resize',schedule,{passive:true});
-   document.addEventListener('nota:pagina',schedule);new ResizeObserver(schedule).observe(document.documentElement);schedule();
+   document.addEventListener('nota:pagina',schedule);new ResizeObserver(schedule).observe(document.documentElement);
+   // Menus and the preferences panel cover the slot without scrolling: the host buttons leave until it is clear again.
+   document.addEventListener('toggle',schedule,true);document.addEventListener('click',()=>requestAnimationFrame(schedule),true);document.addEventListener('transitionend',schedule,true);schedule();
   });
   if(index())post({visible:false,slot:true});
  }
@@ -6968,7 +6986,8 @@ main.hoja[data-presentation]{margin-top:22px}
   const scheme=matchMedia('(prefers-color-scheme: dark)');
   const legacy=value=>themeRegistry.aliases[value]||[families.has(value)?value:'editorial','system'];
   let [family,mode]=legacy(initialTheme);
-  if(modes.includes(initialMode))mode=initialMode;
+  // Light or dark is the reader's: it follows the device unless the author fixes the appearance (themePolicy "project").
+  if(projectPolicy&&modes.includes(initialMode))mode=initialMode;else if(!projectPolicy)mode='system';
   if(!projectPolicy)try {
     const saved=JSON.parse(localStorage.getItem('nota-apariencia-v2')||'null');
     if(saved&&families.has(saved.family)&&modes.includes(saved.mode)){family=saved.family;mode=saved.mode;}
@@ -7889,7 +7908,8 @@ return Prism;})({Prism:{manual:true,disableWorkerMessageHandler:true}}), "/* Mar
   function reveal(note){const page=note.target?.closest('.pagina');if(page?.hidden)document.querySelector('[data-ir="'+page.id+'"]')?.click();if(!note.target)return;const r=note.target.getBoundingClientRect();if(r.bottom<60||r.top>innerHeight-80)note.target.scrollIntoView({behavior:'instant',block:'center'});}
   function openThread(note,{focusReply=false,group=null}={}){if(!note)return;closeComposer();setMode(false);peek.hidden=true;hover=null;
    if(pop.hidden)returnFocus=document.activeElement;active=note;activeGroup=group&&group.length>1?group:null;reveal(note);renderThread();pop.hidden=false;position();paint();
-   (focusReply&&pop.querySelector('.rv-reply textarea')||pop.querySelector('.rv-done')||pop.querySelector('.rv-thread-close'))?.focus({preventScroll:true});}
+   // A thread opened by the portal (a link with ?thread=) has no gesture here; focusing then is a permissions-policy violation.
+   if(!navigator.userActivation||navigator.userActivation.isActive)(focusReply&&pop.querySelector('.rv-reply textarea')||pop.querySelector('.rv-done')||pop.querySelector('.rv-thread-close'))?.focus({preventScroll:true});}
   function closeThread(restore=false){if(pop.hidden&&!active)return;threadAbort.abort();active=null;activeGroup=null;pop.hidden=true;pop.replaceChildren();notes.forEach(n=>n.marker.classList.remove('rv-activo'));paint();if(restore)(returnFocus?.isConnected?returnFocus:modeButton).focus?.({preventScroll:true});returnFocus=null;}
   function message(entry,isFirst,n){const li=make('li',''),av=make('span',initials(entry.agent||entry.author)),body=make('div',''),head=make('p',''),name=make('bdi',byline(entry)),kind=make('span',identityKind(entry));li.className='rv-message';av.className='rv-avatar';av.setAttribute('aria-hidden','true');head.className='rv-message-head';kind.className='revision-identidad';name.className='rv-name';head.append(name,make('span',ago(entry.time)));if(bridge)head.append(kind);
    if(isFirst&&n.last_edit)head.append(make('span',byline(n.last_edit)===byline(entry)?'editado':'editado por '+byline(n.last_edit)));body.append(head,richText(isFirst?n.text:entry.text));li.append(av,body);return li;}
@@ -7920,7 +7940,11 @@ return Prism;})({Prism:{manual:true,disableWorkerMessageHandler:true}}), "/* Mar
   function step(direction){const list=ordered().filter(n=>n.target&&(!n.resolved||showResolved));if(!list.length){toast(notes.length?'No hay comentarios abiertos.':'Aún no hay comentarios. Pulsa C para empezar.');return;}const i=active?list.indexOf(active):-1;openThread(list[i<0?(direction>0?0:list.length-1):(i+direction+list.length)%list.length]);}
 
   /* Crear: selección o punto → composer en el sitio. */
-  function deny(){if(bridge&&!remote?.author)bridge.identify?.();else toast('Tu acceso a esta revisión es de lectura.');}
+  // Con el portal, la identidad llega por el puente después de cargar: una C temprana espera a que llegue y entonces entra.
+  let waiting=null;
+  function hold(kind){clearTimeout(waiting?.timer);waiting={kind,timer:setTimeout(()=>{waiting=null;toast('La revisión aún no responde. Intenta de nuevo en un momento.');},6000)};}
+  function resume(){if(!waiting)return;const {kind}=waiting;clearTimeout(waiting.timer);waiting=null;startComment(kind);}
+  function deny(kind='comment'){if(bridge&&!remote){hold(kind);return;}if(bridge&&!remote?.author)bridge.identify?.();else toast('Tu acceso a esta revisión es de lectura.');}
   function choose(target,selection='',coords){if(!targetAt(target))return;if(!canCreate(choosingType)){if(!canCreate('comment')&&canCreate('note'))choosingType='note';else{deny();return;}}
    const page=target.closest('.pagina');let anchor=target;while(anchor&&(!anchor.id||addedIDs.has(anchor)))anchor=anchor.parentElement;
    const blockText=semanticText(target),quote=(selection||blockText||target.getAttribute('aria-label')||target.labels?.[0]?.textContent||target.tagName).trim().replace(/\s+/g,' ').slice(0,1200),r=target.getBoundingClientRect();
@@ -7932,7 +7956,7 @@ return Prism;})({Prism:{manual:true,disableWorkerMessageHandler:true}}), "/* Mar
    nameInput.hidden=!!bridge||!!author;nameInput.value=author;input.value=draft&&draft.reference===anchor.reference&&draft.quote===anchor.quote?draft.text:'';composerError.hidden=true;
    editor.show();grow(input);saveButton.disabled=!input.value.trim();position();paint();(nameInput.hidden?input:nameInput).focus({preventScroll:true});}
   function closeComposer(restore=false){if(!editor.open)return;if(pending&&input.value.trim())draft={reference:pending.reference,quote:pending.quote,text:input.value};editor.close();pending=null;paint();if(restore)(returnFocus?.isConnected?returnFocus:modeButton).focus?.({preventScroll:true});}
-  function startComment(kind='comment'){choosingType=kind;if(!canCreate(kind)){if(kind==='comment'&&canCreate('note'))choosingType='note';else{deny();return;}}if(editor.open){closeComposer();return;}
+  function startComment(kind='comment'){choosingType=kind;if(!canCreate(kind)){if(kind==='comment'&&canCreate('note'))choosingType='note';else{deny(kind);return;}}if(editor.open){closeComposer();return;}
    const selection=getSelection(),text=selection?.toString().trim(),node=selection?.anchorNode;if(text&&node){const target=targetAt(node);if(target?.closest('main')){choose(target,text);return;}}closeThread();setMode(!mode);}
   async function save(){if(saving||!pending)return;const text=input.value.trim();if(!text){input.focus();return;}
    if(!bridge&&!author){const name=nameInput.value.trim();if(!name){composerError.textContent='Escribe tu nombre para firmar el comentario.';composerError.hidden=false;nameInput.focus();return;}author=name;authorInput.value=name;try{storage?.setItem('nota-revision-autor',name);}catch{}}
@@ -7974,11 +7998,11 @@ return Prism;})({Prism:{manual:true,disableWorkerMessageHandler:true}}), "/* Mar
   const resize=new ResizeObserver(position);resize.observe(document.querySelector('main')||document.body);resize.observe(editor);resize.observe(pop);
   listen(panel.querySelector('[data-revision-cerrar]'),'click',()=>panel.close());
   listen(document,'bottifact:focus-thread',event=>{const note=notes.find(n=>n.id===event.detail);if(!note){pendingFocus=event.detail;return;}if(note.resolved&&!showResolved)toggleResolved(true);openThread(note,{focusReply:true});});let pendingFocus=null;
-  hydrate();if(bridge)unsubscribe=bridge.subscribe(value=>{try{remote=value;noteButton.hidden=true;copyAll.hidden=copyOpen.hidden=!value.verified;authorInput.value=value.author||'';store=NotaRevisionStore.create(documentId);store.importData(value.snapshot);hydrate();feedback.textContent='Comentarios guardados. '+(value.verified?'Identidad verificada.':'Nombre declarado.');if(pendingFocus){const id=pendingFocus;pendingFocus=null;document.dispatchEvent(new CustomEvent('bottifact:focus-thread',{detail:id}));}}catch(e){status.textContent=e.message;}});
+  hydrate();if(bridge)unsubscribe=bridge.subscribe(value=>{try{remote=value;noteButton.hidden=true;copyAll.hidden=copyOpen.hidden=!value.verified;authorInput.value=value.author||'';store=NotaRevisionStore.create(documentId);store.importData(value.snapshot);hydrate();feedback.textContent='Comentarios guardados. '+(value.verified?'Identidad verificada.':'Nombre declarado.');if(pendingFocus){const id=pendingFocus;pendingFocus=null;document.dispatchEvent(new CustomEvent('bottifact:focus-thread',{detail:id}));}resume();}catch(e){status.textContent=e.message;}});
   const instance={exportData:()=>store.exportData(),importData:value=>{if(bridge)throw Error('La importación de archivos locales al portal todavía no está disponible.');const count=store.importData(value);hydrate();return count;},get comments(){return notes.map(({id,text,quote,page,reference,x,y,resolved,replies,assignee,moved,target})=>({id,text,quote,page,reference,x,y,resolved,replies,assignee,moved,located:!!target}));},
-   openThread:id=>openThread(notes.find(n=>n.id===id)),destroy(){unsubscribe?.();setMode(false);abort.abort();rowsAbort.abort();threadAbort.abort();resize.disconnect();cancelPress();clearTimeout(toastTimer);if(canHighlight){CSS.highlights.delete('revision-cita');CSS.highlights.delete('revision-cita-activa');}contextMenu.remove();editor.close();panel.close();bar.remove();layer.remove();pop.remove();peek.remove();toastBox.remove();toolbar.remove();editor.innerHTML=originalEditor;editor.classList.remove('rv-composer');delete editor.dataset.kind;promptContainer.append(promptPre);promptDetails.remove();panel.classList.remove('revision-panel-v2');addedIDs.forEach(n=>n.removeAttribute('id'));el.append(editor,panel);status.textContent=originalStatus;prompt.textContent=originalPrompt;list.replaceChildren();instances.delete(el);}};instances.set(el,instance);return instance;
+   openThread:id=>openThread(notes.find(n=>n.id===id)),destroy(){unsubscribe?.();clearTimeout(waiting?.timer);waiting=null;setMode(false);abort.abort();rowsAbort.abort();threadAbort.abort();resize.disconnect();cancelPress();clearTimeout(toastTimer);if(canHighlight){CSS.highlights.delete('revision-cita');CSS.highlights.delete('revision-cita-activa');}contextMenu.remove();editor.close();panel.close();bar.remove();layer.remove();pop.remove();peek.remove();toastBox.remove();toolbar.remove();editor.innerHTML=originalEditor;editor.classList.remove('rv-composer');delete editor.dataset.kind;promptContainer.append(promptPre);promptDetails.remove();panel.classList.remove('revision-panel-v2');addedIDs.forEach(n=>n.removeAttribute('id'));el.append(editor,panel);status.textContent=originalStatus;prompt.textContent=originalPrompt;list.replaceChildren();instances.delete(el);}};instances.set(el,instance);return instance;
  });}window.NotaRevision={init,get:el=>instances.get(el)};init();
 })();
 
 </script>
-<script type="application/json" data-nota-manifiesto>{"version": "4", "paginas": ["contenido"], "modulos": ["packages/core/components/interface.js", "packages/core/components/reader-controls.js", "packages/core/components/audio.js", "packages/core/components/controls.js", "packages/core/components/editorial-pieces.js", "packages/core/components/reader.js", "packages/core/components/code.js", "packages/core/components/review.js"], "fuentes": {"packages/core/styles/fonts.css": "bffbc7a35f2bd409f0938757c3edfd20c7ef627d2f2f11af741fdd3d5f2eee76", "packages/core/styles/artifact.css": "f0366019d9d430c71c12846cbd780b38c99bf9ac2a131a8b6d10664a9fddeb55", "packages/core/components/interface.js": "50f76d5de2f440c011c7d633e32f02cf6c9ead3c94c5176a6fa2e7833f418196", "packages/core/components/reader-controls.js": "5282d5f62a97bda58becf1766005d21517ab4649c4c64286e7f9aba5ab76e15e", "packages/core/components/audio.js": "db6014d04e8710e87912c453eedbe9c24b7feb8bfb02934f5c0cca26da682232", "packages/core/components/controls.js": "b3881b4411e12ae56a1859a56dd14c2fb073712fa732874fce50e9c2061d0aa5", "packages/core/components/editorial-pieces.js": "92fe9a7f2ef55283134b683157ef09f443dcf34a3d468ef2aa95991b1b898660", "packages/core/components/reader.js": "80cd4fb84f53be02cd6b20f797ffce5b09405c7e475b29c81fdd796e97b10ae0", "packages/core/components/code.js": "b1e2a988188911b1c88e471bc0887d1340c43d0682af7a4ffc8d20cee5efc7fd", "packages/core/components/review.js": "932d3b78d21d0ac738ef5ebb83f482b2ccc494c7dbdaf9a64bbdbc861fcbefce"}}</script>
+<script type="application/json" data-nota-manifiesto>{"version": "4", "paginas": ["contenido"], "modulos": ["packages/core/components/interface.js", "packages/core/components/reader-controls.js", "packages/core/components/audio.js", "packages/core/components/controls.js", "packages/core/components/editorial-pieces.js", "packages/core/components/reader.js", "packages/core/components/code.js", "packages/core/components/review.js"], "fuentes": {"packages/core/styles/fonts.css": "bffbc7a35f2bd409f0938757c3edfd20c7ef627d2f2f11af741fdd3d5f2eee76", "packages/core/styles/artifact.css": "f0366019d9d430c71c12846cbd780b38c99bf9ac2a131a8b6d10664a9fddeb55", "packages/core/components/interface.js": "50f76d5de2f440c011c7d633e32f02cf6c9ead3c94c5176a6fa2e7833f418196", "packages/core/components/reader-controls.js": "67f2343ef22d9fedaabbe485c267f2c6995183c9ab655d3c7f27aae5503c4fe2", "packages/core/components/audio.js": "db6014d04e8710e87912c453eedbe9c24b7feb8bfb02934f5c0cca26da682232", "packages/core/components/controls.js": "b3881b4411e12ae56a1859a56dd14c2fb073712fa732874fce50e9c2061d0aa5", "packages/core/components/editorial-pieces.js": "5bbb64a1e6d54b0f990ff721be87655eb043d6cf2a701d546e9eabcc457958cd", "packages/core/components/reader.js": "52df506c4933ea3db814e47a9da4753f35f35b58d920f05ea54398688612e14c", "packages/core/components/code.js": "b1e2a988188911b1c88e471bc0887d1340c43d0682af7a4ffc8d20cee5efc7fd", "packages/core/components/review.js": "7af561112696782ed19b66e0ec4759cba84ee0324063fbb2726624740db17c2c"}}</script>

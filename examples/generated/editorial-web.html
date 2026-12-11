@@ -5795,7 +5795,9 @@ main.hoja[data-presentation]{margin-top:22px}
    // Las reacciones locales del pie no se duplican con el «Me gusta» de la cuenta.
    document.querySelectorAll('[data-reacciones]').forEach(n=>{n.hidden=true;});
    addEventListener('scroll',schedule,{passive:true,capture:true});addEventListener('resize',schedule,{passive:true});
-   document.addEventListener('nota:pagina',schedule);new ResizeObserver(schedule).observe(document.documentElement);schedule();
+   document.addEventListener('nota:pagina',schedule);new ResizeObserver(schedule).observe(document.documentElement);
+   // Menus and the preferences panel cover the slot without scrolling: the host buttons leave until it is clear again.
+   document.addEventListener('toggle',schedule,true);document.addEventListener('click',()=>requestAnimationFrame(schedule),true);document.addEventListener('transitionend',schedule,true);schedule();
   });
   if(index())post({visible:false,slot:true});
  }

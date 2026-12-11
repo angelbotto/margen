@@ -620,8 +620,22 @@ function renderList() {
   else filtered.forEach(renderCard);
   feedStatus();
 }
+// Developers, themes and components load their own assets the first time one of those views opens.
+let developersAssets = null;
+function developers() {
+  if (window.MargenDevelopers) return Promise.resolve();
+  developersAssets ||= Promise.all([...$("#developers-assets").content.children].map((node) => new Promise((resolve, reject) => {
+    const asset = document.createElement(node.localName);
+    for (const { name, value } of node.attributes) asset.setAttribute(name, value);
+    if (asset.localName === "script") asset.async = false;
+    asset.onload = resolve;
+    asset.onerror = () => { developersAssets = null; reject(Error("No se pudo cargar esta sección.")); };
+    document.head.append(asset);
+  })));
+  return developersAssets;
+}
 async function load(append = false) {
-  window.MargenDevelopers.destroy();
+  window.MargenDevelopers?.destroy();
   if (state.view === "saved") {
     listController?.abort(); graphController?.abort(); graphInstance?.destroy();
     requestNumber++; nextCursor = null;
@@ -642,6 +656,7 @@ async function load(append = false) {
       $("#" + id).hidden = true;
     $(".tools").hidden = true;
     $("#results").removeAttribute("aria-busy");
+    await developers();
     return window.MargenDevelopers.render({root: $("#results"), api, user: state.user, section: state.view});
   }
   if (["brain", "insights", "work"].includes(state.view)) {

@@ -33,6 +33,9 @@ it("renders one toolbar for hosted legacy markup and routes sharing to the host"
   ([...document.querySelectorAll('.bf-menu button')].find(b=>b.getAttribute("aria-label") === 'Enlace y acceso') as HTMLElement).click();
   expect(action).toHaveBeenCalledWith("share");
   expect(ready).toHaveBeenCalledOnce();
+  // Without Margen's header the portal draws the tools above the frame; the document's own bar stays hidden.
+  expect(ready).toHaveBeenCalledWith({ chrome: "host" });
+  expect((document.querySelector(".bf-topbar-propia") as HTMLElement).hidden).toBe(true);
 });
 it("keeps the existing appearance and review controls as the action owners", () => {
   document.body.innerHTML =

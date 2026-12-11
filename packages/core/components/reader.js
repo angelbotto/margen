@@ -15,7 +15,8 @@
   const scheme=matchMedia('(prefers-color-scheme: dark)');
   const legacy=value=>themeRegistry.aliases[value]||[families.has(value)?value:'editorial','system'];
   let [family,mode]=legacy(initialTheme);
-  if(modes.includes(initialMode))mode=initialMode;
+  // Light or dark is the reader's: it follows the device unless the author fixes the appearance (themePolicy "project").
+  if(projectPolicy&&modes.includes(initialMode))mode=initialMode;else if(!projectPolicy)mode='system';
   if(!projectPolicy)try {
     const saved=JSON.parse(localStorage.getItem('nota-apariencia-v2')||'null');
     if(saved&&families.has(saved.family)&&modes.includes(saved.mode)){family=saved.family;mode=saved.mode;}

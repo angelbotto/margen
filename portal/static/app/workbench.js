@@ -109,6 +109,7 @@ export function init() {
       $("#comment-document").click();
     },
     refresh: () => { state.activityChecked = 0; return portal.refreshReview(); },
+    resend: () => portal.resendReview(),
   });
   // Reproductores de YouTube/Instagram: el portal los monta en su propio diálogo, ligados al documento montado.
   const media = window.MargenMediaEmbeds.create({
