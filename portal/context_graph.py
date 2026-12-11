@@ -165,7 +165,7 @@ def router(ctx):
     def links(request: Request):
         u = account(request)
         aid = request.query_params.get("artifact")
-        with store.db() as db:
+        with store.db(read=True) as db:
             if aid:
                 artifact_for(db, aid, u)
             return {"items": visible_links(db, u, aid)}
@@ -246,7 +246,7 @@ def router(ctx):
     @router.get("/api/context/entities")
     def entities(request: Request):
         u = account(request)
-        with store.db() as db:
+        with store.db(read=True) as db:
             allowed = authorized(db, u)
             items = []
             for row in db.execute(
@@ -335,7 +335,7 @@ def router(ctx):
     def suggestions(request: Request):
         u = account(request)
         aid = request.query_params.get("artifact")
-        with store.db() as db:
+        with store.db(read=True) as db:
             owner(db, aid, u)
             allowed = authorized(db, u)
             source = db.execute(
@@ -397,7 +397,7 @@ def router(ctx):
     @router.get("/api/context/views")
     def views(request: Request):
         u = account(request)
-        with store.db() as db:
+        with store.db(read=True) as db:
             allowed = authorized(db, u)
             items = []
             for row in db.execute(
@@ -503,7 +503,7 @@ def router(ctx):
     def sessions(request: Request):
         u = account(request)
         groups = {}
-        with store.db() as db:
+        with store.db(read=True) as db:
             for row in db.execute(
                 "SELECT v.id,v.artifact,m.source,m.title FROM versions v JOIN version_meta m ON m.version=v.id JOIN artifacts a ON a.id=v.artifact WHERE a.owner=? ORDER BY v.created DESC LIMIT 2000",
                 (u["id"],),

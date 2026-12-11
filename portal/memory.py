@@ -160,7 +160,7 @@ def mount(router, ctx, owned, evidence, inspect_decision):
     def memory(request: Request):
         u = account(request)
         project = request.query_params.get("project", "")
-        with store.db() as db:
+        with store.db(read=True) as db:
             items = claims(db, u, project)
             decisions = [
                 inspect_decision(db, r, u)
@@ -263,7 +263,7 @@ def mount(router, ctx, owned, evidence, inspect_decision):
     @router.get("/api/creator/claims/{key}/history")
     def history(key: str, request: Request):
         u = account(request)
-        with store.db() as db:
+        with store.db(read=True) as db:
             if not db.execute(
                 "SELECT 1 FROM memory_claims WHERE id=? AND owner=?", (key, u["id"])
             ).fetchone():
@@ -349,7 +349,7 @@ def mount(router, ctx, owned, evidence, inspect_decision):
             "Fuentes propias. Notas privadas excluidas. Resumen por reglas; no es una respuesta generada por IA.",
             "",
         ]
-        with store.db() as db:
+        with store.db(read=True) as db:
             lines.append("## Reglas de voz aprobadas")
             for r in db.execute(
                 "SELECT rule FROM creator_rules WHERE owner=? AND active=1 AND (?='' OR project IN (?,'')) ORDER BY updated DESC LIMIT 200",
@@ -435,7 +435,7 @@ def mount(router, ctx, owned, evidence, inspect_decision):
                 "answer": "No hay términos que buscar.",
                 "method": "literal",
             }
-        with store.db() as db:
+        with store.db(read=True) as db:
             rows = db.execute(
                 "SELECT a.id,a.title,a.current_version,v.sha FROM artifact_fts JOIN artifacts a ON a.id=artifact_fts.artifact JOIN versions v ON v.id=a.current_version WHERE artifact_fts MATCH ? AND a.owner=? AND (?='' OR a.space=?) ORDER BY bm25(artifact_fts) LIMIT 20",
                 (match, u["id"], project, project),

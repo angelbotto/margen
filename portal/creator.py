@@ -263,7 +263,7 @@ def router(ctx):
     @router.get("/api/creator/decisions/{key}/history")
     def decision_history(key: str, request: Request):
         u = account(request)
-        with store.db() as db:
+        with store.db(read=True) as db:
             if not db.execute(
                 "SELECT 1 FROM creator_decisions WHERE id=? AND owner=?", (key, u["id"])
             ).fetchone():
@@ -422,7 +422,7 @@ def router(ctx):
     @router.get("/api/creator/jobs/{key}")
     def get_job(key: str, request: Request):
         u = account(request)
-        with store.db() as db:
+        with store.db(read=True) as db:
             j = job_for(db, key, u)
             return {**inspect_job(db, j), "packet": json.loads(j["packet"])}
 
@@ -477,7 +477,7 @@ def router(ctx):
     @router.get("/api/creator/jobs/{key}/comparison")
     def comparison(key: str, request: Request):
         u = account(request)
-        with store.db() as db:
+        with store.db(read=True) as db:
             j = job_for(db, key, u)
             result = json.loads(j["result"])
             vid = result.get("version")
@@ -808,7 +808,7 @@ def router(ctx):
         u = account(request)
         project = request.query_params.get("project", "")
         focus = request.query_params.get("artifact", "")
-        with store.db() as db:
+        with store.db(read=True) as db:
             rows = [
                 dict(r)
                 for r in db.execute(

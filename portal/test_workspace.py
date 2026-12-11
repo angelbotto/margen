@@ -127,5 +127,36 @@ class WorkspaceTests(unittest.TestCase):
   with patch.dict('os.environ',{'BOTTIFACT_ADMIN_EMAILS':'owner@example.com'}):self.assertEqual(self.owner.get('/api/admin').json()['counts']['artifacts'],1)
   self.assertEqual(target('/a/'+self.a['id']+'?thread=comment'),'/a/'+self.a['id']+'?thread=comment')
   self.assertEqual(target('//evil.test/a'),'/')
+ def test_inbox_and_render_do_not_wait_for_the_writer_lock(self):
+  import threading
+  from concurrent.futures import ThreadPoolExecutor
+  self.reviewer.post(self.path+'/review',json=self.event())
+  held=threading.Event();release=threading.Event()
+  def writer():
+   with self.store.lock:held.set();release.wait(10)
+  t=threading.Thread(target=writer);t.start();held.wait(5)
+  try:
+   with ThreadPoolExecutor(2) as pool:
+    inbox=pool.submit(self.owner.get,'/api/inbox');render=pool.submit(self.reviewer.get,self.path+'/render')
+    self.assertEqual(len(inbox.result(timeout=5).json()['items']),1)
+    self.assertEqual(render.result(timeout=5).status_code,200)
+  finally:release.set();t.join()
+ def test_inbox_window_counts_whole_inbox_and_skips_unreadable(self):
+  for i in range(3):self.reviewer.post(self.path+'/review',json=self.event('c'+str(i)))
+  other=self.owner.post('/api/artifacts',json={'title':'Privado','html':html('Otro')}).json()
+  self.owner.post('/api/artifacts/'+other['id']+'/review',json={**self.event('hidden'),'version':other['version']})
+  self.assertEqual(len(self.reviewer.get('/api/inbox').json()['items']),3)
+  self.assertEqual(self.stranger.get('/api/inbox').json()['items'],[])
+  first=self.owner.get('/api/inbox?limit=2').json()
+  self.assertEqual((len(first['items']),first['total'],first['unread']),(2,4,4))
+  rest=self.owner.get('/api/inbox?limit=2&cursor='+first['next_cursor']).json()
+  self.assertIsNone(rest['next_cursor'])
+  self.assertEqual({i['thread']['thread'] for i in first['items']+rest['items']},{'hidden','c0','c1','c2'})
+  self.assertEqual(self.owner.get('/api/inbox?limit=0').status_code,422)
+ def test_anchor_status_follows_new_versions(self):
+  self.reviewer.post(self.path+'/review',json=self.event())
+  self.assertEqual(self.owner.get('/api/inbox').json()['items'][0]['context']['anchor_status'],'exact')
+  self.owner.post(self.path+'/versions',json={'title':'Roadmap','html':html('Fase dos')})
+  self.assertEqual(self.owner.get('/api/inbox').json()['items'][0]['context']['anchor_status'],'changed')
 
 if __name__=='__main__':unittest.main()

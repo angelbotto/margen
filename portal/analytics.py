@@ -84,7 +84,7 @@ def router(ctx):
         now = int(time.time())
         today = time.strftime("%Y-%m-%d", time.gmtime(now))
         since = time.strftime("%Y-%m-%d", time.gmtime(now - (days - 1) * 86400))
-        with store.db() as db:
+        with store.db(read=True) as db:
             a = artifact_for(db, aid, u)
             owner = bool(u and u["id"] == a["owner"])
             sharing = shared(db, a)
@@ -118,7 +118,7 @@ def router(ctx):
     @router.get("/api/artifacts/{aid}/analytics-config")
     def config(aid: str, request: Request):
         u = who(request)
-        with store.db() as db:
+        with store.db(read=True) as db:
             a = artifact_for(db, aid, u)
             on = enabled(db, a["owner"]) and not (
                 u and (u["id"] == a["owner"] or u.get("agent"))
@@ -152,7 +152,7 @@ def router(ctx):
     @router.get("/api/creator/analytics")
     def analytics(request: Request):
         u = account(request)
-        with store.db() as db:
+        with store.db(read=True) as db:
             rows = [
                 dict(r)
                 for r in db.execute(
@@ -186,7 +186,7 @@ def router(ctx):
         project = request.query_params.get("project", "")
         today = time.strftime("%Y-%m-%d", time.gmtime())
         since = time.strftime("%Y-%m-%d", time.gmtime(time.time() - (days - 1) * 86400))
-        with store.db() as db:
+        with store.db(read=True) as db:
             where = "a.owner=? AND (?='' OR a.space=?) AND v.day>=? AND v.day<=?"
             args = (u["id"], project, project, since, today)
             daily = [
