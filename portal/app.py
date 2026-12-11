@@ -779,10 +779,10 @@ def create_app(data=None, origin=None, issuer=None, audience=None):
         return FileResponse(file,filename=file.name,media_type='application/octet-stream',headers={'Content-Security-Policy':"sandbox; default-src 'none'"})
 
     from urllib.parse import quote
-    from portal.reader_style import without_embedded_flow, refresh_editorial_reference, with_initial_theme, head_insertion_point
-    static_text={name:(ROOT/'static'/name).read_text() for name in ('editorial-reference.css','editorial-code.js','editorial-pieces.js','bridge.js','review.js','reader-controls.js','interface.js','review-additions.css','runtime-refresh.json')}
+    from portal.reader_style import without_embedded_flow, refresh_editorial_reference, with_initial_theme, head_insertion_point, hosted_fonts
+    static_text={name:(ROOT/'static'/name).read_text() for name in ('editorial-reference.css','editorial-code.js','editorial-pieces.js','bridge.js','review.js','reader-controls.js','interface.js','review-additions.css','runtime-refresh.json','fonts/manifest.json')}
     reader_script='<script>'+static_text['interface.js']+'\n'+static_text['bridge.js']+'\n'+static_text['reader-controls.js']+'</script><style>'+static_text['review-additions.css']+'</style><style>@media screen{:where(html[data-margen-surface]:not([data-trama])){background-color:var(--papel)}}</style>'
-    render_csp="sandbox allow-scripts allow-downloads; default-src 'none'; script-src 'unsafe-inline' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"
+    render_csp="sandbox allow-scripts allow-downloads; default-src 'none'; script-src 'unsafe-inline' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src data: blob:; font-src 'self' data:; media-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"
 
     from collections import OrderedDict
     render_cache=app.state.render_cache=OrderedDict()
@@ -808,6 +808,7 @@ def create_app(data=None, origin=None, issuer=None, audience=None):
         # The shared reader supplies current rhythm; remove only its old marked CSS block.
         # Stored source, revisions, custom CSS and permissions remain unchanged.
         content=with_initial_theme(without_embedded_flow(content))
+        content=hosted_fonts(content,json.loads(static_text['fonts/manifest.json']))
         content=refresh_editorial_reference(content,static_text['editorial-reference.css'],static_text['editorial-code.js'],
             static_text['editorial-pieces.js'],json.loads(static_text['runtime-refresh.json']))
         content=re.sub(r'href="([^"]+)" data-margen-original="([^"]+)"',lambda m:'data-bottifact-link href="/api/artifacts/'+aid+'/attachments/'+vid+'/'+quote(m[2],safe='')+'"',content)
@@ -874,6 +875,13 @@ def create_app(data=None, origin=None, issuer=None, audience=None):
         # El render del artefacto conserva su propia CSP y su sandbox opaco.
         return HTMLResponse(content,headers={'Content-Security-Policy':PORTAL_CSP.replace("frame-src 'self';","frame-src 'self' "+' '.join(MEDIA_FRAMES)+';')})
 
+    class FontFiles(StaticFiles):
+        # Rendered documents run in an opaque sandbox origin; font fetches are CORS requests.
+        async def get_response(self, path, scope):
+            response=await super().get_response(path,scope)
+            response.headers['Access-Control-Allow-Origin']='*'
+            return response
+    app.mount('/static/fonts',FontFiles(directory=ROOT/'static/fonts'),name='fonts')
     app.mount('/static',StaticFiles(directory=ROOT/'static'),name='static')
     return app
 

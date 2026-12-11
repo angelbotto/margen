@@ -10,6 +10,9 @@ import jwt
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi.testclient import TestClient
 from portal.app import create_app, COOKIE
+from pathlib import Path
+
+ROOT=Path(__file__).resolve().parents[1]
 
 HTML='<title>Informe</title><meta name="nota-documento" content="informe-prueba"><p id="dato">Cifra de ejemplo</p><script data-nota-modulo="packages/core/components/review.js"></script>'
 ORIGIN='https://portal.test'
@@ -84,6 +87,25 @@ class PortalTests(unittest.TestCase):
             self.assertEqual(db.execute('SELECT count(*) FROM versions WHERE artifact=?',(artifact['id'],)).fetchone()[0],1)
         self.assertEqual((self.store.files/(row['sha']+'.html')).read_text(),html)
         self.assertNotIn('<style data-margen-editorial-reference>',self.owner.get(self.path+'/render').text)
+
+    def test_reader_links_cached_fonts_and_keeps_portable_source(self):
+        fonts='<style data-nota-fuente="packages/core/styles/fonts.css">'+(ROOT/'packages/core/styles/fonts.css').read_text()+'</style>'
+        html=HTML+fonts
+        artifact=self.owner.post('/api/artifacts',json={'title':'Fuentes','html':html}).json()
+        rendered=self.owner.get('/api/artifacts/'+artifact['id']+'/render')
+        self.assertNotIn('data:font/woff2',rendered.text)
+        manifest=json.loads((ROOT/'portal/static/fonts/manifest.json').read_text())
+        self.assertIn('href="/static/fonts/'+manifest['css']+'"',rendered.text)
+        policy=rendered.headers['content-security-policy']
+        self.assertIn("font-src 'self' data:",policy)
+        self.assertIn("style-src 'self' 'unsafe-inline'",policy)
+        css=self.guest.get('/static/fonts/'+manifest['css'])
+        self.assertEqual(css.status_code,200)
+        font=self.guest.get('/static/fonts/'+manifest['preload']['sans'])
+        self.assertEqual(font.headers['access-control-allow-origin'],'*')
+        with self.store.db() as db:
+            row=db.execute('SELECT sha FROM versions WHERE id=?',(artifact['version'],)).fetchone()
+        self.assertEqual((self.store.files/(row['sha']+'.html')).read_text(),html)
 
     def test_hosted_reader_declares_first_paint_surface(self):
         registry='<script>/* REGISTRO TEMAS */ const themeRegistry = {"familias":[{"id":"editorial","light":"light","dark":"dark"}]};</script>'

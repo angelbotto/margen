@@ -6,11 +6,12 @@ import re
 FLOW = re.compile(r'/\* EDITORIAL FLOW START \*/.*?/\* EDITORIAL FLOW END \*/', re.S)
 
 
-def without_embedded_flow(content):
-    # Track literal-text elements across supported Python versions. A CSS-looking
-    # string inside script, textarea or an escaped example is not a stylesheet.
-    if '/* EDITORIAL FLOW START */' not in content:
-        return content
+def _rewrite_styles(content, rewrite):
+    """Apply rewrite(attrs, css) to each real <style> element.
+
+    It returns the new CSS, or None to drop the whole element. A CSS-looking string inside
+    script, textarea or an escaped example is not a stylesheet and stays verbatim.
+    """
     # HTMLParser line numbers count LF only, not Unicode or standalone CR separators.
     offsets = [0] + [match.end() for match in re.finditer('\n', content)]
 
@@ -32,7 +33,9 @@ def without_embedded_flow(content):
                 self.literal = tag
                 return
             if tag == 'style':
-                self.start = self.source_offset() + len(self.get_starttag_text())
+                self.element = self.source_offset()
+                self.attrs = dict(attrs)
+                self.start = self.element + len(self.get_starttag_text())
 
         def handle_endtag(self, tag):
             if self.literal:
@@ -42,8 +45,10 @@ def without_embedded_flow(content):
             if tag == 'style' and self.start is not None:
                 end = self.source_offset()
                 old = content[self.start:end]
-                new = FLOW.sub('', old)
-                if new != old:
+                new = rewrite(self.attrs, old)
+                if new is None:
+                    self.edits.append((self.element, content.find('>', end) + 1, ''))
+                elif new != old:
                     self.edits.append((self.start, end, new))
                 self.start = None
 
@@ -53,6 +58,51 @@ def without_embedded_flow(content):
     for start, end, replacement in reversed(parser.edits):
         content = content[:start] + replacement + content[end:]
     return content
+
+
+def without_embedded_flow(content):
+    if '/* EDITORIAL FLOW START */' not in content:
+        return content
+    return _rewrite_styles(content, lambda attrs, css: FLOW.sub('', css))
+
+
+FONT_FAMILIES = ('Geist', 'Geist Mono', 'Instrument Serif', 'Literata', 'Reenie Beanie')
+EMBEDDED_FACE = re.compile(r"@font-face\s*\{[^}]*font-family:\s*['\"]?(?:" + '|'.join(FONT_FAMILIES) + r")['\"]?\s*;[^}]*url\(\s*['\"]?data:[^}]*\}")
+FONT_NOTICE = re.compile(r'/\* (?:Nota Tikin · Fuentes incrustadas|[a-z]+ · https://raw\.githubusercontent\.com/google/fonts/main/ofl/|Literata — lectura larga)[^*]*(?:\*(?!/)[^*]*)*\*/\s*')
+LECTURA = ('libro', 'revista', 'bitacora')
+
+
+def hosted_fonts(content, manifest, base='/static/fonts/'):
+    """Swap the embedded Margen fonts for the portal's cached files in a served copy.
+
+    The stored HTML keeps its embedded WOFF2 and stays portable; only this response links
+    the versioned CSS (docs/fonts.md). Other families and non-data fonts stay untouched.
+    """
+    if 'data:font/woff2' not in content:
+        return content
+    found = []
+
+    def rewrite(attrs, css):
+        if attrs.get('data-nota-fuente') == 'packages/core/styles/fonts.css':
+            found.append(True)
+            return None
+        stripped = EMBEDDED_FACE.sub('', css)
+        if stripped == css:
+            return css
+        found.append(True)
+        return FONT_NOTICE.sub('', stripped)
+
+    content = _rewrite_styles(content, rewrite)
+    if not found:
+        return content
+    preload = [manifest['preload']['sans']]
+    style = _initial_metas(content).get('nota-estilo-inicial')
+    if style in LECTURA:
+        preload.append(manifest['preload']['lectura'])
+    links = ''.join('<link rel="preload" href="' + base + name + '" as="font" type="font/woff2" crossorigin>' for name in preload)
+    links += '<link rel="stylesheet" href="' + base + manifest['css'] + '">'
+    position = head_insertion_point(content)
+    return content[:position] + links + content[position:]
 
 
 REFERENCE = re.compile(r'/\* EDITORIAL REFERENCE START \*/.*?/\* EDITORIAL REFERENCE END \*/', re.S)
@@ -192,7 +242,7 @@ def _initial_metas(content):
         def handle_starttag(self, tag, attrs):
             if tag == 'meta':
                 a = dict(attrs)
-                if a.get('name') in ('nota-modo-inicial', 'nota-tema-inicial'):
+                if a.get('name') in ('nota-modo-inicial', 'nota-tema-inicial', 'nota-estilo-inicial'):
                     self.values.setdefault(a['name'], a.get('content') or '')
 
     parser = Metas()
