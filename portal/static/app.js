@@ -141,7 +141,7 @@
     $("#publish").hidden = !user?.verified;
     if ($("#context-tools")) $("#context-tools").hidden = !user?.verified;
     $("#library-description").textContent = user?.verified
-      ? "Solo documentos de tu cuenta. Los de otras personas están en Compartidos conmigo."
+      ? "Solo documentos de tu cuenta. Los de otras personas están en Compartidos."
       : "Entra con tu correo para ver tus documentos privados y los que compartieron contigo.";
   }
   const loginURL = () =>
@@ -366,13 +366,11 @@
           dir =
             $("#sort-direction").value ||
             (["recent", "comments"].includes(sort) ? "desc" : "asc");
-        b.append(
-          make(
-            "span",
-            active ? (dir === "asc" ? " ↑" : " ↓") : " ↕",
-            "sort-indicator",
-          ),
-        );
+        if (active) {
+          const indicator = make("span", undefined, "sort-indicator");
+          indicator.append(window.BottifactUI.icon(dir === "asc" ? "chevron-up" : "chevron-down"));
+          b.append(indicator);
+        }
         b.setAttribute("aria-label", "Ordenar por " + label);
         b.addEventListener("click", () => {
           $("#sort-direction").value = active
@@ -1055,7 +1053,7 @@
           mine: "Mis artefactos",
           saved: "Guardados",
           all: "Todos los artefactos",
-          shared: "Compartidos conmigo",
+          shared: "Compartidos",
           inbox: "Conversaciones en contexto.",
           notifications: "Lo que necesita tu atención.",
           admin: "Administración",
@@ -1066,7 +1064,7 @@
         $("#library-description").textContent =
           {
             saved: "Tu lista privada para volver a leer. Cada documento conserva sus permisos.",
-            mine: "Solo documentos de tu cuenta. Los de otras personas están en Compartidos conmigo.",
+            mine: "Solo documentos de tu cuenta. Los de otras personas están en Compartidos.",
             all: "Vista de administración. Cada documento conserva su propietario y sus permisos.",
             shared: "Documentos que otras personas comparten contigo o con los dominios de tu cuenta.",
             themes: "Una voz visual para cada documento.",
@@ -1201,16 +1199,14 @@
     public: "globe",
     notifications: "bell",
     archived: "archive",
-    admin: "settings",
-    all: "folder",
-    connections: "agent",
+    admin: "key",
+    all: "columns",
+    connections: "link",
     themes: "appearance",
     components: "cards",
     developers: "agent",
   }))
     decorate?.($('[data-view="' + view + '"]'), icon);
-  for (const name of ["grid", "list", "table", "graph"])
-    $("#" + name + "-view").replaceChildren(K.icon(name));
   $("#toggle-filters").addEventListener("click", () => {
     const hidden = !$("#library-filters").hidden;
     $("#library-filters").hidden = hidden;
@@ -1284,9 +1280,10 @@
       if (!select.value) continue;
       const b = make(
         "button",
-        select.options[select.selectedIndex]?.text + " ×",
+        select.options[select.selectedIndex]?.text,
         "filter-chip",
       );
+      b.append(window.BottifactUI.icon("close"));
       b.setAttribute("aria-label", "Quitar filtro " + select.value);
       b.addEventListener("click", () => {
         select.value = "";

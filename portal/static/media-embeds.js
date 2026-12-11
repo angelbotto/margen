@@ -88,7 +88,7 @@
   function create(options) {
     const dialog = make('dialog', {class: 'media-dialog', 'aria-labelledby': 'media-dialog-title', 'aria-describedby': 'media-dialog-notice'});
     const title = make('h2', {id: 'media-dialog-title'});
-    const close = make('button', {type: 'button', class: 'icon', 'aria-label': 'Cerrar'}, '×');
+    const close = make('button', {type: 'button', class: 'icon', 'aria-label': 'Cerrar'}); if (window.BottifactUI) close.append(window.BottifactUI.icon('close'));
     const head = make('div', {class: 'dialog-head'});
     head.append(title, close);
     const preview = make('div', {class: 'media-preview'});

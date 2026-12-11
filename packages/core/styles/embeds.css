@@ -47,7 +47,7 @@
   .embed-lienzo::before { background: var(--papel); }
 }
 @media print {
-  .embed { break-inside: avoid; box-shadow: none; background: none; border-color: #999; }
+  .embed { break-inside: avoid; box-shadow: none; background: none; border-color: var(--linea-fuerte); }
   .embed-acciones button, .embed-quitar, .embed-reproductor, .embed-lienzo, .embed-aviso { display: none !important; }
   .embed a[data-embed-source]::after { content: ' ' attr(href); font: 11px/1.4 var(--mono); }
 }

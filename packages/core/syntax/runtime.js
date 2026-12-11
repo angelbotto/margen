@@ -202,7 +202,7 @@
    const button = document.createElement('button');
    button.type = 'button'; button.className = 'nota-icono'; button.dataset.codigoCopiar = '';
    button.setAttribute('aria-label', 'Copiar código'); button.title = 'Copiar código';
-   button.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V3H4v13h4"/></svg>';
+   button.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="11" rx="1.5"/><path d="M15.5 8.5V6a1.5 1.5 0 0 0-1.5-1.5H6A1.5 1.5 0 0 0 4.5 6v8A1.5 1.5 0 0 0 6 15.5h2.5"/></svg>';
    const status = document.createElement('span');
    status.className = 'copia-estado'; status.setAttribute('role', 'status');
    head.append(button, status);

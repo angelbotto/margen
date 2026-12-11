@@ -42,11 +42,6 @@
   }
   function icon(name) {
     const paths = {
-      close: '<path d="m6 6 12 12M6 18 18 6"/>',
-      lock: '<rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/>',
-      mail: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/>',
-      arrow: '<path d="M5 12h14m-6-6 6 6-6 6"/>',
-      retry: '<path d="M3 11a9 9 0 1 1 2 7M3 4v7h7"/>',
       cube: '<path d="m12 2 9 5v10l-9 5-9-5V7Z" stroke-dasharray=".5 2.4"/><path d="m3 7 9 5 9-5m-9 5v10"/>',
       google:
         '<path fill="currentColor" stroke="none" d="M21.6 12.2c0-.7-.1-1.4-.2-2.1H12v4h5.4a4.6 4.6 0 0 1-2 3v2.5h3.3c1.9-1.8 2.9-4.3 2.9-7.4ZM12 22c2.7 0 5-.9 6.7-2.4l-3.3-2.5c-.9.6-2 .9-3.4.9-2.6 0-4.8-1.7-5.6-4H3v2.6A10 10 0 0 0 12 22ZM6.4 14a6 6 0 0 1 0-4V7.4H3a10 10 0 0 0 0 9.2L6.4 14ZM12 6c1.5 0 2.8.5 3.8 1.5l2.9-2.8A9.6 9.6 0 0 0 12 2a10 10 0 0 0-9 5.4L6.4 10c.8-2.3 3-4 5.6-4Z"/>',
@@ -54,8 +49,8 @@
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     for (const [key, value] of Object.entries({
       viewBox: "0 0 24 24",
-      width: "20",
-      height: "20",
+      width: "16",
+      height: "16",
       fill: "none",
       stroke: "currentColor",
       "stroke-width": "1.5",
@@ -64,7 +59,8 @@
       "aria-hidden": "true",
     }))
       svg.setAttribute(key, value);
-    svg.innerHTML = paths[name] || paths.cube;
+    // Brand marks stay inline; every other icon comes from the shared sprite (packages/core/assets/icons.json).
+    svg.innerHTML = paths[name] || '<use href="/static/icons.svg#' + ({ retry: "refresh" }[name] || name) + '"/>';
     return svg;
   }
   function gate({ user, options = {}, status, next, changeAccount, retry }) {
