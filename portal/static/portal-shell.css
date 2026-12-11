@@ -10,7 +10,7 @@
 .portal-app .sidebar-brand small { display:block;font-size:var(--t-xs);font-weight:400;letter-spacing:0;color:var(--muted);margin-top:3px; }
 .portal-app .shell-icon { display:grid;place-items:center;width:36px;height:36px;min-height:36px;flex:none;padding:8px;border:0;background:transparent;color:var(--muted); }
 .portal-app .shell-icon:hover { color:var(--ink);background:var(--wash); }
-.portal-app .shell-icon svg { width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.5; }
+.portal-app .shell-icon svg { width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5; }
 .portal-app #sidebar-close { display:none;margin-left:auto;font-size:var(--t-lg); }
 .portal-app #portal-sidebar .tabs { position:static;width:auto;min-height:0;flex:1;display:flex;flex-direction:column;gap:22px;padding:8px 2px;margin:0;border:0;overflow:auto;white-space:normal;scrollbar-width:thin; }
 .portal-app #portal-sidebar .tabs::before { content:none; }

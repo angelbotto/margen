@@ -5842,60 +5842,17 @@ ERROR  ejemplo rechazado      1 recurso externo</code></pre></div></section></di
 (() => {
   "use strict";
   if (window.BottifactUI) return;
-  const paths = {
-    chart: "M4 3v18h17M8 16v-5M13 16V6M18 16v-8",
-    refresh: "M20 7V3l-3 3a8 8 0 1 0 3 9M20 3v5h-5",
-    appearance: "M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4",
-    comment: "M21 12a8.5 8.5 0 0 1-12.4 7.6L3 21l1.4-5.6A8.5 8.5 0 1 1 21 12Z",
-    note: "M14 3H5v18h14V8l-5-5Zm0 0v5h5M8 12h8M8 16h5",
-    review: "M8 5h13M8 12h13M8 19h13M3 5h.01M3 12h.01M3 19h.01",
-    share: "M12 3v12M8 7l4-4 4 4M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6",
-    more: "M5 12h.01M12 12h.01M19 12h.01",
-    search: "M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14M15 15l6 6",
-    filter: "M4 6h16M7 12h10M10 18h4",
-    columns: "M3 4h18v16H3ZM10 4v16M16 4v16",
-    bookmark: "M6 3h12v18l-6-4-6 4Z",
-    table: "M3 4h18v16H3ZM3 10h18M10 4v16",
-    cards: "M4 3h16v7H4ZM4 14h16v7H4Z",
-    download: "M12 3v12m-4-4 4 4 4-4M4 16v5h16v-5",
-    copy: "M8 8h12v13H8ZM16 8V3H3v13h5",
-    close: "M6 6l12 12M6 18 18 6",
-    plus: "M12 4v16M4 12h16",
-    check: "m5 12 4 4L19 6",
-    arrow: "M5 12h14m-5-5 5 5-5 5",
-    back: "M19 12H5m5-5-5 5 5 5",
-    expand: "M9 3H3v6M15 3h6v6M3 15v6h6M21 15v6h-6",
-    graph:
-      "M7 7l10 5M7 7l3 12M10 19l7-7M7 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6M19 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6M10 16a3 3 0 1 0 0 6 3 3 0 0 0 0-6",
-    folder: "M3 6h7l2 3h9v11H3Z",
-    clock: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 7v5l3 2",
-    globe:
-      "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M3 12h18M12 3c-5 5-5 13 0 18M12 3c5 5 5 13 0 18",
-    archive: "M3 3h18v5H3ZM5 8v13h14V8M9 12h6",
-    bell: "M5 16h14l-2-3V8a5 5 0 0 0-10 0v5ZM10 20h4",
-    agent: "M8 4H4v16h4M16 4h4v16h-4M10 9l-3 3 3 3M14 9l3 3-3 3",
-    settings: "M4 5h16M4 12h16M4 19h16M8 3v4M16 10v4M10 17v4",
-    logout: "M9 4H4v16h5M10 12h11m-4-4 4 4-4 4",
-    up: "M12 20V4m-5 5 5-5 5 5",
-    print: "M6 8V3h12v5M6 17H3V9h18v8h-3M6 14h12v7H6Z",
-    star: "m12 3 3 6 6 1-4 5 1 6-6-3-6 3 1-6-4-5 6-1Z",
-  };
+  // ICONS START
+  const paths = {"appearance":"<path d=\"M4 7h9M17 7h3M4 17h3M11 17h9\"/><circle cx=\"15\" cy=\"7\" r=\"2\"/><circle cx=\"9\" cy=\"17\" r=\"2\"/>","agent":"<path d=\"m8 9-3 3 3 3M16 9l3 3-3 3M13.5 6l-3 12\"/>","archive":"<rect x=\"3\" y=\"4\" width=\"18\" height=\"4\" rx=\"1\"/><path d=\"M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M10 12h4\"/>","arrow":"<path d=\"M5 12h14m-5-5 5 5-5 5\"/>","back":"<path d=\"M19 12H5m5-5-5 5 5 5\"/>","bell":"<path d=\"M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15ZM10 21h4\"/>","bookmark":"<path d=\"M6 4h12v16l-6-4-6 4Z\"/>","cards":"<rect x=\"4\" y=\"4\" width=\"16\" height=\"6\" rx=\"1.5\"/><rect x=\"4\" y=\"14\" width=\"16\" height=\"6\" rx=\"1.5\"/>","chart":"<path d=\"M4 4v16h16M8 16v-4M12 16V8M16 16v-6\"/>","check":"<path d=\"m5 12 4.5 4.5L19 7\"/>","chevron-down":"<path d=\"m7 10 5 5 5-5\"/>","chevron-up":"<path d=\"m7 14 5-5 5 5\"/>","clock":"<circle cx=\"12\" cy=\"12\" r=\"8.5\"/><path d=\"M12 7.5V12l3 2\"/>","close":"<path d=\"M6.5 6.5l11 11M6.5 17.5l11-11\"/>","columns":"<rect x=\"3.5\" y=\"4\" width=\"17\" height=\"16\" rx=\"1.5\"/><path d=\"M9.5 4v16M14.5 4v16\"/>","comment":"<path d=\"M20 11.5a7.5 7.5 0 0 1-11 6.6L4 19.5l1.4-4.6A7.5 7.5 0 1 1 20 11.5Z\"/>","copy":"<rect x=\"8.5\" y=\"8.5\" width=\"11\" height=\"11\" rx=\"1.5\"/><path d=\"M15.5 8.5V6a1.5 1.5 0 0 0-1.5-1.5H6A1.5 1.5 0 0 0 4.5 6v8A1.5 1.5 0 0 0 6 15.5h2.5\"/>","download":"<path d=\"M12 4v11m-4.5-4.5L12 15l4.5-4.5M5 19.5h14\"/>","edit":"<path d=\"M14.5 5.5l4 4M5 19l1-4.5L15.5 5a1.4 1.4 0 0 1 2 0l1.5 1.5a1.4 1.4 0 0 1 0 2L9.5 18Z\"/>","expand":"<path d=\"M9 4H4v5M15 4h5v5M4 15v5h5M20 15v5h-5\"/>","filter":"<path d=\"M4 7h16M7 12h10M10 17h4\"/>","folder":"<path d=\"M4 6.5A1.5 1.5 0 0 1 5.5 5H10l2 2.5h6.5A1.5 1.5 0 0 1 20 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5Z\"/>","globe":"<circle cx=\"12\" cy=\"12\" r=\"8.5\"/><path d=\"M3.5 12h17M12 3.5c-4 4.5-4 12.5 0 17M12 3.5c4 4.5 4 12.5 0 17\"/>","graph":"<circle cx=\"6.5\" cy=\"7\" r=\"2.5\"/><circle cx=\"17.5\" cy=\"10\" r=\"2.5\"/><circle cx=\"9.5\" cy=\"18\" r=\"2.5\"/><path d=\"m9 7.7 6 1.6M7.3 9.4l1.4 6.2M15.6 11.7l-4.2 4.6\"/>","grid":"<rect x=\"4\" y=\"4\" width=\"6.5\" height=\"6.5\" rx=\"1.5\"/><rect x=\"13.5\" y=\"4\" width=\"6.5\" height=\"6.5\" rx=\"1.5\"/><rect x=\"4\" y=\"13.5\" width=\"6.5\" height=\"6.5\" rx=\"1.5\"/><rect x=\"13.5\" y=\"13.5\" width=\"6.5\" height=\"6.5\" rx=\"1.5\"/>","heart":"<path d=\"M12 19.5s-7-4.3-7-9.5a3.8 3.8 0 0 1 7-2.2 3.8 3.8 0 0 1 7 2.2c0 5.2-7 9.5-7 9.5Z\"/>","key":"<circle cx=\"8.5\" cy=\"8.5\" r=\"4\"/><path d=\"m11.5 11.5 8 8M16.5 16.5l2-2M14 14l2-2\"/>","list":"<path d=\"M9 7h11M9 12h11M9 17h11\"/><path d=\"M4.5 7h.5M4.5 12h.5M4.5 17h.5\"/>","lock":"<rect x=\"5\" y=\"10.5\" width=\"14\" height=\"9.5\" rx=\"2\"/><path d=\"M8 10.5V8a4 4 0 0 1 8 0v2.5\"/>","logout":"<path d=\"M10 4.5H5.5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1H10M11 12h9m-3.5-3.5L20 12l-3.5 3.5\"/>","mail":"<rect x=\"3.5\" y=\"5.5\" width=\"17\" height=\"13\" rx=\"2\"/><path d=\"m4.5 7 7.5 6 7.5-6\"/>","more":"<circle cx=\"6\" cy=\"12\" r=\".9\"/><circle cx=\"12\" cy=\"12\" r=\".9\"/><circle cx=\"18\" cy=\"12\" r=\".9\"/>","note":"<path d=\"M13.5 4H7a1.5 1.5 0 0 0-1.5 1.5v13A1.5 1.5 0 0 0 7 20h10a1.5 1.5 0 0 0 1.5-1.5V9Z\"/><path d=\"M13.5 4v5h5M9 13h6M9 16.5h4\"/>","peek":"<path d=\"M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z\"/><circle cx=\"12\" cy=\"12\" r=\"2.5\"/>","plus":"<path d=\"M12 5v14M5 12h14\"/>","print":"<path d=\"M7 9V4h10v5M7 17H4.5V9.5h15V17H17M7 14h10v6H7Z\"/>","refresh":"<path d=\"M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4h-4\"/>","review":"<path d=\"M9 7h11M9 12h11M9 17h11M4.5 7h.5M4.5 12h.5M4.5 17h.5\"/>","search":"<circle cx=\"10.5\" cy=\"10.5\" r=\"6\"/><path d=\"m15 15 5 5\"/>","settings":"<path d=\"M4 6h10M18 6h2M4 12h4M12 12h8M4 18h10M18 18h2\"/><circle cx=\"16\" cy=\"6\" r=\"2\"/><circle cx=\"10\" cy=\"12\" r=\"2\"/><circle cx=\"16\" cy=\"18\" r=\"2\"/>","share":"<path d=\"M12 4v11M8 8l4-4 4 4M5 13v5.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V13\"/>","sidebar":"<rect x=\"3.5\" y=\"4.5\" width=\"17\" height=\"15\" rx=\"2.5\"/><path d=\"M9.5 4.5v15\"/>","star":"<path d=\"m12 4 2.4 5 5.1.6-3.8 3.5 1 5.1L12 15.7l-4.7 2.5 1-5.1-3.8-3.5L9.6 9Z\"/>","table":"<rect x=\"3.5\" y=\"4.5\" width=\"17\" height=\"15\" rx=\"1.5\"/><path d=\"M3.5 9.5h17M3.5 14.5h17M9.5 4.5v15\"/>","terminal":"<path d=\"m5 7 5 5-5 5M12.5 17H19\"/>","up":"<path d=\"M12 19V5m-5 5 5-5 5 5\"/>","upload":"<path d=\"M12 15V4M7.5 8.5 12 4l4.5 4.5M5 19.5h14\"/>","user":"<circle cx=\"12\" cy=\"8.5\" r=\"3.5\"/><path d=\"M5.5 19.5a6.5 6.5 0 0 1 13 0\"/>"};
+  // ICONS END
+  // One icon set (packages/core/assets/icons.json): 24 grid, 1.5 stroke, shown at 16 px.
   function icon(name) {
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    svg.setAttribute("viewBox", "0 0 24 24");
-    svg.setAttribute("width", "16");
-    svg.setAttribute("height", "16");
-    svg.setAttribute("fill", "none");
-    svg.setAttribute("stroke", "currentColor");
-    svg.setAttribute("stroke-width", "1.65");
-    svg.setAttribute("stroke-linecap", "round");
-    svg.setAttribute("stroke-linejoin", "round");
-    svg.setAttribute("aria-hidden", "true");
-    svg.setAttribute("focusable", "false");
+    for (const [key, value] of Object.entries({ viewBox: "0 0 24 24", width: "16", height: "16", fill: "none", stroke: "currentColor",
+      "stroke-width": "1.5", "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true", focusable: "false" }))
+      svg.setAttribute(key, value);
     svg.classList.add("bf-ui-icon");
-    const path = document.createElementNS(svg.namespaceURI, "path");
-    path.setAttribute("d", paths[name] || paths.more);
-    svg.append(path);
+    svg.innerHTML = paths[name] || paths.more;
     return svg;
   }
   function decorate(node, name, iconOnly = false) {
@@ -5930,7 +5887,7 @@ ERROR  ejemplo rechazado      1 recurso externo</code></pre></div></section></di
     const style = document.createElement("style");
     style.dataset.bottifactInterface = "";
     style.textContent = `
-    .bf-ui-icon{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
+    .bf-ui-icon{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
     .bf-control{display:inline-flex!important;align-items:center;justify-content:center;gap:7px;font-family:var(--sans,system-ui);font-weight:500;letter-spacing:0}
     .bf-control[hidden]{display:none!important}.bf-control-label{min-width:0}.bf-icon-button .bf-control-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
     .bf-icon-button{width:34px;min-width:34px;padding:0!important}.bf-control:disabled{opacity:.45;cursor:not-allowed;box-shadow:none}
@@ -5965,19 +5922,15 @@ ERROR  ejemplo rechazado      1 recurso externo</code></pre></div></section></di
       if (cls) e.className = cls;
       return e;
     };
-    const icons = {
-      comment: "M21 12a8.5 8.5 0 0 1-12.4 7.6L3 21l1.4-5.6A8.5 8.5 0 1 1 21 12Z",
-      review: "M21 11a8 8 0 0 1-8 8H5l-3 3V11a9 9 0 0 1 19 0Z",
-      share: "M12 3v12M8 7l4-4 4 4M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6",
-      more: "M5 12h.01M12 12h.01M19 12h.01",
-      note: "m15 4 5 5-10 10-6 1 1-6Z",
-    };
+    // ICONS START
+    const icons = {"appearance":"<path d=\"M4 7h9M17 7h3M4 17h3M11 17h9\"/><circle cx=\"15\" cy=\"7\" r=\"2\"/><circle cx=\"9\" cy=\"17\" r=\"2\"/>","agent":"<path d=\"m8 9-3 3 3 3M16 9l3 3-3 3M13.5 6l-3 12\"/>","archive":"<rect x=\"3\" y=\"4\" width=\"18\" height=\"4\" rx=\"1\"/><path d=\"M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M10 12h4\"/>","arrow":"<path d=\"M5 12h14m-5-5 5 5-5 5\"/>","back":"<path d=\"M19 12H5m5-5-5 5 5 5\"/>","bell":"<path d=\"M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15ZM10 21h4\"/>","bookmark":"<path d=\"M6 4h12v16l-6-4-6 4Z\"/>","cards":"<rect x=\"4\" y=\"4\" width=\"16\" height=\"6\" rx=\"1.5\"/><rect x=\"4\" y=\"14\" width=\"16\" height=\"6\" rx=\"1.5\"/>","chart":"<path d=\"M4 4v16h16M8 16v-4M12 16V8M16 16v-6\"/>","check":"<path d=\"m5 12 4.5 4.5L19 7\"/>","chevron-down":"<path d=\"m7 10 5 5 5-5\"/>","chevron-up":"<path d=\"m7 14 5-5 5 5\"/>","clock":"<circle cx=\"12\" cy=\"12\" r=\"8.5\"/><path d=\"M12 7.5V12l3 2\"/>","close":"<path d=\"M6.5 6.5l11 11M6.5 17.5l11-11\"/>","columns":"<rect x=\"3.5\" y=\"4\" width=\"17\" height=\"16\" rx=\"1.5\"/><path d=\"M9.5 4v16M14.5 4v16\"/>","comment":"<path d=\"M20 11.5a7.5 7.5 0 0 1-11 6.6L4 19.5l1.4-4.6A7.5 7.5 0 1 1 20 11.5Z\"/>","copy":"<rect x=\"8.5\" y=\"8.5\" width=\"11\" height=\"11\" rx=\"1.5\"/><path d=\"M15.5 8.5V6a1.5 1.5 0 0 0-1.5-1.5H6A1.5 1.5 0 0 0 4.5 6v8A1.5 1.5 0 0 0 6 15.5h2.5\"/>","download":"<path d=\"M12 4v11m-4.5-4.5L12 15l4.5-4.5M5 19.5h14\"/>","edit":"<path d=\"M14.5 5.5l4 4M5 19l1-4.5L15.5 5a1.4 1.4 0 0 1 2 0l1.5 1.5a1.4 1.4 0 0 1 0 2L9.5 18Z\"/>","expand":"<path d=\"M9 4H4v5M15 4h5v5M4 15v5h5M20 15v5h-5\"/>","filter":"<path d=\"M4 7h16M7 12h10M10 17h4\"/>","folder":"<path d=\"M4 6.5A1.5 1.5 0 0 1 5.5 5H10l2 2.5h6.5A1.5 1.5 0 0 1 20 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5Z\"/>","globe":"<circle cx=\"12\" cy=\"12\" r=\"8.5\"/><path d=\"M3.5 12h17M12 3.5c-4 4.5-4 12.5 0 17M12 3.5c4 4.5 4 12.5 0 17\"/>","graph":"<circle cx=\"6.5\" cy=\"7\" r=\"2.5\"/><circle cx=\"17.5\" cy=\"10\" r=\"2.5\"/><circle cx=\"9.5\" cy=\"18\" r=\"2.5\"/><path d=\"m9 7.7 6 1.6M7.3 9.4l1.4 6.2M15.6 11.7l-4.2 4.6\"/>","grid":"<rect x=\"4\" y=\"4\" width=\"6.5\" height=\"6.5\" rx=\"1.5\"/><rect x=\"13.5\" y=\"4\" width=\"6.5\" height=\"6.5\" rx=\"1.5\"/><rect x=\"4\" y=\"13.5\" width=\"6.5\" height=\"6.5\" rx=\"1.5\"/><rect x=\"13.5\" y=\"13.5\" width=\"6.5\" height=\"6.5\" rx=\"1.5\"/>","heart":"<path d=\"M12 19.5s-7-4.3-7-9.5a3.8 3.8 0 0 1 7-2.2 3.8 3.8 0 0 1 7 2.2c0 5.2-7 9.5-7 9.5Z\"/>","key":"<circle cx=\"8.5\" cy=\"8.5\" r=\"4\"/><path d=\"m11.5 11.5 8 8M16.5 16.5l2-2M14 14l2-2\"/>","list":"<path d=\"M9 7h11M9 12h11M9 17h11\"/><path d=\"M4.5 7h.5M4.5 12h.5M4.5 17h.5\"/>","lock":"<rect x=\"5\" y=\"10.5\" width=\"14\" height=\"9.5\" rx=\"2\"/><path d=\"M8 10.5V8a4 4 0 0 1 8 0v2.5\"/>","logout":"<path d=\"M10 4.5H5.5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1H10M11 12h9m-3.5-3.5L20 12l-3.5 3.5\"/>","mail":"<rect x=\"3.5\" y=\"5.5\" width=\"17\" height=\"13\" rx=\"2\"/><path d=\"m4.5 7 7.5 6 7.5-6\"/>","more":"<circle cx=\"6\" cy=\"12\" r=\".9\"/><circle cx=\"12\" cy=\"12\" r=\".9\"/><circle cx=\"18\" cy=\"12\" r=\".9\"/>","note":"<path d=\"M13.5 4H7a1.5 1.5 0 0 0-1.5 1.5v13A1.5 1.5 0 0 0 7 20h10a1.5 1.5 0 0 0 1.5-1.5V9Z\"/><path d=\"M13.5 4v5h5M9 13h6M9 16.5h4\"/>","peek":"<path d=\"M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z\"/><circle cx=\"12\" cy=\"12\" r=\"2.5\"/>","plus":"<path d=\"M12 5v14M5 12h14\"/>","print":"<path d=\"M7 9V4h10v5M7 17H4.5V9.5h15V17H17M7 14h10v6H7Z\"/>","refresh":"<path d=\"M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4h-4\"/>","review":"<path d=\"M9 7h11M9 12h11M9 17h11M4.5 7h.5M4.5 12h.5M4.5 17h.5\"/>","search":"<circle cx=\"10.5\" cy=\"10.5\" r=\"6\"/><path d=\"m15 15 5 5\"/>","settings":"<path d=\"M4 6h10M18 6h2M4 12h4M12 12h8M4 18h10M18 18h2\"/><circle cx=\"16\" cy=\"6\" r=\"2\"/><circle cx=\"10\" cy=\"12\" r=\"2\"/><circle cx=\"16\" cy=\"18\" r=\"2\"/>","share":"<path d=\"M12 4v11M8 8l4-4 4 4M5 13v5.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V13\"/>","sidebar":"<rect x=\"3.5\" y=\"4.5\" width=\"17\" height=\"15\" rx=\"2.5\"/><path d=\"M9.5 4.5v15\"/>","star":"<path d=\"m12 4 2.4 5 5.1.6-3.8 3.5 1 5.1L12 15.7l-4.7 2.5 1-5.1-3.8-3.5L9.6 9Z\"/>","table":"<rect x=\"3.5\" y=\"4.5\" width=\"17\" height=\"15\" rx=\"1.5\"/><path d=\"M3.5 9.5h17M3.5 14.5h17M9.5 4.5v15\"/>","terminal":"<path d=\"m5 7 5 5-5 5M12.5 17H19\"/>","up":"<path d=\"M12 19V5m-5 5 5-5 5 5\"/>","upload":"<path d=\"M12 15V4M7.5 8.5 12 4l4.5 4.5M5 19.5h14\"/>","user":"<circle cx=\"12\" cy=\"8.5\" r=\"3.5\"/><path d=\"M5.5 19.5a6.5 6.5 0 0 1 13 0\"/>"};
+    // ICONS END
     const style = make("style");
     style.dataset.bottifactControls = "";
     style.textContent = `
     .bottifact-toolbar{position:fixed;bottom:max(16px,env(safe-area-inset-bottom));left:0;right:0;width:max-content;margin-inline:auto;z-index:130;display:flex;align-items:center;gap:3px;padding:7px;border:1px solid color-mix(in srgb,var(--tinta) 13%,transparent);border-radius:17px;background:var(--papel);color:var(--tinta);box-shadow:0 2px 5px color-mix(in srgb,var(--sombra-tinta) 3.5%,transparent),0 12px 32px color-mix(in srgb,var(--sombra-tinta) 7.8%,transparent),0 0 0 1px color-mix(in srgb,var(--papel) 70%,transparent) inset;font:13px/1.45 var(--sans,system-ui)}
     .bottifact-toolbar>button,.bottifact-toolbar>details>summary,.bottifact-toolbar .apariencia-menu>summary{position:relative;display:grid;place-items:center;width:40px;height:40px;min-width:40px;min-height:40px;padding:0;border:0;border-radius:10px;background:transparent;color:var(--tinta-2);cursor:pointer;list-style:none;margin:0;box-shadow:none}
-    .bottifact-toolbar svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+    .bottifact-toolbar svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
     .bottifact-toolbar .bf-dock-divider{width:1px;height:22px;margin-inline:4px;background:var(--linea)}
     .bottifact-toolbar>details[open]>summary,.bottifact-toolbar>button[aria-pressed=true]{color:var(--foco);background:color-mix(in srgb,var(--foco) 10%,var(--papel))}
     .bottifact-toolbar>button:disabled{opacity:.38;cursor:not-allowed}
@@ -6046,7 +5999,7 @@ ERROR  ejemplo rechazado      1 recurso externo</code></pre></div></section></di
     .bf-topbar nav.bottifact-toolbar::before{display:none}
     .bf-topbar .bottifact-toolbar>details+details{border:0;padding:0;margin:0}
     .bf-topbar .bottifact-toolbar>details>summary,.bf-topbar .bottifact-toolbar .apariencia-menu>summary{position:relative;display:grid;place-items:center;width:28px;min-width:28px;height:28px;min-height:28px;padding:0;gap:0;flex-direction:row;border-radius:6px;color:var(--tinta-2);background:transparent;box-shadow:none}
-    .bf-topbar .bottifact-toolbar svg{width:16px;height:16px;stroke-width:1.5}.bf-topbar .bf-more>summary svg{stroke-width:2.6}
+    .bf-topbar .bottifact-toolbar svg{width:16px;height:16px;stroke-width:1.5}
     .bf-topbar .bottifact-toolbar>.bf-share>summary{display:inline-flex;align-items:center;justify-content:center;gap:6px;width:auto;height:32px;min-height:32px;padding:0 10px;font:500 13px/1 var(--sans,system-ui)}
     .bf-topbar .bf-tool-label{display:none}.bf-topbar .bf-share .bf-tool-label{display:inline;font:inherit}
     @media(hover:hover){.bf-topbar .bottifact-toolbar>details>summary:hover{background:var(--panel);color:var(--tinta)}}
@@ -6084,9 +6037,7 @@ ERROR  ejemplo rechazado      1 recurso externo</code></pre></div></section></di
       const s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
       s.setAttribute("viewBox", "0 0 24 24");
       s.setAttribute("aria-hidden", "true");
-      const p = document.createElementNS(s.namespaceURI, "path");
-      p.setAttribute("d", icons[name]);
-      s.append(p);
+      s.innerHTML = icons[name] || icons.more;
       return s;
     };
     const run = (fn) => async () => {
@@ -7174,7 +7125,7 @@ ERROR  ejemplo rechazado      1 recurso externo</code></pre></div></section></di
   update();
 
   document.querySelectorAll('[data-copiar]').forEach(button => {
-    if(button.closest('.codigo,.terminal')){button.classList.add('nota-icono');button.setAttribute('aria-label',button.getAttribute('aria-label')||'Copiar código');button.title=button.getAttribute('aria-label');button.innerHTML='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V3H4v13h4"/></svg>';
+    if(button.closest('.codigo,.terminal')){button.classList.add('nota-icono');button.setAttribute('aria-label',button.getAttribute('aria-label')||'Copiar código');button.title=button.getAttribute('aria-label');button.innerHTML='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="11" rx="1.5"/><path d="M15.5 8.5V6a1.5 1.5 0 0 0-1.5-1.5H6A1.5 1.5 0 0 0 4.5 6v8A1.5 1.5 0 0 0 6 15.5h2.5"/></svg>';
       const block=button.closest('.codigo,.terminal');block.classList.add('codigo-compacto');block.classList.remove('codigo-sin-titulo');
     }
     button.addEventListener('click',async () => {
@@ -7506,7 +7457,7 @@ ERROR  ejemplo rechazado      1 recurso externo</code></pre></div></section></di
    const button = document.createElement('button');
    button.type = 'button'; button.className = 'nota-icono'; button.dataset.codigoCopiar = '';
    button.setAttribute('aria-label', 'Copiar código'); button.title = 'Copiar código';
-   button.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V3H4v13h4"/></svg>';
+   button.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="11" rx="1.5"/><path d="M15.5 8.5V6a1.5 1.5 0 0 0-1.5-1.5H6A1.5 1.5 0 0 0 4.5 6v8A1.5 1.5 0 0 0 6 15.5h2.5"/></svg>';
    const status = document.createElement('span');
    status.className = 'copia-estado'; status.setAttribute('role', 'status');
    head.append(button, status);
@@ -7731,7 +7682,7 @@ return Prism;})({Prism:{manual:true,disableWorkerMessageHandler:true}}), "/* Mar
 
 /* Comentarios locales: pines anclados al contenido, composer mínimo y hilos que se leen en el sitio. */
 (()=>{'use strict';const instances=new WeakMap();
- const svg=d=>'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+d+'</svg>';
+ const svg=d=>'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+d+'</svg>';
  const ICON={
   comment:'<path d="M20 11.5a8 8 0 0 1-8 8H5l-3 3V11.5a9 9 0 0 1 18 0Z"/>',
   check:'<path d="m5 12.5 4.5 4.5L19 7"/>',
@@ -8021,4 +7972,4 @@ return Prism;})({Prism:{manual:true,disableWorkerMessageHandler:true}}), "/* Mar
 })();
 
 </script>
-<script type="application/json" data-nota-manifiesto>{"version": "4", "paginas": ["contenido"], "modulos": ["packages/core/components/interface.js", "packages/core/components/reader-controls.js", "packages/core/components/audio.js", "packages/core/components/controls.js", "packages/core/components/editorial-pieces.js", "packages/core/components/reader.js", "packages/core/components/tabs.js", "packages/core/components/code.js", "packages/core/components/review.js"], "fuentes": {"packages/core/styles/fonts.css": "c496fb4f095a14cbb6a82503a4a828720c01a8120df3c73113495d832e5d40cb", "packages/core/styles/artifact.css": "ae83b6a63a66b538220fe31b6dfb827b63d2bbeba078a4d495d4d79217455af4", "packages/core/components/interface.js": "6ad714cd9e49f07056aa9d27bace636f98b7fb0960d53f1072976b8c05ba3e47", "packages/core/components/reader-controls.js": "0695186b9c3e43955ce4683234d92656929f8b35fde38a101820d58cf10de3ed", "packages/core/components/audio.js": "db6014d04e8710e87912c453eedbe9c24b7feb8bfb02934f5c0cca26da682232", "packages/core/components/controls.js": "b3881b4411e12ae56a1859a56dd14c2fb073712fa732874fce50e9c2061d0aa5", "packages/core/components/editorial-pieces.js": "92fe9a7f2ef55283134b683157ef09f443dcf34a3d468ef2aa95991b1b898660", "packages/core/components/reader.js": "c72e24aafde5398ac64d2470bdd37bb95b6f89c342a443677b7cf9870135c42f", "packages/core/components/tabs.js": "89079edd08150658542602e557ad735cf8157bbb737f0b6cd505f15207e0c40b", "packages/core/components/code.js": "45e2cf071ddd58fc622652c831d3e77a346c8d88030bef5615364e6cc265bfa2", "packages/core/components/review.js": "d9979091500d3123267825be612f841c1f6f479e9e59f34348cf6b682692ef40"}}</script>
+<script type="application/json" data-nota-manifiesto>{"version": "4", "paginas": ["contenido"], "modulos": ["packages/core/components/interface.js", "packages/core/components/reader-controls.js", "packages/core/components/audio.js", "packages/core/components/controls.js", "packages/core/components/editorial-pieces.js", "packages/core/components/reader.js", "packages/core/components/tabs.js", "packages/core/components/code.js", "packages/core/components/review.js"], "fuentes": {"packages/core/styles/fonts.css": "c496fb4f095a14cbb6a82503a4a828720c01a8120df3c73113495d832e5d40cb", "packages/core/styles/artifact.css": "ae83b6a63a66b538220fe31b6dfb827b63d2bbeba078a4d495d4d79217455af4", "packages/core/components/interface.js": "f856145bffcb9474c658f81237164cc52ed524189c50a7d85c52293a5c75ae0b", "packages/core/components/reader-controls.js": "60413e8d1773edbfe7ba2b77a53234b6045e6fbee446080d0fae2ecccf92b77e", "packages/core/components/audio.js": "db6014d04e8710e87912c453eedbe9c24b7feb8bfb02934f5c0cca26da682232", "packages/core/components/controls.js": "b3881b4411e12ae56a1859a56dd14c2fb073712fa732874fce50e9c2061d0aa5", "packages/core/components/editorial-pieces.js": "92fe9a7f2ef55283134b683157ef09f443dcf34a3d468ef2aa95991b1b898660", "packages/core/components/reader.js": "baae9b1f787dc5314855e4bab6a7ef769dd530641f251976b5909e1edda7cec7", "packages/core/components/tabs.js": "89079edd08150658542602e557ad735cf8157bbb737f0b6cd505f15207e0c40b", "packages/core/components/code.js": "b1e2a988188911b1c88e471bc0887d1340c43d0682af7a4ffc8d20cee5efc7fd", "packages/core/components/review.js": "932d3b78d21d0ac738ef5ebb83f482b2ccc494c7dbdaf9a64bbdbc861fcbefce"}}</script>

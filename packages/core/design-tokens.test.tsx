@@ -94,3 +94,34 @@ it("la escala tipográfica tiene seis pasos y ninguno baja de 11 px", () => {
   for (const [, , value] of steps)
     for (const px of value.matchAll(/(\d+)px/g)) expect(Number(px[1])).toBeGreaterThanOrEqual(11);
 });
+
+const ICON_GLYPHS = /[◐◑▦☷▤⋈×⌃⌄✓✕]/;
+
+it("los íconos salen de un solo set de trazo 1.5", () => {
+  const set = JSON.parse(read("packages/core/assets/icons.json"));
+  const icons = Object.fromEntries(Object.entries<string>(set).filter(([name]) => name !== "_"));
+  for (const [name, markup] of Object.entries(icons)) {
+    expect(markup, name).toMatch(/^(?:<(?:path|circle|rect) [^>]*\/>)+$/);
+    expect(markup, name).not.toMatch(/fill=|stroke-width=/);
+  }
+  for (const file of ["packages/core/components/interface.js", "packages/core/components/reader-controls.js"])
+    expect(read(file)).toContain(JSON.stringify(icons));
+  const strokes = [
+    "packages/core/components/interface.js", "packages/core/components/reader-controls.js", "packages/core/components/review.js",
+    "packages/core/components/reader.js", "portal/static/access.js", "portal/static/install-command.js",
+    "portal/static/portal-shell.css", "portal/static/style.css", "portal/static/upload.css", "portal/static/interface.css",
+  ].flatMap((file) => [...read(file).matchAll(/stroke-width\s*[:=]\s*"?([\d.]+)/g)].map((m) => file + " " + m[1]));
+  expect(strokes.filter((s) => !s.endsWith(" 1.5"))).toEqual([]);
+});
+
+it("el portal no usa glifos de texto como íconos", () => {
+  const files = [
+    ...list("portal/static", ".html"),
+    ...list("portal/static", ".css").filter((f) => !/fonts\.css$/.test(f)),
+    "portal/static/app.js", "portal/static/library-controls.js", "portal/static/reader-actions.js", "portal/static/media-embeds.js",
+  ];
+  const offenders = files.flatMap((file) =>
+    read(file).split("\n").flatMap((line, i) => (ICON_GLYPHS.test(line) ? [`${file}:${i + 1} ${line.match(ICON_GLYPHS)![0]}`] : [])),
+  );
+  expect(offenders).toEqual([]);
+});

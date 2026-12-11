@@ -40,6 +40,10 @@ Six steps, light weights. Portal CSS uses only these tokens for `font-size` (or 
 
 Weights: `--peso-normal` 400 for text, `--peso-medio` 500 for titles, active items and buttons, `--peso-fuerte` 600 only for a single emphasis per view.
 
+## Icons
+
+One set: `packages/core/assets/icons.json`, 24 px grid, 1.5 stroke, round caps and joins, no fills, shown at 16 px. `scripts/build.py` copies it into `interface.js` (`BottifactUI.icon(name)`, used by the portal and by hosted documents), into the fallback of `reader-controls.js` (standalone documents) and into the sprite `portal/static/icons.svg` for static HTML and pages without `interface.js` (`<svg><use href="/static/icons.svg#close"/></svg>`). Add or redraw an icon only in the JSON; the design-tokens test checks the copies, the stroke and that no text glyph (`×`, `◐`, `▦`, `⌄`, `✓`…) is used as an icon. Brand marks (Margen, Google, operating systems and agents) are logos, not icons, and keep their own drawing. Few icons, only where they help: navigation, icon-only buttons in thin bars, and status.
+
 ## Composition
 Desktop navigation is 226 px; below 850 px it becomes horizontally scrollable. Gallery, list and table share library search and permissions. Knowledge graph, Visits and My work are dedicated destinations with project scoping. Wide tables scroll locally. Group related table actions in one perimeter; keep their names. Do not place creator management inside shared document content.
 

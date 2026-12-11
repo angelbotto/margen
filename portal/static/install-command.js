@@ -8,17 +8,11 @@ window.MargenInstall = (() => {
     codex: '<path d="m8 6-6 6 6 6m8-12 6 6-6 6M14 3l-4 18"/>',
     claude: '<path d="M12 2v20M2 12h20M5 5l14 14M5 19 19 5M8 3l8 18M3 8l18 8M3 16l18-8M8 21l8-18"/>',
     hermes: '<path d="M5 19h14M9 19l3-8 3 8M12 11C5 13 3 8 3 4l9 5 9-5c0 4-2 9-9 7ZM4 8l5 2m11-2-5 2"/>',
-    check: '<path d="m5 12 4 4L19 6"/>',
-    copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h4"/>',
-    arrow: '<path d="M4 12h16m-6-6 6 6-6 6"/>',
-    terminal: '<path d="m4 6 6 6-6 6m9 0h7"/>',
-    user: '<circle cx="12" cy="8" r="3"/><path d="M5 21v-3a7 7 0 0 1 14 0v3"/>',
-    key: '<circle cx="8" cy="8" r="5"/><path d="m12 12 9 9m-3-3 3-3m-6 0 3-3"/>',
   };
   let sequence = 0;
   function icon(name) {
     const wrap = document.createElement('span'); wrap.className = 'install-icon';
-    wrap.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (icons[name] || icons.terminal) + '</svg>';
+    wrap.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (icons[name] || '<use href="/static/icons.svg#' + name + '"/>') + '</svg>';
     return wrap;
   }
   function node(tag, text, className) {

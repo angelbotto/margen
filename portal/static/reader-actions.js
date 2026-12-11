@@ -15,9 +15,9 @@
     if (text !== undefined) node.textContent = text;
     return node;
   };
-  const ICONS = {saved: '<path d="M7 4h10v16l-5-4-5 4Z"/>', liked: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z"/>'};
+  const ICONS = {saved: 'bookmark', liked: 'heart'};
   const icon = (node, key, count) => {
-    node.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + ICONS[key] + '</svg>';
+    node.replaceChildren(...(window.BottifactUI ? [window.BottifactUI.icon(ICONS[key])] : []));
     if (count) node.append(make('span', {class: 'reader-action-count', 'aria-hidden': 'true'}, String(count)));
   };
   const finite = (v, min, max) => typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max;
@@ -63,7 +63,7 @@
     const dialog = make('dialog', {class: 'reader-actions-dialog', 'aria-labelledby': 'reader-actions-heading'});
     const head = make('div', {class: 'dialog-head'});
     const heading = make('h2', {id: 'reader-actions-heading'}, 'Guardar o marcar');
-    const close = make('button', {type: 'button', class: 'icon', 'aria-label': 'Cerrar'}, '×');
+    const close = make('button', {type: 'button', class: 'icon', 'aria-label': 'Cerrar'}); if (window.BottifactUI) close.append(window.BottifactUI.icon('close'));
     head.append(heading, close);
     const subject = make('p', {class: 'reader-actions-title'});
     const choices = make('div', {class: 'reader-actions-choices'});

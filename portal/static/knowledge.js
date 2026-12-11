@@ -6,30 +6,8 @@ window.BottifactKnowledge = (() => {
     if (cls) e.className = cls;
     return e;
   };
-  const paths = {
-    grid: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
-    list: "M3 5h4v4H3z M11 7h10 M3 15h4v4H3z M11 17h10",
-    table: "M3 4h18v16H3z M3 9h18 M3 14h18 M9 4v16",
-    graph:
-      "M8 7l8 3 M7 9l4 8 M16 13l-3 4 M7 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6 M18 8a3 3 0 1 0 0 6 3 3 0 0 0 0-6 M12 16a3 3 0 1 0 0 6 3 3 0 0 0 0-6",
-    search: "M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14 M15 15l6 6",
-    peek: "M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12 M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6",
-    edit: "M4 16l12-12 4 4L8 20H4z M13 7l4 4",
-    close: "M6 6l12 12 M6 18L18 6",
-    arrow: "M5 12h14 M14 7l5 5-5 5",
-    folder: "M3 6h7l2 3h9v11H3z",
-    filter: "M4 6h16 M7 12h10 M10 18h4",
-  };
-  function icon(name) {
-    if (window.BottifactUI?.paths[name]) return window.BottifactUI.icon(name);
-    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    svg.setAttribute("viewBox", "0 0 24 24");
-    svg.setAttribute("aria-hidden", "true");
-    const p = document.createElementNS(svg.namespaceURI, "path");
-    p.setAttribute("d", paths[name] || paths.folder);
-    svg.append(p);
-    return svg;
-  }
+  // Same set as the rest of Margen (packages/core/assets/icons.json via interface.js).
+  const icon = (name) => window.BottifactUI.icon(name);
   function graph(root, data, peek, options = {}) {
     const network = data.network || {
       nodes: data.nodes.map((n) => ({

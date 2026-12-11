@@ -10,7 +10,17 @@ generate_syntax()
 interface_path=ROOT/'packages/core/components/interface.js'
 interface_source=interface_path.read_text()
 identity_block='// IDENTITY START\n  const identityMarkup = '+json.dumps(margen_mark())+';\n  const faviconMarkup = '+json.dumps(margen_favicon())+';\n  // IDENTITY END'
-interface_path.write_text(re.sub(r'// IDENTITY START.*?// IDENTITY END',lambda _:identity_block,interface_source,flags=re.S))
+interface_source=re.sub(r'// IDENTITY START.*?// IDENTITY END',lambda _:identity_block,interface_source,flags=re.S)
+# One icon set for portal and documents: packages/core/assets/icons.json.
+icons={k:v for k,v in json.loads((ROOT/'packages/core/assets/icons.json').read_text()).items() if k!='_'}
+icons_block=lambda indent:'// ICONS START\n'+indent+'const {name} = '+json.dumps(icons,indent=None,separators=(',',':'))+';\n'+indent+'// ICONS END'
+interface_source=re.sub(r'// ICONS START.*?// ICONS END',lambda _:icons_block('  ').replace('{name}','paths'),interface_source,flags=re.S)
+interface_path.write_text(interface_source)
+controls_path=ROOT/'packages/core/components/reader-controls.js'
+controls_path.write_text(re.sub(r'// ICONS START.*?// ICONS END',lambda _:icons_block('    ').replace('{name}','icons'),controls_path.read_text(),flags=re.S))
+if (ROOT/'portal/static').is_dir():
+    (ROOT/'portal/static/icons.svg').write_text('<svg xmlns="http://www.w3.org/2000/svg"><!-- Generado por scripts/build.py desde packages/core/assets/icons.json. -->\n'+''.join(
+        '<symbol id="'+k+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">'+v+'</symbol>\n' for k,v in icons.items())+'</svg>\n')
 # Keep review styling identical in standalone and hosted documents.
 review_css=(ROOT/'packages/core/styles/review-composer.css').read_text()
 flow_css=(ROOT/'packages/core/styles/editorial-flow.css').read_text()
