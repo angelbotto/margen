@@ -38,6 +38,7 @@ examples/react
 tests/**
 !tests/fixtures/agent-evaluation/cases.json
 !tests/fixtures/release-signature.json
+!tests/fixtures/editorial-rhythm.html
 !tests/evidence/geography.json
 !tests/evidence/sounds-cmrg.json
 !tests/evidence/fonts.json

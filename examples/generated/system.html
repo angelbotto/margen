@@ -3151,8 +3151,9 @@ body:has(.revision-barra) { padding-bottom:0; }
   .galeria-pista, .apariencia-panel, [data-ritmo="propio"]
 ) *) > :is(section, article) + :is(section, article) { margin-block-start: var(--prosa-bloque); }
 
-/* Figures and tables are evidence, not another paragraph: they get more room than
-   the paragraph gap, while a heading still binds to the figure it introduces. */
+/* Figures and tables are evidence, not another paragraph: moving between text and
+   evidence gets more room than the paragraph gap. A heading still binds to the
+   figure it introduces, and consecutive pieces of evidence keep the paragraph gap. */
 .hoja:not([data-presentation]) :is(
   .prosa, .pieza, .apunte-cuerpo, .marco-contenido,
   .revisiones-editoriales > li, .cards-trazadas > article,
@@ -3175,7 +3176,7 @@ body:has(.revision-barra) { padding-bottom:0; }
   nav, form, dialog, table, pre, button, .indice, .datos, .codigo, .terminal,
   .card-editorial, .antes-despues, .kept, .pie .campos, .grafica-leyenda, .calor-leyenda, .analitica-leyenda, .lista-estados, .tabla-caja, .grafica-caja, .escena-caja, .escritura-caja,
   .galeria-pista, .apariencia-panel, [data-ritmo="propio"]
-) *) > :is(figure, .tabla-caja, .codigo) + :is(p, ul, ol, dl, blockquote, figure, section, article, div, .tabla-caja, .codigo, .prosa, h1, h2, h3, h4, h5, h6) { margin-block-start: var(--prosa-figura); }
+) *) > :is(figure, .tabla-caja, .codigo) + :is(p, ul, ol, dl, blockquote, section, article, div:not(.tabla-caja, .codigo), .prosa, h1, h2, h3, h4, h5, h6) { margin-block-start: var(--prosa-figura); }
 
 
 .hoja:not([data-presentation]) :is(
@@ -8054,4 +8055,4 @@ return Prism;})({Prism:{manual:true,disableWorkerMessageHandler:true}}), "/* Mar
 })();
 
 </script>
-<script type="application/json" data-nota-manifiesto>{"version": "4", "paginas": ["sistema"], "modulos": ["packages/core/components/interface.js", "packages/core/components/reader-controls.js", "packages/core/components/audio.js", "packages/core/components/controls.js", "packages/core/components/editorial-pieces.js", "packages/core/components/reader.js", "packages/core/components/code.js", "packages/core/components/review.js"], "fuentes": {"packages/core/styles/fonts.css": "bffbc7a35f2bd409f0938757c3edfd20c7ef627d2f2f11af741fdd3d5f2eee76", "packages/core/styles/artifact.css": "5257b3ddea55e6f529aeb8a1a230b85667e527aeff907d70059d7cfed1f64696", "packages/core/components/interface.js": "50f76d5de2f440c011c7d633e32f02cf6c9ead3c94c5176a6fa2e7833f418196", "packages/core/components/reader-controls.js": "5282d5f62a97bda58becf1766005d21517ab4649c4c64286e7f9aba5ab76e15e", "packages/core/components/audio.js": "db6014d04e8710e87912c453eedbe9c24b7feb8bfb02934f5c0cca26da682232", "packages/core/components/controls.js": "b3881b4411e12ae56a1859a56dd14c2fb073712fa732874fce50e9c2061d0aa5", "packages/core/components/editorial-pieces.js": "92fe9a7f2ef55283134b683157ef09f443dcf34a3d468ef2aa95991b1b898660", "packages/core/components/reader.js": "80cd4fb84f53be02cd6b20f797ffce5b09405c7e475b29c81fdd796e97b10ae0", "packages/core/components/code.js": "b1e2a988188911b1c88e471bc0887d1340c43d0682af7a4ffc8d20cee5efc7fd", "packages/core/components/review.js": "932d3b78d21d0ac738ef5ebb83f482b2ccc494c7dbdaf9a64bbdbc861fcbefce"}}</script>
+<script type="application/json" data-nota-manifiesto>{"version": "4", "paginas": ["sistema"], "modulos": ["packages/core/components/interface.js", "packages/core/components/reader-controls.js", "packages/core/components/audio.js", "packages/core/components/controls.js", "packages/core/components/editorial-pieces.js", "packages/core/components/reader.js", "packages/core/components/code.js", "packages/core/components/review.js"], "fuentes": {"packages/core/styles/fonts.css": "bffbc7a35f2bd409f0938757c3edfd20c7ef627d2f2f11af741fdd3d5f2eee76", "packages/core/styles/artifact.css": "e3b856f304998f3356d1cf637b50f5c550a2e0abef03bd618bb912c21486d696", "packages/core/components/interface.js": "50f76d5de2f440c011c7d633e32f02cf6c9ead3c94c5176a6fa2e7833f418196", "packages/core/components/reader-controls.js": "5282d5f62a97bda58becf1766005d21517ab4649c4c64286e7f9aba5ab76e15e", "packages/core/components/audio.js": "db6014d04e8710e87912c453eedbe9c24b7feb8bfb02934f5c0cca26da682232", "packages/core/components/controls.js": "b3881b4411e12ae56a1859a56dd14c2fb073712fa732874fce50e9c2061d0aa5", "packages/core/components/editorial-pieces.js": "92fe9a7f2ef55283134b683157ef09f443dcf34a3d468ef2aa95991b1b898660", "packages/core/components/reader.js": "80cd4fb84f53be02cd6b20f797ffce5b09405c7e475b29c81fdd796e97b10ae0", "packages/core/components/code.js": "b1e2a988188911b1c88e471bc0887d1340c43d0682af7a4ffc8d20cee5efc7fd", "packages/core/components/review.js": "932d3b78d21d0ac738ef5ebb83f482b2ccc494c7dbdaf9a64bbdbc861fcbefce"}}</script>

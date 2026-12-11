@@ -21,7 +21,7 @@ Use the component registry and `scripts/catalog.py --id ID` to inspect recipes, 
 
 Editorial prose defaults to 33rem (528px), code to 48rem (768px), and wide evidence to 64rem (1024px), with 24px mobile gutters. Use wide figures as siblings of narrow reading blocks. One outer dotted frame is enough. Alternate explanation, evidence and interpretation; do not replace all structure with cards. Use left/right marginal annotations for nuance, keeping critical conditions in normal text. Animation should reveal a brief secondary note when seen, with a small replay control.
 
-Spacing comes from the base and scales with the brand's `--densidad`: a heading has more room before it than between it and its explanation, paragraphs keep `--prosa-parrafo`, and a figure, table or code block inside prose gets `--prosa-figura` on both sides. Never set these gaps by hand in the content. `scripts/test_editorial_layout.py` measures them at 1440/390/320 px.
+Spacing comes from the base and scales with the brand's `--densidad`: a heading has more room before it than between it and its explanation, paragraphs keep `--prosa-parrafo`, and moving between text and a figure, table or code block inside prose gets `--prosa-figura`; consecutive pieces of evidence keep the paragraph gap. Never set these gaps by hand in the content. `scripts/test_editorial_layout.py` measures them at 1440/390/320 px.
 
 Use `.prosa` for a reading block and `.pieza ancho` or `.pieza amplio` for its evidence. Close the prose block before the figure and continue in another block afterward; never widen the whole prose section to fit a table. Keep the original section/row/cell IDs when revising.
 

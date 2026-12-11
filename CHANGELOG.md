@@ -9,7 +9,7 @@
 
 ## Unreleased — Editorial rhythm, author voice and composition checks
 
-- Give figures, tables and code inside prose more room than a paragraph gap (`--prosa-figura`, 28px × `--densidad`), while a heading stays bound to the figure it introduces.
+- Give the move between text and figures, tables or code inside prose more room than a paragraph gap (`--prosa-figura`, 28px × `--densidad`). A heading stays bound to the figure it introduces; consecutive evidence keeps the paragraph gap.
 - Add `.tabla-editorial` for report tables: comfortable density on the `--t-*` scale, row headers in text type, right-aligned tabular numbers and a 48rem minimum for three or more columns, scrolled locally on phones.
 - Add `.diagrama-editorial`: a solid theme-aware surface and SVG label fill from `--tinta`, a `--diagrama-ancho` minimum drawing width and an authored `.diagrama-lectura` that replaces the drawing at 700px and below and in print.
 - Warn when an authored table has no named local scroller or confines three or more columns to the prose measure; `validate_artifact.py --strict-composition` fails on them. Chart alternatives, heatmaps and disclosures keep their own layout.
