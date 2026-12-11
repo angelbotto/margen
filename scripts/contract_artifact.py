@@ -248,7 +248,7 @@ def validate(html):
   require(bool(has(attr)),'Falta exploración de temas: '+attr)
  for attr in ['data-audio-global','data-audio-prueba','data-audio-volumen','data-audio-estado','data-comodidad','data-papel-tramado']:
   require(bool(has(attr)),'Falta el control estándar '+attr+'.')
- require(all(n.attrs.get('aria-pressed')=='true' for n in has('data-audio-global')),'La preferencia inicial de sonido debe estar habilitada; el contexto espera el primer clic.')
+ require(all(n.attrs.get('aria-pressed')=='false' for n in has('data-audio-global')),'El sonido empieza apagado; el lector lo activa si quiere.')
  require(len(has('data-revision'))==1,'Falta el montaje único de comentarios flotantes.')
  for attr in ['data-revision-editor','data-revision-panel','data-revision-texto','data-revision-contexto','data-revision-notas','data-revision-prompt','data-revision-estado','data-revision-modo','data-revision-lista','data-revision-guardar','data-revision-cancelar','data-revision-cerrar']:
   require(len(has(attr))==1,'Falta o se duplica '+attr+'.')

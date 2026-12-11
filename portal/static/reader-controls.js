@@ -114,6 +114,24 @@
     @media(max-width:700px){.barra.navegacion-editorial.bf-topbar .procedencia{display:none}}
     @media print{.bf-topbar-propia{display:none!important}}
     @media print{.bottifact-toolbar,.bf-controls-status,.bf-dock-tooltip{display:none!important}}
+    /* Reading axes. Without a choice the document keeps its own size, measure, leading and contrast. */
+    :root[data-tamano=s]{--escala:.9}:root[data-tamano=l]{--escala:1.12}:root[data-tamano=xl]{--escala:1.25}
+    :root[data-medida=narrow]{--medida:28rem}:root[data-medida=wide]{--medida:42rem}
+    :root[data-interlineado=tight]{--interlineado:1.45}:root[data-interlineado=loose]{--interlineado:1.9}
+    html:root[data-tamano] .hoja:not([data-presentation]){font-size:calc(15.5px * var(--escala))}
+    html:root[data-medida] .hoja:not([data-presentation]){--texto:var(--medida)}
+    html:root[data-interlineado] .hoja:not([data-presentation]){line-height:var(--interlineado)}
+    html:root[data-contraste=alto]{--tinta-2:var(--tinta);--tinta-3:color-mix(in srgb,var(--tinta) 82%,var(--papel));--linea:color-mix(in srgb,var(--tinta) 50%,var(--papel))}
+    @media(prefers-contrast:more){html:root:not([data-contraste=normal]){--tinta-2:var(--tinta);--tinta-3:color-mix(in srgb,var(--tinta) 82%,var(--papel));--linea:color-mix(in srgb,var(--tinta) 50%,var(--papel))}}
+    .bf-ejes{display:grid;gap:4px;margin:14px 0 0;padding:12px 0 0;border-top:1px solid var(--linea)}
+    .bf-eje{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:36px}
+    .bf-eje>span{font-weight:500;color:var(--tinta-2)}
+    .bf-segmentos{display:inline-flex;gap:2px;padding:2px;border-radius:8px;background:var(--panel)}
+    .bf-segmentos label{position:relative;display:grid;place-items:center;min-width:32px;height:30px;padding:0 9px;border-radius:6px;color:var(--tinta-2);cursor:pointer;line-height:1}
+    .bf-segmentos input{position:absolute;inset:0;margin:0;opacity:0;cursor:pointer}
+    .bf-segmentos label:has(:checked){background:var(--papel);color:var(--tinta);box-shadow:0 1px 2px color-mix(in srgb,var(--tinta) 14%,transparent)}
+    .bf-segmentos label:has(:focus-visible){outline:2px solid var(--foco);outline-offset:1px}
+    .bf-segmentos [data-paso=s]{font-size:.8em}.bf-segmentos [data-paso=l]{font-size:1.1em}.bf-segmentos [data-paso=xl]{font-size:1.25em}
     `;
     document.head.append(style);
     const bar = make("nav", null, "bottifact-toolbar");
@@ -514,6 +532,42 @@
         localStorage.getItem("bottifact-theme-favorites") || "[]",
       );
     } catch {}
+    // Reading axes: data attributes on the root, CSS variables in the style above.
+    const root = document.documentElement;
+    const axes = {
+      size: { attr: "tamano", label: "Tamaño", steps: [["s", "A", "Pequeño"], ["m", "A", "Normal"], ["l", "A", "Grande"], ["xl", "A", "Muy grande"]] },
+      measure: { attr: "medida", label: "Línea", steps: [["narrow", "Estrecha"], ["normal", "Normal"], ["wide", "Ancha"]] },
+      leading: { attr: "interlineado", label: "Interlineado", steps: [["tight", "Junto"], ["normal", "Normal"], ["loose", "Amplio"]] },
+      contrast: { attr: "contraste", label: "Contraste", steps: [["normal", "Normal"], ["high", "Alto"]] },
+    };
+    const highContrast = window.matchMedia?.("(prefers-contrast: more)");
+    const projectPolicy =
+      document.querySelector('meta[name="margen-theme-policy"]')?.content === "project";
+    const axis = (key) => {
+      const value = root.dataset[axes[key].attr];
+      if (key === "contrast") return value === "alto" ? "high" : value === "normal" ? "normal" : highContrast?.matches ? "high" : "normal";
+      return value || (key === "size" ? "m" : "normal");
+    };
+    function setAxis(key, value) {
+      const a = axes[key];
+      if (!a || !a.steps.some((s) => s[0] === value)) return;
+      // Default steps clear the attribute so the document's own rhythm returns; contrast keeps an explicit "normal".
+      if (key === "contrast") root.dataset.contraste = value === "high" ? "alto" : "normal";
+      else if (value === (key === "size" ? "m" : "normal")) delete root.dataset[a.attr];
+      else root.dataset[a.attr] = value;
+      for (const input of document.querySelectorAll('[data-eje="' + key + '"]'))
+        input.checked = input.value === axis(key);
+    }
+    // Standalone HTML remembers choices in this browser under one global key; the portal keeps them in the account.
+    const localKey = "margen-lectura";
+    let local = {};
+    try {
+      local = JSON.parse(localStorage.getItem(localKey) || "{}") || {};
+    } catch {}
+    for (const key of Object.keys(axes)) if (local[key]) setAxis(key, local[key]);
+    // Only what the reader changes is saved; the author's starting appearance never is.
+    const touched = new Set();
+    let applying = false;
     function preference() {
       return {
         theme: window.NotaTemas?.get().family,
@@ -522,27 +576,92 @@
         favorites,
         sound: window.NotaAudio?.preferred,
         volume: window.NotaAudio?.volume,
+        size: axis("size"),
+        measure: axis("measure"),
+        leading: axis("leading"),
+        contrast: axis("contrast"),
       };
+    }
+    const changes = () => {
+      const all = preference();
+      return Object.fromEntries([...touched].filter((k) => all[k] !== undefined).map((k) => [k, all[k]]));
+    };
+    function touch(...keys) {
+      if (applying) return;
+      keys.forEach((k) => touched.add(k));
+      const axisKeys = keys.filter((k) => k in axes);
+      if (axisKeys.length) {
+        for (const k of axisKeys) local[k] = axis(k);
+        try {
+          localStorage.setItem(localKey, JSON.stringify(local));
+        } catch {}
+      }
+      if (bridge && applied)
+        bridge.preferences(changes()).catch((e) => say(e.message));
     }
     let applied = false;
     function applyPreferences(p) {
       if (!p) return;
-      const projectAppearance =
-        document.querySelector('meta[name="margen-theme-policy"]')?.content ===
-        "project";
-      if (!projectAppearance && p.theme && p.mode)
+      applying = true;
+      if (!projectPolicy && (p.theme || p.mode))
         window.NotaTemas?.set({ family: p.theme, mode: p.mode });
-      const type = document.querySelector(
-        '[data-elegir-estilo][value="' + (p.typography || "editorial") + '"]',
+      const type = p.typography && document.querySelector(
+        '[data-elegir-estilo][value="' + p.typography + '"]',
       );
-      if (type && !projectAppearance) {
+      if (type && !projectPolicy) {
         type.checked = true;
         type.dispatchEvent(new Event("change", { bubbles: true }));
       }
       if (Array.isArray(p.favorites))
         favorites = p.favorites.filter((s) => typeof s === "string");
-      window.NotaAudio?.configure?.({ preferred: p.sound, volume: p.volume });
+      // Sound starts off in the portal, even in documents published when it started on.
+      window.NotaAudio?.configure?.({ preferred: p.sound === true, volume: p.volume });
+      for (const key of Object.keys(axes)) if (p[key]) setAxis(key, p[key]);
+      applying = false;
       updateFavorite();
+    }
+    if (appearance) {
+      const letters = appearance.querySelector('[data-preferencia-panel="letras"]');
+      const rows = make("div", null, "bf-ejes");
+      const id = appearance.querySelector(".apariencia-panel")?.id || "apariencia";
+      for (const [key, a] of Object.entries(axes)) {
+        const row = make("div", null, "bf-eje"),
+          name = make("span", a.label),
+          group = make("div", null, "bf-segmentos");
+        name.id = id + "-eje-" + key;
+        group.setAttribute("role", "radiogroup");
+        group.setAttribute("aria-labelledby", name.id);
+        for (const [value, text, title] of a.steps) {
+          const option = make("label", text),
+            input = make("input");
+          option.dataset.paso = value;
+          input.type = "radio";
+          input.name = id + "-" + key;
+          input.value = value;
+          input.dataset.eje = key;
+          input.checked = value === axis(key);
+          if (title) input.setAttribute("aria-label", title);
+          option.prepend(input);
+          group.append(option);
+        }
+        row.append(name, group);
+        rows.append(row);
+      }
+      letters?.querySelector(".apariencia-muestra")?.before(rows);
+      if (letters && !rows.isConnected) letters.append(rows);
+      // Size and leading replace the older single "comfortable reading" switch.
+      appearance.querySelectorAll("[data-comodidad]").forEach((b) => (b.hidden = true));
+      root.removeAttribute("data-lectura-comoda");
+      appearance.addEventListener("change", (e) => {
+        const key = e.target.dataset?.eje;
+        if (!key) return;
+        setAxis(key, e.target.value);
+        touch(key);
+      });
+      highContrast?.addEventListener("change", () => {
+        for (const input of appearance.querySelectorAll('[data-eje="contrast"]'))
+          input.checked = input.value === axis("contrast");
+      });
     }
     if (!Array.isArray(favorites)) favorites = [];
     let favoriteButton,
@@ -621,8 +740,7 @@
           );
         } catch {}
         updateFavorite();
-        if (bridge)
-          bridge.preferences(preference()).catch((e) => say(e.message));
+        touch("favorites");
       });
       updateFavorite();
     }
@@ -662,24 +780,32 @@
         comment.disabled = !value.permissions.comment && !!value.author;
         note.disabled = !value.verified;
         bundle.disabled = !value.verified;
-        if (!applied && value.reader) {
+        // null means the host is still loading the account's preferences.
+        if (!applied && value.reader && value.reader.preferences !== null) {
           applyPreferences(value.reader.preferences);
           applied = true;
         }
       });
       bridge.controlsReady?.();
     }
+    const keyOf = {
+      "data-elegir-tema": "theme",
+      "data-elegir-modo": "mode",
+      "data-elegir-estilo": "typography",
+      "data-audio-volumen": "volume",
+    };
     document.addEventListener("change", (e) => {
       if (!bar.contains(e.target)) return;
       updateFavorite();
-      if (bridge && applied)
-        bridge.preferences(preference()).catch((e) => say(e.message));
+      const attr = Object.keys(keyOf).find((a) => e.target.hasAttribute?.(a));
+      // A project-styled document's appearance changes last only for this reading.
+      if (attr && !(projectPolicy && attr !== "data-audio-volumen")) touch(keyOf[attr]);
     });
     document.addEventListener("nota:tema", updateFavorite);
     // Sound toggles are buttons; commit after their own handlers update the preference.
     bar.addEventListener("click", (e) => {
-      if (e.target.closest("[data-audio-global]") && bridge && applied)
-        queueMicrotask(() => bridge.preferences(preference()).catch(() => {}));
+      if (e.target.closest("[data-audio-global]"))
+        queueMicrotask(() => touch("sound"));
     });
     window.BottifactReaderControls.get = () => ({
       connected: !!bridge,
