@@ -657,6 +657,36 @@ th { background: var(--panel); color: var(--tinta-2); font: 12px/1.6 var(--mono)
 .diagrama-caja > svg { width: 100%; min-width: 640px; max-width: none; display: block; }
 .diagrama { padding: clamp(12px,3vw,28px); background: var(--panel); border: 1px dashed var(--linea-fuerte); }
 .diagrama text { fill: var(--tinta); font-family: var(--mono); }
+/* Evidencia editorial: se lee a otro ritmo que una grilla de registros. Tres o más
+   columnas piden ancho propio y, en el teléfono, desplazamiento local. */
+.tabla-editorial table { font-size: var(--t-md); line-height: 1.6; }
+.tabla-editorial .tabla-caja:has(thead tr > :nth-child(3)) table { min-width: 48rem; }
+.tabla-editorial .tabla-caja.densa table { min-width: 58rem; }
+.tabla-editorial :is(th,td) { padding: calc(14px * var(--densidad, 1)) calc(20px * var(--densidad, 1)); }
+.tabla-editorial tbody th[scope='row'] { background: transparent; color: var(--tinta); font: var(--peso-medio, 500) var(--t-md)/1.6 var(--sans); }
+.tabla-editorial .numero { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tabla-editorial code { overflow-wrap: anywhere; }
+/* Diagrama editorial: superficie sólida y texto SVG que siguen el tema. Un SVG pinta
+   en negro por defecto y desaparece en modo oscuro si nadie le da `fill`. */
+.diagrama-editorial { --diagrama-superficie: var(--papel); }
+.marcos-editoriales figure.diagrama-editorial { background: var(--diagrama-superficie); padding: clamp(16px,2vw,20px); }
+.diagrama-editorial > figcaption { margin-block: 0 calc(20px * var(--densidad, 1)); color: var(--tinta); font: var(--peso-fuerte, 600) var(--t-md)/1.5 var(--sans); }
+.diagrama-editorial .diagrama-caja { color: var(--tinta); background: var(--diagrama-superficie); border: 1px solid var(--linea-fuerte); border-radius: calc(12px * var(--radio, 1)); }
+.diagrama-editorial .diagrama-caja > svg { min-width: var(--diagrama-ancho, 1160px); background: var(--diagrama-superficie); }
+.diagrama-editorial svg text { fill: var(--tinta); font-family: var(--sans); }
+.diagrama-editorial .diagrama-lectura { display: none; }
+.diagrama-editorial .diagrama-lectura ol { margin: 0; padding: 0; list-style: none; }
+.diagrama-editorial .diagrama-lectura li { padding-block: calc(14px * var(--densidad, 1)); border-bottom: 1px solid var(--linea); }
+.diagrama-editorial .diagrama-lectura strong { display: block; font-size: var(--t-md); }
+.diagrama-editorial .diagrama-lectura p { margin: 6px 0 0; line-height: 1.6; }
+@media (max-width: 700px) {
+  .diagrama-editorial:has(> .diagrama-lectura) > .diagrama-caja { display: none; }
+  .diagrama-editorial .diagrama-lectura { display: block; }
+}
+@media print {
+  .diagrama-editorial:has(> .diagrama-lectura) > .diagrama-caja { display: none; }
+  .diagrama-editorial .diagrama-lectura { display: block; }
+}
 
 /* 06 — El índice nunca desaparece: en móvil es parte del documento. */
 .indice { font: 13px/1.5 var(--sans); color: var(--tinta-3); }
@@ -3039,6 +3069,7 @@ body:has(.revision-barra) { padding-bottom:0; }
   --prosa-despues-titulo: calc(8px * var(--densidad, 1));
   --prosa-bloque: calc(32px * var(--densidad, 1));
   --prosa-ceja: calc(10px * var(--densidad, 1));
+  --prosa-figura: calc(28px * var(--densidad, 1));
 }
 @media screen {
   :is(.hoja:not([data-presentation]), .hoja:not([data-presentation]) > .pagina) > article:not([class]):not([style], [data-ritmo="propio"]):not([data-ritmo="propio"] *) {
@@ -3121,6 +3152,33 @@ body:has(.revision-barra) { padding-bottom:0; }
   .card-editorial, .antes-despues, .kept, .pie .campos, .grafica-leyenda, .calor-leyenda, .analitica-leyenda, .lista-estados, .tabla-caja, .grafica-caja, .escena-caja, .escritura-caja,
   .galeria-pista, .apariencia-panel, [data-ritmo="propio"]
 ) *) > :is(section, article) + :is(section, article) { margin-block-start: var(--prosa-bloque); }
+
+/* Figures and tables are evidence, not another paragraph: moving between text and
+   evidence gets more room than the paragraph gap. A heading still binds to the
+   figure it introduces, and consecutive pieces of evidence keep the paragraph gap. */
+.hoja:not([data-presentation]) :is(
+  .prosa, .pieza, .apunte-cuerpo, .marco-contenido,
+  .revisiones-editoriales > li, .cards-trazadas > article,
+  section:not([class]), section[class=""], section[class="ancho"], section[class="amplio"], figure[class="ancho"], figure[class="amplio"],
+  div:not([class]), div[class=""], article:not([class]), article[class=""], li
+):not(.hoja > article:not([class]):not([style], [data-ritmo="propio"]):not([data-ritmo="propio"] *), .pagina > article:not([class]):not([style], [data-ritmo="propio"]):not([data-ritmo="propio"] *), [style]:not(.prosa), .cronologia > li, .estanteria > li, .nota-sonido > div, [data-ritmo="propio"], [data-visor], [data-explorador], [data-revision], .card-editorial):not(:is(
+  [data-presentation], [data-visor], [data-explorador], [data-revision],
+  nav, form, dialog, table, pre, button, .indice, .datos, .codigo, .terminal,
+  .card-editorial, .antes-despues, .kept, .pie .campos, .grafica-leyenda, .calor-leyenda, .analitica-leyenda, .lista-estados, .tabla-caja, .grafica-caja, .escena-caja, .escritura-caja,
+  .galeria-pista, .apariencia-panel, [data-ritmo="propio"]
+) *) > :is(p, ul, ol, dl, blockquote, section, article, div:not(.tabla-caja, .codigo), .prosa) + :is(figure, .tabla-caja, .codigo) { margin-block-start: var(--prosa-figura); }
+
+.hoja:not([data-presentation]) :is(
+  .prosa, .pieza, .apunte-cuerpo, .marco-contenido,
+  .revisiones-editoriales > li, .cards-trazadas > article,
+  section:not([class]), section[class=""], section[class="ancho"], section[class="amplio"], figure[class="ancho"], figure[class="amplio"],
+  div:not([class]), div[class=""], article:not([class]), article[class=""], li
+):not(.hoja > article:not([class]):not([style], [data-ritmo="propio"]):not([data-ritmo="propio"] *), .pagina > article:not([class]):not([style], [data-ritmo="propio"]):not([data-ritmo="propio"] *), [style]:not(.prosa), .cronologia > li, .estanteria > li, .nota-sonido > div, [data-ritmo="propio"], [data-visor], [data-explorador], [data-revision], .card-editorial):not(:is(
+  [data-presentation], [data-visor], [data-explorador], [data-revision],
+  nav, form, dialog, table, pre, button, .indice, .datos, .codigo, .terminal,
+  .card-editorial, .antes-despues, .kept, .pie .campos, .grafica-leyenda, .calor-leyenda, .analitica-leyenda, .lista-estados, .tabla-caja, .grafica-caja, .escena-caja, .escritura-caja,
+  .galeria-pista, .apariencia-panel, [data-ritmo="propio"]
+) *) > :is(figure, .tabla-caja, .codigo) + :is(p, ul, ol, dl, blockquote, section, article, div:not(.tabla-caja, .codigo), .prosa, h1, h2, h3, h4, h5, h6) { margin-block-start: var(--prosa-figura); }
 
 
 .hoja:not([data-presentation]) :is(
@@ -8175,4 +8233,4 @@ return Prism;})({Prism:{manual:true,disableWorkerMessageHandler:true}}), "/* Mar
 })();
 
 </script>
-<script type="application/json" data-nota-manifiesto>{"version": "4", "paginas": ["contenido"], "modulos": ["packages/core/components/interface.js", "packages/core/components/reader-controls.js", "packages/core/components/audio.js", "packages/core/components/controls.js", "packages/core/components/editorial-pieces.js", "packages/core/components/reader.js", "packages/core/components/prototype.js", "packages/core/components/code.js", "packages/core/components/review.js"], "fuentes": {"packages/core/styles/fonts.css": "bffbc7a35f2bd409f0938757c3edfd20c7ef627d2f2f11af741fdd3d5f2eee76", "packages/core/styles/artifact.css": "f0366019d9d430c71c12846cbd780b38c99bf9ac2a131a8b6d10664a9fddeb55", "packages/core/components/interface.js": "50f76d5de2f440c011c7d633e32f02cf6c9ead3c94c5176a6fa2e7833f418196", "packages/core/components/reader-controls.js": "67f2343ef22d9fedaabbe485c267f2c6995183c9ab655d3c7f27aae5503c4fe2", "packages/core/components/audio.js": "db6014d04e8710e87912c453eedbe9c24b7feb8bfb02934f5c0cca26da682232", "packages/core/components/controls.js": "b3881b4411e12ae56a1859a56dd14c2fb073712fa732874fce50e9c2061d0aa5", "packages/core/components/editorial-pieces.js": "5bbb64a1e6d54b0f990ff721be87655eb043d6cf2a701d546e9eabcc457958cd", "packages/core/components/reader.js": "52df506c4933ea3db814e47a9da4753f35f35b58d920f05ea54398688612e14c", "packages/core/components/prototype.js": "05e617a8729db75ac8171dc1681f014c532d7a67a41727d97309bbbee58025bd", "packages/core/components/code.js": "b1e2a988188911b1c88e471bc0887d1340c43d0682af7a4ffc8d20cee5efc7fd", "packages/core/components/review.js": "7af561112696782ed19b66e0ec4759cba84ee0324063fbb2726624740db17c2c"}}</script>
+<script type="application/json" data-nota-manifiesto>{"version": "4", "paginas": ["contenido"], "modulos": ["packages/core/components/interface.js", "packages/core/components/reader-controls.js", "packages/core/components/audio.js", "packages/core/components/controls.js", "packages/core/components/editorial-pieces.js", "packages/core/components/reader.js", "packages/core/components/prototype.js", "packages/core/components/code.js", "packages/core/components/review.js"], "fuentes": {"packages/core/styles/fonts.css": "bffbc7a35f2bd409f0938757c3edfd20c7ef627d2f2f11af741fdd3d5f2eee76", "packages/core/styles/artifact.css": "4926f4bf1c05920e2f9b63ac068e7adf8c072f5ac0d6b57be8cc002e57d41738", "packages/core/components/interface.js": "50f76d5de2f440c011c7d633e32f02cf6c9ead3c94c5176a6fa2e7833f418196", "packages/core/components/reader-controls.js": "67f2343ef22d9fedaabbe485c267f2c6995183c9ab655d3c7f27aae5503c4fe2", "packages/core/components/audio.js": "db6014d04e8710e87912c453eedbe9c24b7feb8bfb02934f5c0cca26da682232", "packages/core/components/controls.js": "b3881b4411e12ae56a1859a56dd14c2fb073712fa732874fce50e9c2061d0aa5", "packages/core/components/editorial-pieces.js": "5bbb64a1e6d54b0f990ff721be87655eb043d6cf2a701d546e9eabcc457958cd", "packages/core/components/reader.js": "52df506c4933ea3db814e47a9da4753f35f35b58d920f05ea54398688612e14c", "packages/core/components/prototype.js": "05e617a8729db75ac8171dc1681f014c532d7a67a41727d97309bbbee58025bd", "packages/core/components/code.js": "b1e2a988188911b1c88e471bc0887d1340c43d0682af7a4ffc8d20cee5efc7fd", "packages/core/components/review.js": "7af561112696782ed19b66e0ec4759cba84ee0324063fbb2726624740db17c2c"}}</script>

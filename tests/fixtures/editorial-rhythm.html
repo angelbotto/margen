@@ -1,0 +1,40 @@
+<section id="plain-prose">
+  <h2>Plain semantic prose</h2>
+  <p>A section without component classes must still be readable.</p>
+  <h3 id="plain-subheading">A second question</h3>
+  <p>The heading and this explanation form a group.</p>
+  <ul><li>A short item.</li><li>https://example.test/a-very-long-unbroken-reference-that-must-wrap-inside-the-reading-column-without-expanding-the-mobile-document</li></ul>
+  <figure id="evidence-a"><blockquote>First consecutive piece of evidence.</blockquote></figure>
+  <figure id="evidence-b"><blockquote>Second piece; a sequence keeps the paragraph gap.</blockquote></figure>
+</section>
+<section class="prosa" id="explicit-prose">
+  <h2>Evidence needs room</h2>
+  <p id="before-inline-figure">This reading block stays narrow; the wide table is its sibling.</p>
+  <figure id="inline-figure"><blockquote>A short quotation is evidence, not another paragraph.</blockquote><figcaption>Synthetic quotation.</figcaption></figure>
+  <p id="after-inline-figure">The paragraph after evidence starts a new thought.</p>
+  <h3 id="explicit-subheading">Interpretation</h3>
+  <p>The gap before this heading is larger than the gap after it.</p>
+</section>
+<figure class="pieza ancho tabla-editorial" id="wide-evidence">
+  <h3>Illustrative balances</h3>
+  <div class="tabla-caja" tabindex="0" role="region" aria-label="Illustrative balances, horizontally scrollable">
+    <table>
+      <caption>Synthetic layout fixture · units</caption>
+      <thead><tr><th scope="col">Account</th><th scope="col">Before</th><th scope="col">After</th><th scope="col">Explanation</th></tr></thead>
+      <tbody><tr><th scope="row">Example account</th><td class="numero">0</td><td class="numero">12</td><td>A deliberately longer description keeps ordinary words intact.</td></tr></tbody>
+    </table>
+  </div>
+  <h3 id="component-subheading">What the evidence means</h3>
+  <p>Internal component headings must not lose their spacing either.</p>
+</figure>
+<figure class="pieza amplio diagrama-editorial" id="flow-diagram">
+  <figcaption>Synthetic flow in three steps</figcaption>
+  <div class="diagrama-caja" tabindex="0" role="region" aria-label="Synthetic flow diagram, horizontally scrollable" style="--diagrama-ancho:760px">
+    <svg viewBox="0 0 760 160" role="img" aria-describedby="flow-reading"><g fill="none" stroke="currentColor"><rect x="10" y="40" width="220" height="80" rx="6"/><rect x="270" y="40" width="220" height="80" rx="6"/><rect x="530" y="40" width="220" height="80" rx="6"/><path d="M230 80h36M490 80h36"/></g><g font-size="16" text-anchor="middle"><text id="diagram-label" x="120" y="86">Source</text><text x="380" y="86">Compare</text><text x="640" y="86">Explain</text></g></svg>
+  </div>
+  <div class="diagrama-lectura" id="flow-reading"><ol>
+    <li><strong>1. Source</strong><p>Read the source balance at the cut-off.</p></li>
+    <li><strong>2. Compare</strong><p>Match each movement against the ledger.</p></li>
+    <li><strong>3. Explain</strong><p>Every difference is explained or remains open with an owner.</p></li>
+  </ol></div>
+</figure>

@@ -200,13 +200,24 @@ def composition_warnings(html):
   while parent:ancestors.append(parent);parent=parent.parent
   if not any('hoja' in n.classes for n in ancestors):continue
   if any('data-presentation' in n.attrs or n.attrs.get('data-ritmo')=='propio' or 'data-visor' in n.attrs or 'data-explorador' in n.attrs for n in [table,*ancestors]):continue
+  confined=False
   cells=[n for n in table.descendants() if n.tag in {'td','th'}]
-  if not any(len(' '.join(n.text().split()))>=180 for n in cells):continue
   caption=next((n.text().strip() for n in table.children if n.tag=='caption'),'table')
   label=table.attrs.get('id') or caption[:100]
+  # Tables that belong to a component (chart alternatives, heatmaps, disclosures) own their layout.
+  authored=not any(n.tag in {'details','template'} or n.classes & {'nota-grafica','grafica-caja','tabla-calor','datos'} or 'data-grafica' in n.attrs for n in [table,*ancestors])
+  if authored:
+   rows=[n for n in table.descendants() if n.tag=='tr']
+   columns=max((sum(int(c.attrs.get('colspan') or 1) if str(c.attrs.get('colspan') or 1).isdigit() else 1 for c in row.children if c.tag in {'th','td'}) for row in rows),default=0)
+   if not any('tabla-caja' in n.classes for n in ancestors):
+    warnings.append(label+': table has no named local scroller; wrap it in .tabla-caja with tabindex="0", role="region" and an accessible label.')
+   confined=columns>=3 and not any(n.classes & {'ancho','amplio'} and layout_boundary(n.parent) for n in ancestors)
+   if confined:
+    warnings.append(label+': '+str(columns)+' columns are confined to the prose measure; place a .ancho/.amplio figure beside the prose block, directly in .hoja/.pagina.')
+  if not any(len(' '.join(n.text().split()))>=180 for n in cells):continue
   if any('densa' in n.classes for n in [table,*ancestors]):
    warnings.append(label+': narrative table cells use dense spacing; remove "densa" and give definitions room to wrap. Verify the longest cell at 390px and desktop.')
-  if not any(n.classes & {'ancho','amplio'} for n in ancestors):
+  if not confined and not any(n.classes & {'ancho','amplio'} for n in ancestors):
    warnings.append(label+': narrative table has no wide evidence wrapper; place it in .ancho or .amplio beside prose, or explicitly own its layout with data-ritmo="propio".')
  for node in doc.live:
   if node.tag not in {'section','article','div'} or not node.classes:continue
@@ -218,7 +229,7 @@ def composition_warnings(html):
   if node.classes <= {'ancho','amplio'}:continue
   if any(a.tag in {'h1','h2','h3','h4','h5','h6'} and b.tag in {'p','ul','ol','dl','blockquote'} for a,b in zip(node.children,node.children[1:])):
    warnings.append((node.attrs.get('id') or node.tag+'.'+'.'.join(sorted(node.classes)))+': custom prose wrapper has no canonical rhythm; add class="prosa" or data-ritmo="propio" for an intentionally custom layout. Check heading spacing in a browser.')
- return warnings
+ return list(dict.fromkeys(warnings))
 
 def layout_boundary(node):
  if node is None:return False

@@ -1,5 +1,7 @@
 """Versiones, notas privadas y contexto portable. Nunca ejecuta HTML recibido."""
 import difflib
+import threading
+from collections import OrderedDict
 from functools import lru_cache
 from pathlib import Path
 import hashlib
@@ -104,7 +106,10 @@ def anchor_status(anchor, content, parsed=None):
     needle = citation or text
     if scope and needle and scope.count(needle) == 1:
         return 'exact'
-    whole = normalize(extract_text(content))
+    # Cached on the parsed document: every thread of a version reuses one text extraction.
+    whole = getattr(p, 'whole', None)
+    if whole is None:
+        whole = p.whole = normalize(extract_text(content))
     if needle:
         count = whole.count(needle)
         if count == 1:
@@ -143,11 +148,28 @@ def compare(before, after):
 def cached_document(path):
     content=Path(path).read_text();return content,outline(content)
 
+
+_anchor_statuses=OrderedDict()
+_anchor_lock=threading.Lock()
+
+def cached_anchor_status(path,anchor):
+    # Files are content-addressed (sha), so a status never goes stale for the same path and anchor.
+    # Parsing a 1 MB document is the slow part of the inbox; repeat visits only look up this table.
+    key=(path,hashlib.sha256(json.dumps([anchor.get(k,'') for k in ('reference','text','quote','prefix','suffix')]).encode()).hexdigest())
+    with _anchor_lock:
+        if key in _anchor_statuses:
+            _anchor_statuses.move_to_end(key);return _anchor_statuses[key]
+    content,parsed=cached_document(path)
+    status=anchor_status(anchor,content,parsed)
+    with _anchor_lock:
+        _anchor_statuses[key]=status
+        while len(_anchor_statuses)>20000:_anchor_statuses.popitem(last=False)
+    return status
+
 def context_for(store,db,a,thread,origin):
     original=db.execute('SELECT v.*,m.source FROM versions v LEFT JOIN version_meta m ON m.version=v.id WHERE v.id=? AND v.artifact=?',(thread['version'],a['id'])).fetchone()
     current=db.execute('SELECT sha FROM versions WHERE id=?',(a['current_version'],)).fetchone()
-    content,parsed=cached_document(str(store.files/(current['sha']+'.html'))) if current else ('',None)
-    status=anchor_status(thread['anchor'],content,parsed) if current else 'missing'
+    status=cached_anchor_status(str(store.files/(current['sha']+'.html')),thread['anchor']) if current else 'missing'
     return {'artifact':a['id'],'document_id':a['document_id'],'url':origin+'/a/'+a['id']+'?thread='+quote(thread['thread']),
             'version':thread['version'],'current_version':a['current_version'],'version_sha256':original['sha'] if original else '',
             'source':json.loads(original['source'] or '{}') if original else {},'anchor_status':status}

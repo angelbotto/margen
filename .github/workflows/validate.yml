@@ -106,6 +106,7 @@ jobs:
             run: |
               python scripts/test_editorial_flow.py
               python scripts/test_narrative_tables.py
+              python scripts/test_editorial_layout.py
               python scripts/test_editorial_reference.py
               python scripts/test_editorial_web.py
               retry python scripts/test_editorial_atlas.py

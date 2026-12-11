@@ -173,7 +173,7 @@ def router(ctx):
     @router.get('/api/developers/catalog')
     def catalog(request: Request):
         user = who(request)
-        with store.db() as db:
+        with store.db(read=True) as db:
             items = list(bundled().values())
             rows = db.execute("SELECT s.*,u.name AS author FROM developer_submissions s JOIN users u ON u.id=s.owner WHERE s.status='approved' ORDER BY s.updated DESC LIMIT 201").fetchall()
             items += [entry(row) for row in rows[:200]]
@@ -182,13 +182,13 @@ def router(ctx):
 
     @router.get('/api/developers/items/{key}')
     def detail(key: str, request: Request):
-        with store.db() as db:
+        with store.db(read=True) as db:
             user = who(request)
             return decorate(db, find(db, key, user), user, True)
 
     @router.get('/api/developers/items/{key}/download')
     def download(key: str, request: Request):
-        with store.db() as db:
+        with store.db(read=True) as db:
             item = find(db, key, who(request))
         package = {k: item[k] for k in ('slug', 'version', 'kind', 'title', 'description', 'license', 'source_url', 'content', 'typography', 'design') if k in item}
         package['schema'] = 1
@@ -200,7 +200,7 @@ def router(ctx):
 
     @router.get('/api/developers/items/{key}/preview')
     def preview(key: str, request: Request):
-        with store.db() as db:
+        with store.db(read=True) as db:
             item = find(db, key, who(request))
         mode = 'dark' if request.query_params.get('mode') == 'dark' else 'light'
         scripts = bundled_preview_scripts(key)
@@ -246,7 +246,7 @@ def router(ctx):
         all_submissions = request.query_params.get('scope') == 'review'
         if all_submissions and not is_admin(user):
             raise HTTPException(403, 'Sólo administración puede revisar aportes de otros autores.')
-        with store.db() as db:
+        with store.db(read=True) as db:
             rows = db.execute('SELECT s.*,u.name AS author FROM developer_submissions s JOIN users u ON u.id=s.owner ' +
                               ('' if all_submissions else 'WHERE s.owner=? ') + 'ORDER BY s.created DESC LIMIT 201',
                               () if all_submissions else (user['id'],)).fetchall()
@@ -364,7 +364,7 @@ def router(ctx):
     @router.get('/api/developers/targets')
     def targets(request: Request):
         user = account(request)
-        with store.db() as db:
+        with store.db(read=True) as db:
             rows = db.execute('SELECT id,title,current_version FROM artifacts WHERE owner=? ORDER BY updated DESC LIMIT 201', (user['id'],)).fetchall()
             return {'items': [dict(row) for row in rows[:200]], 'truncated': len(rows) > 200}
 

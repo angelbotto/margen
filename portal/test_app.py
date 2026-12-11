@@ -349,4 +349,22 @@ class PreviewAndAttachmentTests(unittest.TestCase):
         self.assertEqual(self.guest.get(preview).status_code,200)
         self.assertEqual(self.guest.get(attachment).status_code,200)
 
+    def test_preview_revalidates_after_permissions_and_links_shared_core_styles(self):
+        core='<style data-nota-fuente="packages/core/styles/artifact.css">'+'.prosa{color:#123456}\n'*400+'</style><p>Un párrafo suficientemente largo para que la miniatura muestre el documento.</p>'
+        a=self.owner.post('/api/artifacts',json={'title':'Con estilos','html':core+HTML.replace('informe-prueba','con-estilos')}).json()
+        preview='/api/artifacts/'+a['id']+'/preview'
+        r=self.owner.get(preview)
+        self.assertEqual(r.headers['cache-control'],'private, max-age=300')
+        self.assertNotIn('#123456',r.text)
+        style=re.search(r'href="(/api/preview-styles/[0-9a-f]{64}\.css)"',r.text)[1]
+        css=self.guest.get(style)
+        self.assertIn('#123456',css.text);self.assertEqual(css.headers['cache-control'],'public, max-age=31536000, immutable')
+        self.assertEqual(self.guest.get('/api/preview-styles/..%2Fbottifact.sqlite3').status_code,404)
+        cached=self.owner.get(preview,headers={'If-None-Match':r.headers['etag']})
+        self.assertEqual((cached.status_code,cached.content),(304,b''))
+        for c in [self.other,self.guest]:
+            self.assertEqual(c.get(preview,headers={'If-None-Match':r.headers['etag']}).status_code,404)
+        self.owner.post('/api/artifacts/'+a['id']+'/versions',json={'title':'Con estilos','html':core+HTML.replace('informe-prueba','con-estilos').replace('Cifra','Otra cifra')})
+        self.assertEqual(self.owner.get(preview,headers={'If-None-Match':r.headers['etag']}).status_code,200)
+
 if __name__=='__main__':unittest.main()
