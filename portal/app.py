@@ -145,6 +145,10 @@ class Store:
                 # Only duplicate rows remain after UPDATE OR IGNORE above.
                 for table in ['reader_saves', 'reader_likes']:
                     db.execute(f'DELETE FROM {table} WHERE user=?', (old['id'],))
+                # The canonical account keeps its own preferences; an alias's move over only if it has none.
+                if db.execute("SELECT 1 FROM sqlite_master WHERE name='reader_preferences'").fetchone():
+                    db.execute('UPDATE OR IGNORE reader_preferences SET owner=? WHERE owner=?', (uid,old['id']))
+                    db.execute('DELETE FROM reader_preferences WHERE owner=?', (old['id'],))
                 db.execute('UPDATE delivery_batches SET user=? WHERE user=?',(uid,old['id']))
                 # Los duplicados se conservan con su dueño histórico; la administración los ve.
                 db.execute('UPDATE bookmarks SET owner=? WHERE owner=? AND url NOT IN (SELECT url FROM bookmarks WHERE owner=?)', (uid,old['id'],uid))
@@ -747,6 +751,8 @@ def create_app(data=None, origin=None, issuer=None, audience=None):
     mount_workspace(app,store,origin,who,account,payload,clean,artifact_for,permissions,threads,snapshot,is_admin)
     from portal.reader_actions import mount as mount_reader_actions
     mount_reader_actions(app,store,who,account,payload,artifact_for,permissions)
+    from portal.reader_preferences import mount as mount_reader_preferences
+    mount_reader_preferences(app,store,account,payload)
     from portal.developers import mount as mount_developers
     mount_developers(app,store,who,account,payload,clean,is_admin,artifact_for,publish)
     mount_context(app,store,origin,account,payload,clean,artifact_for,permissions)

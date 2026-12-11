@@ -5658,8 +5658,8 @@ main.hoja[data-presentation]{margin-top:22px}
 
       <button type="button" data-audio-prueba>Probar sonido</button>
       <label>Volumen <output data-audio-volumen-valor>65 %</output><input type="range" min="0" max="100" value="65" step="5" aria-label="Volumen del sonido" data-audio-volumen></label>
-      <p role="status" data-audio-estado>Sonido habilitado. Se activa después del primer clic. Puedes apagarlo abajo.</p>
-    </fieldset><p class="apariencia-nota">Clics, lápiz y pequeños gestos. Sin música de fondo. Tu elección de silencio se recuerda en este navegador.</p><div class="apariencia-pie"><button type="button" data-audio-global aria-pressed="true"><span data-audio-etiqueta>Sonidos activados</span><span class="interruptor" aria-hidden="true"></span></button></div></section>
+      <p role="status" data-audio-estado>Sonido apagado. Puedes activarlo abajo.</p>
+    </fieldset><p class="apariencia-nota">Clics, lápiz y pequeños gestos. Sin música de fondo. Empieza en silencio; tu elección se recuerda.</p><div class="apariencia-pie"><button type="button" data-audio-global aria-pressed="false"><span data-audio-etiqueta>Sonidos apagados</span><span class="interruptor" aria-hidden="true"></span></button></div></section>
   </div>
 </details></header><main class="hoja lectura-guiada nota-estandar marcos-editoriales multipagina edicion" data-lectura data-progreso-pagina data-historial data-enlaces-internos lang="es"><article class="pagina viva" id="memo" data-pagina><header class="cabecera"><h1>Mi lectura</h1><p class="bajada">Voz ejecutiva, evidencia y una biblioteca al servicio del argumento.</p></header><nav class="indice" tabindex="0" aria-label="En esta página"><p class="ceja">En esta página</p><ol><li><a href="#lectura-ejecutiva">Una base común para compartir criterio.</a></li><li><a href="#balance">Highlights y lowlights</a></li><li><a href="#catalogo-visual">La evidencia tiene más de una forma.</a></li><li><a href="#peso-evidencia">47 de 98 recetas para explorar evidencia.</a></li><li><a href="#propuesta">Propongo estandarizar la voz y comprobar el resultado.</a></li><li><a href="#pasos">La siguiente comprobación</a></li><li><a href="#metodo">Alcance de esta lectura</a></li></ol></nav><section id="lectura-ejecutiva"><p class="ceja">Margen / memo de trabajo / 15 sep 2026</p>
 <h2>Una base común para compartir criterio.</h2>
@@ -5935,6 +5935,40 @@ main.hoja[data-presentation]{margin-top:22px}
     @media(max-width:700px){.barra.navegacion-editorial.bf-topbar .procedencia{display:none}}
     @media print{.bf-topbar-propia{display:none!important}}
     @media print{.bottifact-toolbar,.bf-controls-status,.bf-dock-tooltip{display:none!important}}
+    /* Reading axes. Without a choice the document keeps its own size, measure, leading and contrast. */
+    :root[data-tamano=s]{--escala:.9}:root[data-tamano=l]{--escala:1.12}:root[data-tamano=xl]{--escala:1.25}
+    :root[data-medida=narrow]{--medida:28rem}:root[data-medida=wide]{--medida:42rem}
+    :root[data-interlineado=tight]{--interlineado:1.45}:root[data-interlineado=loose]{--interlineado:1.9}
+    html:root[data-tamano] .hoja:not([data-presentation]){font-size:calc(15.5px * var(--escala))}
+    html:root[data-medida] .hoja:not([data-presentation]){--texto:var(--medida)}
+    html:root[data-interlineado] .hoja:not([data-presentation]){line-height:var(--interlineado)}
+    html:root[data-contraste=alto]{--tinta-2:var(--tinta);--tinta-3:color-mix(in srgb,var(--tinta) 82%,var(--papel));--linea:color-mix(in srgb,var(--tinta) 50%,var(--papel))}
+    @media(prefers-contrast:more){html:root:not([data-contraste=normal]){--tinta-2:var(--tinta);--tinta-3:color-mix(in srgb,var(--tinta) 82%,var(--papel));--linea:color-mix(in srgb,var(--tinta) 50%,var(--papel))}}
+    .bf-ejes{display:grid;gap:4px;margin:14px 0 0;padding:12px 0 0;border-top:1px solid var(--linea)}
+    .bf-eje{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:36px}
+    .bf-eje>span{font-size:var(--t-sm);font-weight:var(--peso-medio);color:var(--tinta-2)}
+    .bf-segmentos{display:inline-flex;gap:2px;padding:2px;border-radius:8px;background:var(--panel)}
+    .bf-segmentos label{position:relative;display:grid;place-items:center;min-width:32px;height:30px;padding:0 9px;border-radius:6px;color:var(--tinta-2);font-size:var(--t-sm);cursor:pointer;line-height:1}
+    .bf-segmentos input{position:absolute;inset:0;margin:0;opacity:0;cursor:pointer}
+    .bf-segmentos label:has(:checked){background:var(--papel);color:var(--tinta);box-shadow:var(--sombra-1)}
+    .bf-segmentos label:has(:focus-visible){outline:2px solid var(--foco);outline-offset:1px}
+    .bf-segmentos [data-paso=s]{font-size:.8em}.bf-segmentos [data-paso=l]{font-size:1.1em}.bf-segmentos [data-paso=xl]{font-size:1.25em}
+    /* Type pairings as one-line rows: sample in its own face, name, faces in grey; the panel fits without scrolling. */
+    .bottifact-toolbar .apariencia-panel .apariencia-estilos{display:grid;grid-template-columns:minmax(0,1fr);gap:1px;max-height:none;overflow:visible;padding:0}
+    .bottifact-toolbar .apariencia-panel .apariencia-estilos label{position:relative;display:grid;grid-template-columns:32px minmax(0,1fr);align-items:center;gap:8px;min-height:34px;padding:0 10px;border:0;border-radius:7px;text-align:left;cursor:pointer}
+    .bottifact-toolbar .apariencia-panel .apariencia-estilos input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+    .bottifact-toolbar .apariencia-panel .apariencia-estilos .muestra-letra{font-size:var(--t-md);line-height:1;text-align:left;color:var(--tinta)}
+    .bottifact-toolbar .apariencia-panel .apariencia-estilos label>span:last-child{display:flex;align-items:baseline;justify-content:space-between;gap:8px;min-width:0;font-size:var(--t-base);color:var(--tinta)}
+    .bottifact-toolbar .apariencia-panel .apariencia-estilos label small{display:inline;font-size:var(--t-xs);color:var(--tinta-3);white-space:nowrap}
+    @media(hover:hover){.bottifact-toolbar .apariencia-panel .apariencia-estilos label:hover{background:color-mix(in srgb,var(--panel) 60%,transparent)}}
+    .bottifact-toolbar .apariencia-panel .apariencia-estilos label:has(:checked){border:0;outline:0;background:var(--panel)}
+    .bottifact-toolbar .apariencia-panel .apariencia-estilos label:has(:checked)>span:last-child{font-weight:var(--peso-medio)}
+    .bottifact-toolbar .apariencia-panel .apariencia-estilos label:has(:focus-visible){outline:2px solid var(--foco);outline-offset:-2px}
+    .bottifact-toolbar .apariencia-panel [data-preferencia-panel=letras]>fieldset>legend{margin-bottom:6px;font-size:var(--t-xs)}
+    .bottifact-toolbar .apariencia-panel .apariencia-muestra{margin-top:10px;padding:10px 2px}
+    .bottifact-toolbar .apariencia-panel .apariencia-muestra strong{font-size:var(--t-lg);line-height:1.2}
+    .bottifact-toolbar .apariencia-panel .apariencia-muestra :is(strong,p){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .bottifact-toolbar .apariencia-panel .apariencia-muestra p{margin-top:4px;font-size:var(--t-base);line-height:1.5}
     `;
     document.head.append(style);
     const bar = make("nav", null, "bottifact-toolbar");
@@ -6335,6 +6369,42 @@ main.hoja[data-presentation]{margin-top:22px}
         localStorage.getItem("bottifact-theme-favorites") || "[]",
       );
     } catch {}
+    // Reading axes: data attributes on the root, CSS variables in the style above.
+    const root = document.documentElement;
+    const axes = {
+      size: { attr: "tamano", label: "Tamaño", steps: [["s", "A", "Pequeño"], ["m", "A", "Normal"], ["l", "A", "Grande"], ["xl", "A", "Muy grande"]] },
+      measure: { attr: "medida", label: "Línea", steps: [["narrow", "Estrecha"], ["normal", "Normal"], ["wide", "Ancha"]] },
+      leading: { attr: "interlineado", label: "Interlineado", steps: [["tight", "Junto"], ["normal", "Normal"], ["loose", "Amplio"]] },
+      contrast: { attr: "contraste", label: "Contraste", steps: [["normal", "Normal"], ["high", "Alto"]] },
+    };
+    const highContrast = window.matchMedia?.("(prefers-contrast: more)");
+    const projectPolicy =
+      document.querySelector('meta[name="margen-theme-policy"]')?.content === "project";
+    const axis = (key) => {
+      const value = root.dataset[axes[key].attr];
+      if (key === "contrast") return value === "alto" ? "high" : value === "normal" ? "normal" : highContrast?.matches ? "high" : "normal";
+      return value || (key === "size" ? "m" : "normal");
+    };
+    function setAxis(key, value) {
+      const a = axes[key];
+      if (!a || !a.steps.some((s) => s[0] === value)) return;
+      // Default steps clear the attribute so the document's own rhythm returns; contrast keeps an explicit "normal".
+      if (key === "contrast") root.dataset.contraste = value === "high" ? "alto" : "normal";
+      else if (value === (key === "size" ? "m" : "normal")) delete root.dataset[a.attr];
+      else root.dataset[a.attr] = value;
+      for (const input of document.querySelectorAll('[data-eje="' + key + '"]'))
+        input.checked = input.value === axis(key);
+    }
+    // Standalone HTML remembers choices in this browser under one global key; the portal keeps them in the account.
+    const localKey = "margen-lectura";
+    let local = {};
+    try {
+      local = JSON.parse(localStorage.getItem(localKey) || "{}") || {};
+    } catch {}
+    for (const key of Object.keys(axes)) if (local[key]) setAxis(key, local[key]);
+    // Only what the reader changes is saved; the author's starting appearance never is.
+    const touched = new Set();
+    let applying = false;
     function preference() {
       return {
         theme: window.NotaTemas?.get().family,
@@ -6343,27 +6413,92 @@ main.hoja[data-presentation]{margin-top:22px}
         favorites,
         sound: window.NotaAudio?.preferred,
         volume: window.NotaAudio?.volume,
+        size: axis("size"),
+        measure: axis("measure"),
+        leading: axis("leading"),
+        contrast: axis("contrast"),
       };
+    }
+    const changes = () => {
+      const all = preference();
+      return Object.fromEntries([...touched].filter((k) => all[k] !== undefined).map((k) => [k, all[k]]));
+    };
+    function touch(...keys) {
+      if (applying) return;
+      keys.forEach((k) => touched.add(k));
+      const axisKeys = keys.filter((k) => k in axes);
+      if (axisKeys.length) {
+        for (const k of axisKeys) local[k] = axis(k);
+        try {
+          localStorage.setItem(localKey, JSON.stringify(local));
+        } catch {}
+      }
+      if (bridge && applied)
+        bridge.preferences(changes()).catch((e) => say(e.message));
     }
     let applied = false;
     function applyPreferences(p) {
       if (!p) return;
-      const projectAppearance =
-        document.querySelector('meta[name="margen-theme-policy"]')?.content ===
-        "project";
-      if (!projectAppearance && p.theme && p.mode)
+      applying = true;
+      if (!projectPolicy && (p.theme || p.mode))
         window.NotaTemas?.set({ family: p.theme, mode: p.mode });
-      const type = document.querySelector(
-        '[data-elegir-estilo][value="' + (p.typography || "editorial") + '"]',
+      const type = p.typography && document.querySelector(
+        '[data-elegir-estilo][value="' + p.typography + '"]',
       );
-      if (type && !projectAppearance) {
+      if (type && !projectPolicy) {
         type.checked = true;
         type.dispatchEvent(new Event("change", { bubbles: true }));
       }
       if (Array.isArray(p.favorites))
         favorites = p.favorites.filter((s) => typeof s === "string");
-      window.NotaAudio?.configure?.({ preferred: p.sound, volume: p.volume });
+      // Sound starts off in the portal, even in documents published when it started on.
+      window.NotaAudio?.configure?.({ preferred: p.sound === true, volume: p.volume });
+      for (const key of Object.keys(axes)) if (p[key]) setAxis(key, p[key]);
+      applying = false;
       updateFavorite();
+    }
+    if (appearance) {
+      const letters = appearance.querySelector('[data-preferencia-panel="letras"]');
+      const rows = make("div", null, "bf-ejes");
+      const id = appearance.querySelector(".apariencia-panel")?.id || "apariencia";
+      for (const [key, a] of Object.entries(axes)) {
+        const row = make("div", null, "bf-eje"),
+          name = make("span", a.label),
+          group = make("div", null, "bf-segmentos");
+        name.id = id + "-eje-" + key;
+        group.setAttribute("role", "radiogroup");
+        group.setAttribute("aria-labelledby", name.id);
+        for (const [value, text, title] of a.steps) {
+          const option = make("label", text),
+            input = make("input");
+          option.dataset.paso = value;
+          input.type = "radio";
+          input.name = id + "-" + key;
+          input.value = value;
+          input.dataset.eje = key;
+          input.checked = value === axis(key);
+          if (title) input.setAttribute("aria-label", title);
+          option.prepend(input);
+          group.append(option);
+        }
+        row.append(name, group);
+        rows.append(row);
+      }
+      letters?.querySelector(".apariencia-muestra")?.before(rows);
+      if (letters && !rows.isConnected) letters.append(rows);
+      // Size and leading replace the older single "comfortable reading" switch.
+      appearance.querySelectorAll("[data-comodidad]").forEach((b) => (b.hidden = true));
+      root.removeAttribute("data-lectura-comoda");
+      appearance.addEventListener("change", (e) => {
+        const key = e.target.dataset?.eje;
+        if (!key) return;
+        setAxis(key, e.target.value);
+        touch(key);
+      });
+      highContrast?.addEventListener("change", () => {
+        for (const input of appearance.querySelectorAll('[data-eje="contrast"]'))
+          input.checked = input.value === axis("contrast");
+      });
     }
     if (!Array.isArray(favorites)) favorites = [];
     let favoriteButton,
@@ -6442,8 +6577,7 @@ main.hoja[data-presentation]{margin-top:22px}
           );
         } catch {}
         updateFavorite();
-        if (bridge)
-          bridge.preferences(preference()).catch((e) => say(e.message));
+        touch("favorites");
       });
       updateFavorite();
     }
@@ -6483,24 +6617,32 @@ main.hoja[data-presentation]{margin-top:22px}
         comment.disabled = !value.permissions.comment && !!value.author;
         note.disabled = !value.verified;
         bundle.disabled = !value.verified;
-        if (!applied && value.reader) {
+        // null means the host is still loading the account's preferences.
+        if (!applied && value.reader && value.reader.preferences !== null) {
           applyPreferences(value.reader.preferences);
           applied = true;
         }
       });
       bridge.controlsReady?.();
     }
+    const keyOf = {
+      "data-elegir-tema": "theme",
+      "data-elegir-modo": "mode",
+      "data-elegir-estilo": "typography",
+      "data-audio-volumen": "volume",
+    };
     document.addEventListener("change", (e) => {
       if (!bar.contains(e.target)) return;
       updateFavorite();
-      if (bridge && applied)
-        bridge.preferences(preference()).catch((e) => say(e.message));
+      const attr = Object.keys(keyOf).find((a) => e.target.hasAttribute?.(a));
+      // A project-styled document's appearance changes last only for this reading.
+      if (attr && !(projectPolicy && attr !== "data-audio-volumen")) touch(keyOf[attr]);
     });
     document.addEventListener("nota:tema", updateFavorite);
     // Sound toggles are buttons; commit after their own handlers update the preference.
     bar.addEventListener("click", (e) => {
-      if (e.target.closest("[data-audio-global]") && bridge && applied)
-        queueMicrotask(() => bridge.preferences(preference()).catch(() => {}));
+      if (e.target.closest("[data-audio-global]"))
+        queueMicrotask(() => touch("sound"));
     });
     window.BottifactReaderControls.get = () => ({
       connected: !!bridge,
@@ -6818,16 +6960,18 @@ main.hoja[data-presentation]{margin-top:22px}
   const initialTheme=document.querySelector('meta[name="nota-tema-inicial"]')?.content;
   const initialMode=document.querySelector('meta[name="nota-modo-inicial"]')?.content;
   const initialStyle=document.querySelector('meta[name="nota-estilo-inicial"]')?.content;
-  const preferenceKey=key=>((initialTheme||initialMode||initialStyle)?key+':'+location.pathname:key);
+  // One reader, one set of preferences: the keys are global. themePolicy "project" keeps the author's
+  // appearance on open and does not save changes made while reading it; the other axes still apply.
+  const projectPolicy=document.querySelector('meta[name="margen-theme-policy"]')?.content==='project';
   const scheme=matchMedia('(prefers-color-scheme: dark)');
   const legacy=value=>themeRegistry.aliases[value]||[families.has(value)?value:'editorial','system'];
   let [family,mode]=legacy(initialTheme);
   if(modes.includes(initialMode))mode=initialMode;
-  try {
-    const saved=JSON.parse(localStorage.getItem(preferenceKey('nota-apariencia-v2'))||'null');
+  if(!projectPolicy)try {
+    const saved=JSON.parse(localStorage.getItem('nota-apariencia-v2')||'null');
     if(saved&&families.has(saved.family)&&modes.includes(saved.mode)){family=saved.family;mode=saved.mode;}
     else {
-      const old=localStorage.getItem(preferenceKey('nota-tema'));
+      const old=localStorage.getItem('nota-tema');
       if(old)[family,mode]=legacy(old);
     }
   } catch {}
@@ -6853,7 +6997,7 @@ main.hoja[data-presentation]{margin-top:22px}
       menu.querySelectorAll('[data-tema-actual]').forEach(label=>label.textContent=name);
       menu.querySelectorAll('[data-modo-estado]').forEach(label=>label.textContent=mode==='system'?'Ahora en '+modeNames[effective].toLowerCase()+', según tu dispositivo.':'Modo '+modeNames[effective].toLowerCase()+' para cualquier tema.');
     });
-    if(persist)try{localStorage.setItem(preferenceKey('nota-apariencia-v2'),JSON.stringify({family,mode}));}catch{}
+    if(persist&&!projectPolicy)try{localStorage.setItem('nota-apariencia-v2',JSON.stringify({family,mode}));}catch{}
     document.dispatchEvent(new CustomEvent('nota:tema',{detail:{family,mode,effective,palette:root.dataset.theme}}));
   }
   function setAppearance(next={}) {
@@ -6873,36 +7017,37 @@ main.hoja[data-presentation]{margin-top:22px}
   });
   scheme.addEventListener('change',()=>{if(mode==='system')syncAppearance();});
   window.NotaTemas=Object.freeze({set:setAppearance,get:()=>({family,mode,effective:root.dataset.colorMode,palette:root.dataset.theme})});
-  syncAppearance(true);
+  // Only what the reader chooses is saved; the author's starting theme is not.
+  syncAppearance();
   // Variante optativa: las notas antiguas conservan su escala de lectura.
-  function comfort(enabled) {
+  function comfort(enabled,persist=true) {
     root.toggleAttribute('data-lectura-comoda', enabled);
     document.querySelectorAll('[data-comodidad]').forEach(button => button.setAttribute('aria-pressed', String(enabled)));
-    try { localStorage.setItem('nota-lectura-comoda', String(enabled)); } catch {}
+    if(persist)try { localStorage.setItem('nota-lectura-comoda', String(enabled)); } catch {}
   }
   let comfortable = false;
   try { comfortable = localStorage.getItem('nota-lectura-comoda') === 'true'; } catch {}
-  if (document.querySelector('[data-comodidad]')) comfort(comfortable);
+  if (document.querySelector('[data-comodidad]')) comfort(comfortable,false);
   document.addEventListener('click', e => {
     if (e.target.closest('[data-comodidad]')) comfort(!root.hasAttribute('data-lectura-comoda'));
   });
 
   // Tipografía y trama son ejes optativos, independientes de la paleta.
-  function readingStyle(value) {
+  function readingStyle(value,persist=true) {
     if(!['editorial','sobrio','tecnico','libro','revista','bitacora'].includes(value))value='editorial';
     if(value==='editorial')delete root.dataset.estilo;else root.dataset.estilo=value;
     document.querySelectorAll('[data-elegir-estilo]').forEach(input=>input.checked=input.value===value);
-    try{localStorage.setItem(preferenceKey('nota-estilo'),value);}catch{}
+    if(persist&&!projectPolicy)try{localStorage.setItem('nota-estilo',value);}catch{}
   }
-  function paper(enabled) {
+  function paper(enabled,persist=true) {
     root.toggleAttribute('data-trama',enabled);
     document.querySelectorAll('[data-papel-tramado]').forEach(b=>b.setAttribute('aria-pressed',String(enabled)));
-    try{localStorage.setItem('nota-trama',String(enabled));}catch{}
+    if(persist)try{localStorage.setItem('nota-trama',String(enabled));}catch{}
   }
   let style=initialStyle||'editorial',texture=false;
-  try{style=localStorage.getItem(preferenceKey('nota-estilo'))||style;texture=localStorage.getItem('nota-trama')==='true';}catch{}
-  if(document.querySelector('[data-elegir-estilo]'))readingStyle(style);
-  if(document.querySelector('[data-papel-tramado]'))paper(texture);
+  try{if(!projectPolicy)style=localStorage.getItem('nota-estilo')||style;texture=localStorage.getItem('nota-trama')==='true';}catch{}
+  if(document.querySelector('[data-elegir-estilo]'))readingStyle(style,false);
+  if(document.querySelector('[data-papel-tramado]'))paper(texture,false);
   document.addEventListener('change',e=>{if(e.target.matches('[data-elegir-estilo]'))readingStyle(e.target.value);});
   document.addEventListener('click',e=>{if(e.target.closest('[data-papel-tramado]'))paper(!root.hasAttribute('data-trama'));});
 
@@ -10872,4 +11017,4 @@ globalThis.BottifactTableModel=TableModel;
 })();
 
 </script>
-<script type="application/json" data-nota-manifiesto>{"version": "4", "paginas": ["memo", "perfil", "fuentes"], "modulos": ["packages/core/components/interface.js", "packages/core/components/reader-controls.js", "packages/core/components/audio.js", "packages/core/components/controls.js", "packages/core/components/editorial-pieces.js", "packages/core/components/reader.js", "packages/core/components/chapters.js", "packages/core/components/geography.js", "packages/core/components/chart-core.js", "packages/core/components/charts.js", "packages/core/components/analytics.js", "packages/core/components/handwriting.js", "packages/core/components/code.js", "packages/core/components/table-model.js", "packages/core/components/data-explorer.js", "packages/core/components/review.js"], "fuentes": {"packages/core/styles/fonts.css": "bffbc7a35f2bd409f0938757c3edfd20c7ef627d2f2f11af741fdd3d5f2eee76", "packages/core/styles/artifact.css": "ae83b6a63a66b538220fe31b6dfb827b63d2bbeba078a4d495d4d79217455af4", "packages/core/components/interface.js": "50f76d5de2f440c011c7d633e32f02cf6c9ead3c94c5176a6fa2e7833f418196", "packages/core/components/reader-controls.js": "1a436209d360b5875e5b6c827190f13ffc626cdb732656ee993d6a21ff0ac758", "packages/core/components/audio.js": "db6014d04e8710e87912c453eedbe9c24b7feb8bfb02934f5c0cca26da682232", "packages/core/components/controls.js": "b3881b4411e12ae56a1859a56dd14c2fb073712fa732874fce50e9c2061d0aa5", "packages/core/components/editorial-pieces.js": "92fe9a7f2ef55283134b683157ef09f443dcf34a3d468ef2aa95991b1b898660", "packages/core/components/reader.js": "baae9b1f787dc5314855e4bab6a7ef769dd530641f251976b5909e1edda7cec7", "packages/core/components/chapters.js": "818f0a81f7163d0564887afb5f93bd9ad49d6c28154b59da99602441739493a1", "packages/core/components/geography.js": "ab22b9e5a09917e034cb58fd089b2ea2fce01976d5c41d4090bfe8eb75ba4dea", "packages/core/components/chart-core.js": "87e968e0719e71fd654d6811c61e55011f6253496490327b76774a2b30dadb4c", "packages/core/components/charts.js": "3e6d22d57b514536769ec0534c440c1710be11ab889ae7162185eff55a42306b", "packages/core/components/analytics.js": "da4b6067d3d730ed190c2930bd55a0d0b18197583559f9344144a351f3fc19ed", "packages/core/components/handwriting.js": "7acebd9e2de58ae8daa141d47a3fe23d33d257fd30fd707268b83d3f1a88140e", "packages/core/components/code.js": "b1e2a988188911b1c88e471bc0887d1340c43d0682af7a4ffc8d20cee5efc7fd", "packages/core/components/table-model.js": "efcfff7d7240cf9355d3809df35c9e0b35fe8903e4164cfbb316e2e4e64f6fff", "packages/core/components/data-explorer.js": "da8a86cee698a19b32cc87bb80681413ac1c370521245a68ba00a3006086b1f3", "packages/core/components/review.js": "932d3b78d21d0ac738ef5ebb83f482b2ccc494c7dbdaf9a64bbdbc861fcbefce"}}</script>
+<script type="application/json" data-nota-manifiesto>{"version": "4", "paginas": ["memo", "perfil", "fuentes"], "modulos": ["packages/core/components/interface.js", "packages/core/components/reader-controls.js", "packages/core/components/audio.js", "packages/core/components/controls.js", "packages/core/components/editorial-pieces.js", "packages/core/components/reader.js", "packages/core/components/chapters.js", "packages/core/components/geography.js", "packages/core/components/chart-core.js", "packages/core/components/charts.js", "packages/core/components/analytics.js", "packages/core/components/handwriting.js", "packages/core/components/code.js", "packages/core/components/table-model.js", "packages/core/components/data-explorer.js", "packages/core/components/review.js"], "fuentes": {"packages/core/styles/fonts.css": "bffbc7a35f2bd409f0938757c3edfd20c7ef627d2f2f11af741fdd3d5f2eee76", "packages/core/styles/artifact.css": "ae83b6a63a66b538220fe31b6dfb827b63d2bbeba078a4d495d4d79217455af4", "packages/core/components/interface.js": "50f76d5de2f440c011c7d633e32f02cf6c9ead3c94c5176a6fa2e7833f418196", "packages/core/components/reader-controls.js": "7ad5ea8358b9f6549a8dc4b7942e3faa4bb7ea4d3b878be353183b9af0140f4a", "packages/core/components/audio.js": "db6014d04e8710e87912c453eedbe9c24b7feb8bfb02934f5c0cca26da682232", "packages/core/components/controls.js": "b3881b4411e12ae56a1859a56dd14c2fb073712fa732874fce50e9c2061d0aa5", "packages/core/components/editorial-pieces.js": "92fe9a7f2ef55283134b683157ef09f443dcf34a3d468ef2aa95991b1b898660", "packages/core/components/reader.js": "80cd4fb84f53be02cd6b20f797ffce5b09405c7e475b29c81fdd796e97b10ae0", "packages/core/components/chapters.js": "818f0a81f7163d0564887afb5f93bd9ad49d6c28154b59da99602441739493a1", "packages/core/components/geography.js": "ab22b9e5a09917e034cb58fd089b2ea2fce01976d5c41d4090bfe8eb75ba4dea", "packages/core/components/chart-core.js": "87e968e0719e71fd654d6811c61e55011f6253496490327b76774a2b30dadb4c", "packages/core/components/charts.js": "3e6d22d57b514536769ec0534c440c1710be11ab889ae7162185eff55a42306b", "packages/core/components/analytics.js": "da4b6067d3d730ed190c2930bd55a0d0b18197583559f9344144a351f3fc19ed", "packages/core/components/handwriting.js": "7acebd9e2de58ae8daa141d47a3fe23d33d257fd30fd707268b83d3f1a88140e", "packages/core/components/code.js": "b1e2a988188911b1c88e471bc0887d1340c43d0682af7a4ffc8d20cee5efc7fd", "packages/core/components/table-model.js": "efcfff7d7240cf9355d3809df35c9e0b35fe8903e4164cfbb316e2e4e64f6fff", "packages/core/components/data-explorer.js": "da8a86cee698a19b32cc87bb80681413ac1c370521245a68ba00a3006086b1f3", "packages/core/components/review.js": "932d3b78d21d0ac738ef5ebb83f482b2ccc494c7dbdaf9a64bbdbc861fcbefce"}}</script>

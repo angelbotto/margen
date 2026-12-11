@@ -843,8 +843,8 @@ Embed complete fonts/styles and reader once. Add reports.js for data-reporte, pr
 
       <button type="button" data-audio-prueba>Probar sonido</button>
       <label>Volumen <output data-audio-volumen-valor>65 %</output><input type="range" min="0" max="100" value="65" step="5" aria-label="Volumen del sonido" data-audio-volumen></label>
-      <p role="status" data-audio-estado>Sonido habilitado. Se activa después del primer clic. Puedes apagarlo abajo.</p>
-    </fieldset><p class="apariencia-nota">Clics, lápiz y pequeños gestos. Sin música de fondo. Tu elección de silencio se recuerda en este navegador.</p><div class="apariencia-pie"><button type="button" data-audio-global aria-pressed="true"><span data-audio-etiqueta>Sonidos activados</span><span class="interruptor" aria-hidden="true"></span></button></div></section>
+      <p role="status" data-audio-estado>Sonido apagado. Puedes activarlo abajo.</p>
+    </fieldset><p class="apariencia-nota">Clics, lápiz y pequeños gestos. Sin música de fondo. Empieza en silencio; tu elección se recuerda.</p><div class="apariencia-pie"><button type="button" data-audio-global aria-pressed="false"><span data-audio-etiqueta>Sonidos apagados</span><span class="interruptor" aria-hidden="true"></span></button></div></section>
   </div>
 </details>
     </div>
@@ -883,8 +883,8 @@ Embed complete fonts/styles and reader once. Add reports.js for data-reporte, pr
 
       <button type="button" data-audio-prueba>Probar sonido</button>
       <label>Volumen <output data-audio-volumen-valor>65 %</output><input type="range" min="0" max="100" value="65" step="5" aria-label="Volumen del sonido" data-audio-volumen></label>
-      <p role="status" data-audio-estado>Sonido habilitado. Se activa después del primer clic. Puedes apagarlo abajo.</p>
-    </fieldset><p class="apariencia-nota">Clics, lápiz y pequeños gestos. Sin música de fondo. Tu elección de silencio se recuerda en este navegador.</p><div class="apariencia-pie"><button type="button" data-audio-global aria-pressed="true"><span data-audio-etiqueta>Sonidos activados</span><span class="interruptor" aria-hidden="true"></span></button></div></section>
+      <p role="status" data-audio-estado>Sonido apagado. Puedes activarlo abajo.</p>
+    </fieldset><p class="apariencia-nota">Clics, lápiz y pequeños gestos. Sin música de fondo. Empieza en silencio; tu elección se recuerda.</p><div class="apariencia-pie"><button type="button" data-audio-global aria-pressed="false"><span data-audio-etiqueta>Sonidos apagados</span><span class="interruptor" aria-hidden="true"></span></button></div></section>
   </div>
 </details>
     </div>
@@ -923,8 +923,8 @@ Embed complete fonts/styles and reader once. Add reports.js for data-reporte, pr
 
       <button type="button" data-audio-prueba>Probar sonido</button>
       <label>Volumen <output data-audio-volumen-valor>65 %</output><input type="range" min="0" max="100" value="65" step="5" aria-label="Volumen del sonido" data-audio-volumen></label>
-      <p role="status" data-audio-estado>Sonido habilitado. Se activa después del primer clic. Puedes apagarlo abajo.</p>
-    </fieldset><p class="apariencia-nota">Clics, lápiz y pequeños gestos. Sin música de fondo. Tu elección de silencio se recuerda en este navegador.</p><div class="apariencia-pie"><button type="button" data-audio-global aria-pressed="true"><span data-audio-etiqueta>Sonidos activados</span><span class="interruptor" aria-hidden="true"></span></button></div></section>
+      <p role="status" data-audio-estado>Sonido apagado. Puedes activarlo abajo.</p>
+    </fieldset><p class="apariencia-nota">Clics, lápiz y pequeños gestos. Sin música de fondo. Empieza en silencio; tu elección se recuerda.</p><div class="apariencia-pie"><button type="button" data-audio-global aria-pressed="false"><span data-audio-etiqueta>Sonidos apagados</span><span class="interruptor" aria-hidden="true"></span></button></div></section>
   </div>
 </details>
     </div>

@@ -4,11 +4,11 @@ const registry=JSON.parse(fs.readFileSync('packages/core/themes/themes.json','ut
 const source=fs.readFileSync('packages/core/components/reader.js','utf8').split('  // Variante optativa:')[0]+'})();';
 let assertions=0;
 function equal(actual,expected){assert.deepEqual(actual,expected);assertions++;}
-function load({initial,mode,style,dark=false,stored={},blocked=false}={}){
+function load({initial,mode,style,policy,dark=false,stored={},blocked=false}={}){
  const values=new Map(Object.entries(stored)),dataset={},listeners={},changes=[];
  const media={matches:dark,addEventListener:(name,fn)=>listeners.media=fn};
  const doc={documentElement:{dataset},querySelectorAll:()=>[],querySelector:selector=>{
-  const value=selector.includes('nota-tema-inicial')?initial:selector.includes('nota-modo-inicial')?mode:style;return value?{content:value}:null;
+  const value=selector.includes('theme-policy')?policy:selector.includes('nota-tema-inicial')?initial:selector.includes('nota-modo-inicial')?mode:style;return value?{content:value}:null;
  },addEventListener:(name,fn)=>listeners[name]=fn,dispatchEvent:event=>changes.push(event.detail)};
  const storage={getItem:key=>{if(blocked)throw Error('blocked');return values.get(key)||null},setItem:(key,value)=>{if(blocked)throw Error('blocked');values.set(key,value)}};
  const context={document:doc,window:{},localStorage:storage,matchMedia:()=>media,location:{pathname:'/fixture.html'},CustomEvent:class{constructor(name,props){Object.assign(this,{name},props)}}};
@@ -25,13 +25,19 @@ for(const family of registry.familias){
 }
 for(const [alias,[family,mode]] of Object.entries(registry.alias_anteriores)){
  const old=load({stored:{'nota-tema':alias}});equal(old.dataset.themeFamily,family);equal(old.dataset.themeMode,mode);
- const scoped=load({initial:'editorial',mode:'system',stored:{'nota-tema:/fixture.html':alias}});equal(scoped.dataset.themeFamily,family);equal(scoped.dataset.themeMode,mode);
+ // Preferences are global: a document with its own starting theme still opens with the reader's choice.
+ const global=load({initial:'editorial',mode:'system',stored:{'nota-tema':alias}});equal(global.dataset.themeFamily,family);equal(global.dataset.themeMode,mode);
 }
 app=load({initial:'catppuccin',mode:'system',dark:true});app.api.set({family:'github',mode:'light'});
 const restored=load({initial:'catppuccin',mode:'system',dark:true,stored:Object.fromEntries(app.values)});equal(restored.dataset.themeFamily,'github');equal(restored.dataset.themeMode,'light');
 equal(restored.api.set({family:'invalid'}),false);equal(restored.api.set({mode:'invalid'}),false);equal(restored.dataset.themeFamily,'github');
 const blocked=load({initial:'liftit',mode:'system',blocked:true});equal(blocked.api.set({mode:'dark'}),true);equal(blocked.dataset.theme,'liftit-dark');
 const unscoped=load({stored:{'nota-apariencia-v2':'{"family":"sea","mode":"light"}','nota-tema':'dark'}});equal(unscoped.dataset.theme,'sea-light');
+// Opening a document saves nothing: the author's starting theme is not a reader choice.
+equal([...load({initial:'liftit',mode:'dark'}).values.keys()],[]);
+// themePolicy "project" opens with the author's theme and does not save changes made while reading.
+const project=load({initial:'tikin',mode:'light',policy:'project',stored:{'nota-apariencia-v2':'{"family":"sea","mode":"dark"}'}});
+equal(project.dataset.theme,'tikin-light');project.api.set({family:'github'});equal(project.values.get('nota-apariencia-v2'),'{"family":"sea","mode":"dark"}');
 const corrupt=load({stored:{'nota-apariencia-v2':'broken'}});equal(corrupt.dataset.themeFamily,'editorial');
 // Kaira is a color family, not a brand asset or a typography override.
 const kaira=registry.familias.find(family=>family.id==='kaira');
@@ -66,7 +72,9 @@ for(const mode of ['light','dark']){
  const initial=load({initial:'kaira',mode,dark:mode!=='dark'});
  equal(initial.dataset.theme,`kaira-${mode}`);
  equal(initial.dataset.themeFamily,'kaira');
- const restored=load({initial:'editorial',mode:'system',stored:Object.fromEntries(initial.values)});
+ // Only the reader's own choice carries to another document.
+ const chosen=load({initial:'editorial',mode:'system'});chosen.api.set({family:'kaira',mode});
+ const restored=load({initial:'editorial',mode:'system',stored:Object.fromEntries(chosen.values)});
  equal(restored.dataset.theme,`kaira-${mode}`);
 }
 console.log(`${assertions} comprobaciones: ${registry.familias.length} familias, modos independientes, cambio del SO, persistencia, alias, almacenamiento bloqueado y contraste Kaira AA.`);

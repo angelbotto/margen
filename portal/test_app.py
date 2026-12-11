@@ -174,12 +174,13 @@ class PortalTests(unittest.TestCase):
         self.assertEqual(self.owner.get('/api/artifacts/'+big+'/render').status_code,200)
         self.assertEqual(len(self.app.state.render_cache),0)
         self.tearDown()
-        with patch.dict('os.environ',{'MARGEN_RENDER_CACHE_MB':'0.3'}):self.setUp()
+        # Holds two rendered documents (~160 KB each with the shared reader) but not three.
+        with patch.dict('os.environ',{'MARGEN_RENDER_CACHE_MB':'0.4'}):self.setUp()
         ids=[publish(n) for n in range(3)]
         for aid in ids:self.assertEqual(self.owner.get('/api/artifacts/'+aid+'/render').status_code,200)
         cache=self.app.state.render_cache
         self.assertEqual([k[0] for k in cache],ids[1:])
-        self.assertLessEqual(sum(map(len,cache.values())),0.3*1024*1024)
+        self.assertLessEqual(sum(map(len,cache.values())),0.4*1024*1024)
         self.owner.get('/api/artifacts/'+ids[1]+'/render')
         self.assertEqual(next(iter(cache))[0],ids[2])
 
