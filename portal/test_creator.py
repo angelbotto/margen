@@ -112,6 +112,26 @@ class CreatorTests(unittest.TestCase):
         self.owner.delete("/api/creator/rules/" + key)
         self.assertEqual(self.owner.get("/api/creator").json()["rules"], [])
 
+    def test_brief_carries_only_active_voice_rules(self):
+        for rule, project, active in [
+            ("Lead with the decision", "Personal", True),
+            ("Use exclamation marks", "Personal", False),
+            ("Short sentences everywhere", "", True),
+            ("Other project tone", "Other", True),
+        ]:
+            self.owner.post(
+                "/api/creator/rules",
+                json={"rule": rule, "project": project, "active": active},
+            )
+        text = self.owner.get("/api/creator/brief?project=Personal").json()["text"]
+        self.assertIn("- Lead with the decision", text)
+        self.assertIn("- Short sentences everywhere", text)
+        self.assertNotIn("Use exclamation marks", text)
+        self.assertNotIn("Other project tone", text)
+        self.assertNotIn(
+            "Lead with the decision", self.other.get("/api/creator/brief").json()["text"]
+        )
+
     def test_full_assignment_returns_only_its_draft_and_keeps_feedback_open(self):
         self.owner.post(self.path + "/review", json=self.event())
         c = self.owner.post(

@@ -359,7 +359,13 @@ def mount(
             "",
         ]
         with store.db() as db:
-            lines.append("## Supuestos por revisar")
+            lines.append("## Reglas de voz aprobadas")
+            for r in db.execute(
+                "SELECT rule FROM creator_rules WHERE owner=? AND active=1 AND (?='' OR project IN (?,'')) ORDER BY updated DESC LIMIT 200",
+                (u["id"], project, project),
+            ):
+                lines.append("- " + r["rule"])
+            lines.append("\n## Supuestos por revisar")
             for c in claims(db, u, project):
                 if c["needs_review"] or c["state"] == "open":
                     lines.append("- " + c["statement"])

@@ -152,7 +152,7 @@ Run it from a checkout with SSH access to `namakarius`. It copies `deploy/nas/co
 
 Manual rollback: `cd /volume1/docker/bottifact/deploy && cp .env.previous .env && sudo docker compose -p portal -f compose.yaml --env-file .env up -d`.
 
-The compose keeps project name `portal` and the container names `bottifact-portal`/`bottifact-worker`, so the first run replaces the containers created by the former build-on-NAS compose (`source/portal/compose.yaml`) in place; that file stays as a fallback. The published image runs as `1026:100` through `user:` instead of build arguments.
+The compose keeps project name `portal` and the container names `bottifact-portal`/`bottifact-worker`, so the first run replaces the containers created by the former build-on-NAS compose (`source/portal/compose.yaml`) in place; that file stays as a fallback. The published image runs as `1026:100` through `user:` instead of build arguments. Runtime settings such as `MARGEN_SENTRY_DSN` and `MARGEN_RENDER_CACHE_MB` go in `config.env` (read by both services), not in `deploy/.env`, which only selects the image.
 
 Rehearsal without touching production: `--rehearsal` uses project `margen-rehearsal`, root `/volume1/docker/bottifact-rehearsal` (empty data, production config without `BOTTIFACT_EMAIL_KEY`), port `8799` and containers `margen-rehearsal-*`. Remove it with `sudo docker compose -p margen-rehearsal -f /volume1/docker/bottifact-rehearsal/deploy/compose.yaml --env-file /volume1/docker/bottifact-rehearsal/deploy/.env down` and delete that folder.
 
@@ -181,3 +181,18 @@ python3 offsite.py restore snapshot-….tgz.age --identity margen-backup.key --t
 ```
 
 `--purge-plaintext` deletes the older unencrypted `snapshot-*/` folders (which may contain `config.env`). `restore` decrypts, verifies and refuses an existing destination.
+||||||| 2e84afe
+
+## Operator: error reporting, access log and caching
+
+The NAS deployment (`deploy/nas/compose.yaml`, and the former `portal/compose.yaml`) reads `/volume1/docker/bottifact/config.env` for both the portal and the worker. Errors go to GlitchTip project `botto/margen` at `https://errors.botto.is`; its DSN lives in Infisical as `GLITCHTIP_DSN_MARGEN` (Homelab/prod). Write it into the env file on the NAS without echoing it:
+
+```bash
+printf 'MARGEN_SENTRY_DSN=%s\n' "$(secret GLITCHTIP_DSN_MARGEN)" | ssh namakarius 'cat >> /volume1/docker/bottifact/config.env'
+```
+
+Then recreate both containers. Without `MARGEN_SENTRY_DSN` nothing is reported. Reports never include identities, cookies, request bodies or local variables; 4xx responses are not reported. `MARGEN_ENVIRONMENT` (default `production`) separates other installations.
+
+`MARGEN_ACCESS_LOG=1` (set in the image) writes one JSON line per request to stdout: time, method, route template, status and milliseconds. No paths, IDs, addresses or identities; read it with `docker logs bottifact-portal`.
+
+Caching: pages link `/static/*` with `?v=<content hash>`, served `public, max-age=31536000, immutable`; the same file without a matching `v` is `public, no-cache`. `/api/artifacts/{id}/render` is `private, no-cache` with an ETag, so a reader revalidates and gets 304 after the permission check. Rendered documents are kept in memory up to `MARGEN_RENDER_CACHE_MB` in total (default 64); a single render over 8 MB is rebuilt on each request instead of cached. Everything else stays `private, no-store`. Request telemetry is buffered in memory and written in batches (every 200 requests or 10 seconds, and on shutdown).
