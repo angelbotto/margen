@@ -77,6 +77,8 @@
     @media(prefers-reduced-motion:reduce){.bf-topbar{transition:none}}
     .bf-topbar-propia{position:fixed;inset:0 0 auto;z-index:130;height:52px;display:flex;align-items:center;gap:12px;padding:0 max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left));background:color-mix(in srgb,var(--papel, Canvas) 90%,transparent);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-bottom:1px solid color-mix(in srgb,var(--linea, GrayText) 70%,transparent);color:var(--tinta, CanvasText);font:13px/1 var(--sans,system-ui)}
     .bf-topbar-propia.bf-topbar-flotante{inset:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) auto auto;height:auto;padding:4px;border:1px solid var(--linea, GrayText);border-radius:12px;box-shadow:0 4px 18px color-mix(in srgb,var(--sombra-tinta) 7.8%,transparent)}.bf-topbar-flotante.bf-oculta{transform:translateY(calc(-100% - 24px))}
+    /* Opaque and without a backdrop filter: a filter would become the containing block of the fixed menus and clip them. */
+    .bf-topbar-propia.bf-topbar-flotante{background:var(--papel, Canvas);-webkit-backdrop-filter:none;backdrop-filter:none}.bf-topbar-propia[hidden]{display:none!important}
     /* Room after the last line keeps the end of a document readable and its last sections reachable. */
     .bottifact-controls-ready body:has(>main.hoja){padding-bottom:calc(96px + env(safe-area-inset-bottom))}
     /* Thin bar in the manner of Claude's artifact header: mark, title and a "more" menu on the left, Compartir on the right. */
@@ -110,8 +112,10 @@
     .bf-topbar nav.bottifact-toolbar .bf-menu button:hover:not(:disabled){background:var(--panel, Canvas);color:var(--tinta, CanvasText)}
     .bf-topbar nav.bottifact-toolbar .bf-menu button svg{width:16px;height:16px;color:var(--tinta-2, GrayText)}
     .bf-menu-sep{height:1px;margin:5px 4px;background:var(--linea, GrayText)}
-    @media(max-width:600px){.barra.capitulos.navegacion-editorial.bf-topbar-con-titulo{gap:2px;padding-inline:max(8px,env(safe-area-inset-left)) max(8px,env(safe-area-inset-right))}.bf-topbar .bottifact-toolbar>details>summary,.bf-topbar .bottifact-toolbar>.bf-share>summary{width:40px;min-width:40px;height:40px;min-height:40px;padding:0}.bf-topbar .bf-share .bf-tool-label{display:none}.bf-topbar .bottifact-toolbar .bf-menu,.bf-topbar-con-titulo .bf-more>.bf-menu{position:fixed;top:52px;left:8px;right:8px;width:auto}.bf-topbar nav.bottifact-toolbar .bf-menu button{min-height:44px}}
+    @media(max-width:600px){.barra.capitulos.navegacion-editorial.bf-topbar-con-titulo{gap:2px;padding-inline:max(8px,env(safe-area-inset-left)) max(8px,env(safe-area-inset-right))}.bf-topbar .bottifact-toolbar>details>summary,.bf-topbar .bottifact-toolbar>.bf-share>summary{width:40px;min-width:40px;height:40px;min-height:40px;padding:0}.bf-topbar .bf-share .bf-tool-label{display:none}.bf-topbar .bottifact-toolbar .bf-menu,.bf-topbar-con-titulo .bf-more>.bf-menu{position:fixed;top:52px;left:8px;right:8px;width:auto}.bf-topbar nav.bottifact-toolbar .bf-menu button{min-height:44px}.bf-topbar-flotante .bottifact-toolbar .bf-menu{top:calc(env(safe-area-inset-top) + 64px)}}
     @media(max-width:700px){.barra.navegacion-editorial.bf-topbar .procedencia{display:none}}
+    /* Chapters stay in the same 44 px row on phones: mark, scrolling chapter tabs, then the tools. */
+    @media(max-width:700px){.barra.capitulos.navegacion-editorial.bf-topbar{gap:0 8px;padding-inline:max(12px,env(safe-area-inset-left)) max(8px,env(safe-area-inset-right))}.barra.navegacion-editorial.bf-topbar>.navegacion-scroll{grid-row:1;grid-column:2;align-self:stretch;display:flex;align-items:center;min-width:0}.barra.navegacion-editorial.bf-topbar>.navegacion-scroll nav{flex-wrap:nowrap}}
     @media print{.bf-topbar-propia{display:none!important}}
     @media print{.bottifact-toolbar,.bf-controls-status,.bf-dock-tooltip{display:none!important}}
     /* Reading axes. Without a choice the document keeps its own size, measure, leading and contrast. */
@@ -207,6 +211,11 @@
         Preferencias: "appearance",
         "Volver al inicio": "up",
         Imprimir: "print",
+        "Imprimir o guardar PDF": "print",
+        "Enlace y acceso": "link",
+        "Actividad del artefacto": "chart",
+        "Editar contenido": "edit",
+        "Historial de cambios": "clock",
       };
       window.BottifactUI?.decorate(b, actionIcons[label] || "arrow");
       const hints = {
@@ -394,7 +403,9 @@
     delete shareMenu.d.querySelector("summary").dataset.tooltip;
     // Tools live in a thin top bar that hides while reading down and returns on the way up.
     const header = document.querySelector("header.barra.navegacion-editorial");
-    // Raw, imported and slide documents keep their own layout: the tools float top right instead.
+    // Raw, imported and slide documents keep their own layout. In the portal their tools live in the
+    // host's strip above the frame, so nothing covers the document; a standalone file floats them top right.
+    const hostChrome = !!bridge && !header && !appearance;
     const top = header || make("div", null, "bf-topbar-propia bf-topbar-flotante");
     top.classList.add("bf-topbar");
     const heading = document.querySelector("main h1") || document.querySelector("h1");
@@ -409,6 +420,8 @@
     }
     top.append(bar);
     if (!header) document.body.prepend(top);
+    // The portal draws these tools in its strip; the hidden bar keeps the counts and menus the strip mirrors.
+    if (hostChrome) top.hidden = true;
     document.body.append(status);
     // ref is the turning point of the current scroll direction, so slow or smooth scrolls still count.
     let ref = scrollY;
@@ -791,7 +804,10 @@
           const stats = value.reader?.activity;
           activity.hidden = !value.reader?.manage && !stats?.visible;
           const label = Number.isSafeInteger(stats?.views) ? `Actividad · ${stats.views.toLocaleString("es")} visitas` : "Actividad del artefacto";
-          activity.textContent = label;
+          // Only the label changes; the icon and the row's alignment stay as in every other entry.
+          const text = activity.querySelector(".bf-control-label") || activity;
+          text.textContent = label;
+          activity.setAttribute("aria-label", label);
         }
         comment.disabled = !value.permissions.comment && !!value.author;
         note.disabled = !value.verified;
@@ -802,7 +818,7 @@
           applied = true;
         }
       });
-      bridge.controlsReady?.();
+      bridge.controlsReady?.(hostChrome ? { chrome: "host" } : {});
     }
     const keyOf = {
       "data-elegir-tema": "theme",

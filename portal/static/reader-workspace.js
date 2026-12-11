@@ -11,6 +11,7 @@ window.BottifactReaderWorkspace = {
     history,
     comment,
     refresh,
+    resend,
     related,
     search,
   }) {
@@ -109,7 +110,8 @@ window.BottifactReaderWorkspace = {
         .then((value) => {
           if (saved !== mine) return;
           mine.value = { ...value, ...(mine.value || {}) };
-          refresh?.();
+          // Only the preferences changed: hand the document what the host already has instead of fetching the review again.
+          (resend || refresh)?.();
         });
     }
     function settings() {

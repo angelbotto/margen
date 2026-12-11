@@ -6094,7 +6094,9 @@ estado: pendiente de medir</code></pre></div><figcaption>Datos de ejemplo, sin u
    // Las reacciones locales del pie no se duplican con el «Me gusta» de la cuenta.
    document.querySelectorAll('[data-reacciones]').forEach(n=>{n.hidden=true;});
    addEventListener('scroll',schedule,{passive:true,capture:true});addEventListener('resize',schedule,{passive:true});
-   document.addEventListener('nota:pagina',schedule);new ResizeObserver(schedule).observe(document.documentElement);schedule();
+   document.addEventListener('nota:pagina',schedule);new ResizeObserver(schedule).observe(document.documentElement);
+   // Menus and the preferences panel cover the slot without scrolling: the host buttons leave until it is clear again.
+   document.addEventListener('toggle',schedule,true);document.addEventListener('click',()=>requestAnimationFrame(schedule),true);document.addEventListener('transitionend',schedule,true);schedule();
   });
   if(index())post({visible:false,slot:true});
  }
@@ -6121,7 +6123,8 @@ estado: pendiente de medir</code></pre></div><figcaption>Datos de ejemplo, sin u
   const scheme=matchMedia('(prefers-color-scheme: dark)');
   const legacy=value=>themeRegistry.aliases[value]||[families.has(value)?value:'editorial','system'];
   let [family,mode]=legacy(initialTheme);
-  if(modes.includes(initialMode))mode=initialMode;
+  // Light or dark is the reader's: it follows the device unless the author fixes the appearance (themePolicy "project").
+  if(projectPolicy&&modes.includes(initialMode))mode=initialMode;else if(!projectPolicy)mode='system';
   if(!projectPolicy)try {
     const saved=JSON.parse(localStorage.getItem('nota-apariencia-v2')||'null');
     if(saved&&families.has(saved.family)&&modes.includes(saved.mode)){family=saved.family;mode=saved.mode;}
@@ -6452,10 +6455,12 @@ estado: pendiente de medir</code></pre></div><figcaption>Datos de ejemplo, sin u
     var target=document.getElementById(id);
     return target && (pags.includes(target)||profundos&&pags.some(p=>p.contains(target))) ? target : null;
   }
+  // Inside the portal's frame a focus() without a user gesture is a permissions-policy violation: move focus only on a real gesture.
+  function activo() { return !navigator.userActivation || navigator.userActivation.isActive; }
   function revelar(target,conFoco) {
     // Los destinos dentro de details también deben ser alcanzables.
     for(var p=target.parentElement;p&&p!==hoja;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true;
-    if(conFoco){target.tabIndex=-1;target.focus({preventScroll:true});}
+    if(conFoco&&activo()){target.tabIndex=-1;target.focus({preventScroll:true});}
     target.scrollIntoView({behavior:'instant',block:'start'});
   }
 
@@ -6476,7 +6481,12 @@ estado: pendiente de medir</code></pre></div><figcaption>Datos de ejemplo, sin u
       if (k === i) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
     });
     pintarNav();
-    if (!destino && location.hash.slice(1) !== pags[i].id) history[historial && conFoco && !desdeHistorial ? 'pushState' : 'replaceState'](null, "", "#" + pags[i].id);
+    if (!destino && location.hash.slice(1) !== pags[i].id) {
+      var url = "#" + pags[i].id;
+      // A fragment written before load makes the browser scroll to and focus the page by itself, without a gesture.
+      if (document.readyState !== "complete") addEventListener("load", function () { if (!location.hash) history.replaceState(null, "", url); }, { once: true });
+      else history[historial && conFoco && !desdeHistorial ? 'pushState' : 'replaceState'](null, "", url);
+    }
     if(historial){
       var salto=document.querySelector('a.salto');if(salto)salto.setAttribute('href','#'+pags[i].id);
       pags[i].tabIndex=-1;
@@ -6485,7 +6495,7 @@ estado: pendiente de medir</code></pre></div><figcaption>Datos de ejemplo, sin u
     }
     var suave = conFoco && !destino && !matchMedia("(prefers-reduced-motion: reduce)").matches;
     scrollTo({ top: 0, behavior: suave ? "smooth" : "instant" });
-    if (conFoco) {
+    if (conFoco && activo()) {
       var h = pags[i].querySelector("h1");
       if (h) { h.setAttribute("tabindex", "-1"); h.focus({ preventScroll: true }); }
     }

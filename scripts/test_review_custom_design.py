@@ -33,15 +33,16 @@ class ReviewCustomDesign(unittest.TestCase):
         cls.owner = TestClient(app, base_url=ORIGIN, headers={'Origin': ORIGIN})
         cls.owner.cookies.set(COOKIE, app.state.store.session(app.state.store.user('owner@example.com', 'Propietaria')['id']))
         publish = lambda title, html: cls.owner.post('/api/artifacts', json={'title': title, 'html': html}).json()['id']
-        cls.margen = publish('Informe', build('Informe', PAGES))
+        cls.margen = publish('Informe', build('Informe', PAGES, mode='light'))
         cls.dark = publish('Colmena', DARK)
-        def proxy(route):
+        def proxy(route, *_):
             req = route.request
             headers = {k: v for k, v in req.headers.items() if k not in {'host', 'cookie', 'accept-encoding'}}
             r = cls.owner.request(req.method, req.url, headers=headers, content=req.post_data_buffer, follow_redirects=False)
             route.fulfill(status=r.status_code, headers={k: v for k, v in r.headers.items() if k not in {'content-encoding', 'content-length'}}, body=r.content)
         cls.pw = sync_playwright().start(); cls.browser = cls.pw.chromium.launch()
         cls.context = cls.browser.new_context(viewport={'width': 1280, 'height': 860})
+        cls.proxy = staticmethod(proxy)
         cls.context.route(ORIGIN + '/**', proxy)
         cls.context.route('https://fonts.googleapis.com/**', lambda r: r.abort())
 
@@ -78,13 +79,73 @@ class ReviewCustomDesign(unittest.TestCase):
         page, frame, doc, errors = self.open(self.dark)
         self.assertEqual(doc.evaluate('document.documentElement.dataset.mgUi'), 'dark')
         self.press_c_and_compose(page, frame, doc)
-        frame.locator('.bf-more > summary').click()
-        ratios = doc.evaluate(CONTRAST, '.bf-more[open] .bf-menu button')
+        # Its tools live in the portal's strip above the frame, never over the document.
+        page.locator('#reader-strip [data-strip-menu=more]').click()
+        ratios = page.evaluate(CONTRAST, '.reader-strip-menu:not([hidden]) .reader-strip-item')
         self.assertTrue(ratios)
         self.assertGreaterEqual(min(ratios), 4.5, ratios)
-        font = doc.evaluate('getComputedStyle(document.querySelector(".bf-more[open] .bf-menu button")).fontFamily')
+        font = page.evaluate('getComputedStyle(document.querySelector(".reader-strip-item")).fontFamily')
         self.assertNotIn('Comic', font); self.assertNotIn('Georgia', font)
+        self.assertEqual(page.evaluate('document.querySelector("#reader-strip").dataset.mgUi'), 'dark')
         self.assertEqual(errors, []); page.close()
+
+    def test_custom_design_tools_live_above_the_frame_and_never_cover_it(self):
+        for width in (1440, 1024, 390):
+            context = self.browser.new_context(viewport={'width': width, 'height': 800}, has_touch=width < 500)
+            context.route(ORIGIN + '/**', self.proxy)
+            page = context.new_page(); page.goto(ORIGIN + '/a/' + self.dark)
+            page.frame_locator('#artifact-frame').locator('#p1').wait_for()
+            page.locator('#reader-strip:not([hidden])').wait_for()
+            doc = page.locator('#artifact-frame').element_handle().content_frame()
+            frame_box = page.locator('#artifact-frame').bounding_box()
+            self.assertEqual(page.locator('#reader-strip').bounding_box()['height'], 44)
+            self.assertEqual(frame_box['y'], 44, width)
+            self.assertEqual(frame_box['height'], 800 - 44, width)
+            self.assertFalse(doc.evaluate('!!document.querySelector(".bf-topbar-propia")?.getClientRects().length'), 'la barra flotante sigue dentro del documento')
+            for name in ('more', 'share'):
+                page.locator('#reader-strip [data-strip-menu=%s]' % name).click()
+                box = page.locator('.reader-strip-menu').bounding_box()
+                self.assertGreaterEqual(box['x'], 0); self.assertLessEqual(box['x'] + box['width'], width, (name, width, box))
+                self.assertGreaterEqual(box['width'], min(240, width - 16), (name, width, box))
+                page.keyboard.press('Escape')
+                self.assertTrue(page.locator('.reader-strip-menu').is_hidden())
+            context.close()
+
+    def test_the_first_c_on_load_enters_comment_mode_once_the_identity_arrives(self):
+        # The account's review answers late: the C pressed before it must still enter the mode, once.
+        context = self.browser.new_context(viewport={'width': 1280, 'height': 860})
+        held = []
+        def slow(route):
+            if route.request.url.endswith('/review') and route.request.method == 'GET' and not held: held.append(route)
+            else: self.proxy(route)
+        context.route(ORIGIN + '/**', slow)
+        for aid in (self.margen, self.dark):
+            page = context.new_page(); page.goto(ORIGIN + '/a/' + aid, wait_until='commit')
+            frame = page.frame_locator('#artifact-frame'); frame.locator('#p1').wait_for()
+            doc = page.locator('#artifact-frame').element_handle().content_frame()
+            doc.wait_for_function('() => !!window.NotaRevision')
+            frame.locator('#p2').focus()
+            self.assertFalse(doc.evaluate('!!window.BottifactReaderControls.get?.().permissions'), 'la identidad ya había llegado: la prueba no cubre la carrera')
+            page.keyboard.press('c')
+            page.wait_for_timeout(200)
+            self.assertFalse(doc.evaluate('document.documentElement.hasAttribute("data-revisando")'))
+            self.proxy(held.pop())
+            doc.wait_for_function('() => document.documentElement.hasAttribute("data-revisando")', timeout=5000)
+            page.wait_for_timeout(300)
+            self.assertTrue(doc.evaluate('document.documentElement.hasAttribute("data-revisando")'), 'una sola C no dejó el modo activo')
+            page.close()
+        context.close()
+
+    def test_without_saved_preferences_documents_follow_the_dark_system(self):
+        context = self.browser.new_context(viewport={'width': 1280, 'height': 860}, color_scheme='dark')
+        context.route(ORIGIN + '/**', self.proxy)
+        page = context.new_page(); page.goto(ORIGIN + '/a/' + self.margen)
+        page.frame_locator('#artifact-frame').locator('#p1').wait_for()
+        doc = page.locator('#artifact-frame').element_handle().content_frame()
+        doc.wait_for_function('() => document.documentElement.dataset.colorMode === "dark"', timeout=5000)
+        self.assertEqual(doc.evaluate('window.NotaTemas.get().mode'), 'system')
+        self.assertTrue(doc.evaluate('document.querySelector("[data-elegir-modo][value=system]").checked'))
+        context.close()
 
 
 if __name__ == '__main__':

@@ -1,7 +1,179 @@
 /* Lector del artefacto: montaje por versión, superficie del marco, sincronía de la revisión y canal con el documento. */
 import { $, api, copy, labels, loginURL, make, portal, state, toast } from "./core.js?v=590ea2f2114c";
 let activityPreview = null;
-async function refreshReview() {
+// Documents with their own design keep their whole viewport: their tools live in this strip above the frame,
+// like the header of Claude's artifacts, so nothing of Margen ever covers their navigation or content.
+const chromeKey = (aid) => "margen-reader-chrome:" + aid;
+let strip = null,
+  lastSurface = null;
+function stripReview() {
+  const review = state.review;
+  const events = Array.isArray(review?.snapshot?.events) ? [...review.snapshot.events] : [];
+  events.sort((a, b) => a.time - b.time || String(a.id).localeCompare(String(b.id)));
+  const threads = new Map(events.filter((e) => e.kind === "create").map((e) => [e.thread, { resolved: false, deleted: false }]));
+  for (const e of events) {
+    const t = threads.get(e.thread);
+    if (!t) continue;
+    if (e.kind === "resolve") t.resolved = e.resolved;
+    if (e.kind === "delete") t.deleted = true;
+  }
+  const live = [...threads.values()].filter((t) => !t.deleted);
+  return { open: live.filter((t) => !t.resolved).length, resolved: live.filter((t) => t.resolved).length };
+}
+function stripItems(name) {
+  const review = state.review, reader = review?.reader || {}, counts = stripReview();
+  const frame = () => $("#artifact-frame").contentWindow;
+  const inDocument = (action) => () => frame()?.postMessage({ bottifact: 1, op: "review-action", name: action }, "*");
+  const host = (action) => () => portal.readerWorkspace.handle("action", { name: action });
+  const pins = !!state.pins;
+  if (name === "more")
+    return [
+      { label: "Añadir comentario", icon: "comment", title: "Tecla C · selecciona texto o señala un punto",
+        disabled: !!review && !review.permissions?.comment && !!review.author, run: pins ? inDocument("comment") : host("comment") },
+      { label: "Añadir nota personal", icon: "note", title: "Privada, sólo para ti", disabled: !!review && !review.verified,
+        run: pins ? inDocument("note") : host("note") },
+      { label: "Ver comentarios y notas", icon: "review", title: "Hilos, respuestas y pendientes", run: pins ? inDocument("list") : host("review") },
+      pins && { label: "Siguiente comentario", icon: "arrow", title: "Tecla J · K vuelve al anterior", run: inDocument("next") },
+      pins && counts.resolved && { label: "Mostrar u ocultar resueltos", icon: "review", run: inDocument("resolved") },
+      pins && counts.open && { label: "Enviar pendientes al agente", icon: "copy", title: "Copia los pendientes para Claude, Codex o Hermes", run: inDocument("agent") },
+      "separator",
+      { label: "Preparar contexto para IA", icon: "copy", title: "Selecciona hilos y copia un prompt con sus fuentes",
+        disabled: !!review && !review.verified, run: host("bundle") },
+    ].filter(Boolean);
+  const stats = reader.activity;
+  return [
+    { label: "Enlace y acceso", icon: "link", title: "Copia el enlace o elige quién puede entrar", run: host("share") },
+    (reader.manage || stats?.visible) && { label: Number.isSafeInteger(stats?.views) ? `Actividad · ${stats.views.toLocaleString("es")} visitas` : "Actividad del artefacto", icon: "chart", run: host("activity") },
+    reader.manage && { label: "Gestionar artefacto", icon: "settings", title: "Versiones y datos del documento", run: host("manage") },
+    reader.editing && { label: "Editar contenido", icon: "edit", run: host("edit") },
+    reader.editing && { label: "Historial de cambios", icon: "clock", run: host("history") },
+    { label: "Referencias y conexiones", icon: "graph", run: host("related") },
+  ].filter(Boolean);
+}
+function closeStripMenu(restore = false) {
+  const menu = $("#reader-strip .reader-strip-menu");
+  if (!menu || menu.hidden) return;
+  const opener = $("#reader-strip [aria-expanded=true]");
+  menu.hidden = true;
+  opener?.setAttribute("aria-expanded", "false");
+  if (restore) opener?.focus();
+}
+function openStripMenu(button) {
+  const menu = $("#reader-strip .reader-strip-menu");
+  const name = button.dataset.stripMenu;
+  if (!menu.hidden && button.getAttribute("aria-expanded") === "true") return closeStripMenu();
+  closeStripMenu();
+  menu.replaceChildren();
+  menu.dataset.menu = name;
+  menu.setAttribute("aria-label", name === "more" ? "Más opciones" : "Compartir");
+  for (const item of stripItems(name)) {
+    if (item === "separator") {
+      const line = make("div", undefined, "reader-strip-sep");
+      line.setAttribute("role", "separator");
+      menu.append(line);
+      continue;
+    }
+    const entry = make("button", undefined, "reader-strip-item");
+    entry.type = "button";
+    entry.setAttribute("role", "menuitem");
+    entry.append(window.BottifactUI?.icon(item.icon) || "", make("span", item.label));
+    if (item.title) entry.title = item.title;
+    entry.disabled = !!item.disabled;
+    entry.addEventListener("click", async () => {
+      closeStripMenu();
+      try { await item.run(); } catch (error) { toast(error.message || "No se completó la acción."); }
+    });
+    menu.append(entry);
+  }
+  const box = button.getBoundingClientRect();
+  menu.hidden = false;
+  const width = menu.offsetWidth;
+  menu.style.left = Math.max(8, Math.min(innerWidth - width - 8, name === "more" ? box.left - 4 : box.right - width)) + "px";
+  button.setAttribute("aria-expanded", "true");
+  menu.querySelector(".reader-strip-item:not(:disabled)")?.focus();
+}
+function setupStrip() {
+  if (strip) return strip;
+  const root = $("#reader-strip");
+  root.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-strip-menu]");
+    if (button) openStripMenu(button);
+  });
+  root.addEventListener("keydown", (event) => {
+    const menu = root.querySelector(".reader-strip-menu");
+    if (event.key === "Escape" && !menu.hidden) {
+      event.preventDefault();
+      closeStripMenu(true);
+      return;
+    }
+    if (menu.hidden || !["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+    const items = [...menu.querySelectorAll(".reader-strip-item:not(:disabled)")];
+    if (!items.length) return;
+    event.preventDefault();
+    const at = items.indexOf(document.activeElement);
+    const next = event.key === "Home" ? 0 : event.key === "End" ? items.length - 1
+      : (at + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
+    items[next].focus();
+  });
+  document.addEventListener("pointerdown", (event) => {
+    if (!root.contains(event.target)) closeStripMenu();
+  });
+  addEventListener("blur", () => closeStripMenu());
+  addEventListener("resize", () => closeStripMenu());
+  strip = root;
+  return root;
+}
+function paintStrip() {
+  if (!strip || strip.hidden) return;
+  const { open } = stripReview();
+  const count = strip.querySelector(".reader-strip-count"),
+    more = strip.querySelector("[data-strip-menu=more]");
+  count.hidden = !open;
+  const label = open ? "Más opciones · " + open + (open === 1 ? " comentario abierto" : " comentarios abiertos") : "Más opciones";
+  more.setAttribute("aria-label", label);
+  more.title = label;
+}
+function hostChrome(on) {
+  setupStrip();
+  const reader = $("#reader"), dock = portal.readerActions.nodes.dock;
+  reader.classList.toggle("reader-host-chrome", on);
+  strip.hidden = !on;
+  if (!on) closeStripMenu();
+  $("#reader-strip-title").textContent = state.current?.title || "";
+  const slot = on ? strip.querySelector(".reader-strip-actions") : $("#reader-personal-actions");
+  if (dock.parentElement !== slot) slot.append(dock);
+  try {
+    if (on) localStorage.setItem(chromeKey(state.current.id), "host");
+    else localStorage.removeItem(chromeKey(state.current.id));
+  } catch {}
+  stripSurface(lastSurface);
+  paintStrip();
+}
+function stripSurface(color) {
+  if (!strip) return;
+  const dark = Array.isArray(color)
+    ? color.map((c) => c / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+        .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0) < 0.18
+    : ($("#artifact-frame").dataset.surface || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")) === "dark";
+  strip.dataset.mgUi = dark ? "dark" : "light";
+}
+let reviewLoading = null;
+function refreshReview() {
+  const loading = (reviewLoading = loadReview().finally(() => {
+    if (reviewLoading === loading) reviewLoading = null;
+  }));
+  return loading;
+}
+// The account's preferences arrived after the snapshot: repost it with them, without asking the API again.
+async function resendReview() {
+  if (reviewLoading) await reviewLoading.catch(() => {});
+  const data = state.review;
+  if (!data || !state.current) return refreshReview();
+  data.reader = { ...portal.readerWorkspace.settings(), activity: activityPreview };
+  $("#artifact-frame").contentWindow?.postMessage({ bottifact: 1, op: "snapshot", data }, "*");
+  return data;
+}
+async function loadReview() {
   if (!state.current) return;
   try {
     const data = await api("/api/artifacts/" + state.current.id + "/review");
@@ -12,6 +184,8 @@ async function refreshReview() {
       catch { activityPreview = null; }
     }
     data.reader.activity = activityPreview;
+    state.review = data;
+    paintStrip();
     $("#artifact-frame").contentWindow.postMessage(
       { bottifact: 1, op: "snapshot", data },
       "*",
@@ -35,7 +209,9 @@ async function refreshReview() {
 // Backs the frame with the document's surface; only an RGB triple is accepted, never CSS text.
 // Surfaces are remembered per artifact version, and only the first report of each mount:
 // it is the surface of that version's first paint.
-const surfaceKey = (aid, vid) => "margen-reader-surface:" + aid + ":" + vid;
+// Keyed by the device's light or dark too: documents follow the system unless their author fixes the mode.
+const surfaceKey = (aid, vid) =>
+  "margen-reader-surface:" + aid + ":" + vid + (matchMedia("(prefers-color-scheme: dark)").matches ? ":dark" : ":light");
 const publishedKey = (aid) => "margen-reader-published:" + aid;
 const validSurface = (color) =>
   Array.isArray(color) &&
@@ -45,6 +221,8 @@ function readerSurface(color) {
   const frame = $("#artifact-frame");
   const valid = validSurface(color);
   portal.readerActions.surface(valid ? color : null);
+  lastSurface = valid ? color : null;
+  stripSurface(lastSurface);
   if (valid)
     frame.style.setProperty("--reader-surface", "rgb(" + color.join(",") + ")");
   else frame.style.removeProperty("--reader-surface");
@@ -68,9 +246,6 @@ function backVersion(aid, vid, appearance) {
   else delete frame.dataset.surface;
   let remembered = null;
   try { if (vid) remembered = JSON.parse(localStorage.getItem(surfaceKey(aid, vid))); } catch {}
-  const dark = (c) => c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722 < 128;
-  if (validSurface(remembered) && frame.dataset.surface && dark(remembered) !== (mode === "dark"))
-    remembered = null;
   readerSurface(remembered);
 }
 async function reader(aid) {
@@ -126,6 +301,10 @@ async function reader(aid) {
     : state.current.current_version;
   const mount = () => {
     $("#reader-dock").hidden = false;
+    state.review = null;
+    let chrome = null;
+    try { chrome = localStorage.getItem(chromeKey(state.current.id)); } catch {}
+    hostChrome(chrome === "host");
     portal.versionControls();
     state.contextRequested = false;
     const version = state.current.versions.find((v) => v.id === select.value);
@@ -194,6 +373,7 @@ export function init() {
       if (op === "reader-actions-anchor") {
         result = portal.readerActions.anchor(data);
       } else if (["action", "preferences", "controls-ready"].includes(op)) {
+        if (op === "controls-ready") hostChrome(data?.chrome === "host");
         result = await portal.readerWorkspace.handle(op, data);
       } else if (op === "embed" || op === "open-source" || op === "external") {
         result = portal.media.handle(op, data);
@@ -249,6 +429,7 @@ export function init() {
         portal.identify();
         result = { ok: true };
       } else if (op === "ready") {
+        state.pins = !!data?.pins;
         $("#comment-document").hidden =
           !!data?.pins || !state.current.permissions.review || false;
         $("#reader-dock").classList.toggle("with-pins", !!data?.pins);
@@ -295,4 +476,4 @@ export function init() {
     }
   });
 }
-Object.assign(portal, { refreshReview, reader });
+Object.assign(portal, { refreshReview, resendReview, reader });

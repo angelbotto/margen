@@ -85,7 +85,7 @@ window.BottifactContextWorkbench = {
       const frame = el("iframe");
       frame.title = "Vista previa de " + detail.title;
       frame.setAttribute("sandbox", "");
-      frame.src = "/api/artifacts/" + a.id + "/preview";
+      frame.src = "/api/artifacts/" + a.id + "/preview" + (a.current_version ? "?v=" + encodeURIComponent(a.current_version) : "");
       frame.style =
         "width:100%;height:320px;border:1px solid var(--line);border-radius:8px";
       body.append(frame);

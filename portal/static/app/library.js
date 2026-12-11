@@ -42,11 +42,15 @@ export function init() {
   $("#close-peek").addEventListener("click", closePeek);
 }
 // ---- 
+// The version in the URL makes a new publication skip the browser's cached thumbnail.
+function previewSrc(a) {
+  return "/api/artifacts/" + a.id + "/preview" + (a.current_version ? "?v=" + encodeURIComponent(a.current_version) : "");
+}
 function cover(a) {
   const cover = make("button", undefined, "artifact-preview");
   cover.type = "button";
   cover.setAttribute("aria-label", "Vista previa de " + a.title);
-  cover.dataset.src = "/api/artifacts/" + a.id + "/preview";
+  cover.dataset.src = previewSrc(a);
   cover.dataset.title = a.title;
   cover.append(
     make("span", a.title, "preview-fallback"),
@@ -422,7 +426,7 @@ async function peek(a) {
     const frame = make("iframe");
     frame.title = "Vista previa de " + detail.title;
     frame.setAttribute("sandbox", "");
-    frame.src = "/api/artifacts/" + a.id + "/preview";
+    frame.src = previewSrc(a);
     const visual = make("div", undefined, "peek-visual");
     visual.append(frame);
     body.append(
@@ -530,15 +534,18 @@ function closePeek() {
 }
 function feedStatus() {
   const shown = items.length;
-  $("#feed-end").hidden =
-    ["inbox", "connections", "notifications", "admin"].includes(state.view) ||
-    state.layout === "graph" ||
-    !total;
+  const inbox = state.view === "inbox",
+    noun = inbox ? " hilos" : " artefactos";
+  $("#feed-end").hidden = inbox
+    ? !nextCursor
+    : ["connections", "notifications", "admin"].includes(state.view) ||
+      state.layout === "graph" ||
+      !total;
   $("#feed-status").textContent = loading
-    ? "Cargando artefactos…"
+    ? "Cargando" + noun + "…"
     : nextCursor
-      ? shown + " de " + total + " artefactos"
-      : "Has visto los " + total + " artefactos";
+      ? shown + " de " + total + noun
+      : "Has visto los " + total + noun;
   $("#load-more").hidden = !nextCursor;
   $("#load-more").disabled = loading;
 }
@@ -600,10 +607,12 @@ function renderList() {
               ? "Aparecerán aquí cuando alguien autorice uno de los correos o dominios de tu cuenta. Recibir un enlace por sí solo no concede acceso."
               : "Publica tu primer documento para empezar.",
       );
+    if (state.view === "inbox") feedStatus();
     return;
   }
   if (state.view === "inbox") {
     filtered.forEach(portal.renderThread);
+    feedStatus();
     return;
   }
   root.className = state.layout;
@@ -620,8 +629,22 @@ function renderList() {
   else filtered.forEach(renderCard);
   feedStatus();
 }
+// Developers, themes and components load their own assets the first time one of those views opens.
+let developersAssets = null;
+function developers() {
+  if (window.MargenDevelopers) return Promise.resolve();
+  developersAssets ||= Promise.all([...$("#developers-assets").content.children].map((node) => new Promise((resolve, reject) => {
+    const asset = document.createElement(node.localName);
+    for (const { name, value } of node.attributes) asset.setAttribute(name, value);
+    if (asset.localName === "script") asset.async = false;
+    asset.onload = resolve;
+    asset.onerror = () => { developersAssets = null; reject(Error("No se pudo cargar esta sección.")); };
+    document.head.append(asset);
+  })));
+  return developersAssets;
+}
 async function load(append = false) {
-  window.MargenDevelopers.destroy();
+  window.MargenDevelopers?.destroy();
   if (state.view === "saved") {
     listController?.abort(); graphController?.abort(); graphInstance?.destroy();
     requestNumber++; nextCursor = null;
@@ -642,6 +665,7 @@ async function load(append = false) {
       $("#" + id).hidden = true;
     $(".tools").hidden = true;
     $("#results").removeAttribute("aria-busy");
+    await developers();
     return window.MargenDevelopers.render({root: $("#results"), api, user: state.user, section: state.view});
   }
   if (["brain", "insights", "work"].includes(state.view)) {
@@ -685,13 +709,18 @@ async function load(append = false) {
   $("#results").setAttribute("aria-busy", "true");
   try {
     if (state.view === "inbox") {
-      items = state.user?.verified
-        ? (await api("/api/inbox", { signal: listController.signal })).items
-        : [];
+      const params = new URLSearchParams({ limit: "50" });
+      if (append) params.set("cursor", nextCursor);
+      const data = state.user?.verified
+        ? await api("/api/inbox?" + params, { signal: listController.signal })
+        : { items: [], total: 0, open: 0, next_cursor: null };
       if (number !== requestNumber) return;
-      total = items.length;
-      $("#inbox-count").textContent =
-        items.filter((i) => !i.thread.resolved).length || "";
+      const key = (i) => i.artifact + ":" + i.thread.thread,
+        seen = new Set(append ? items.map(key) : []);
+      items = append ? [...items, ...data.items.filter((i) => !seen.has(key(i)))] : data.items;
+      nextCursor = data.next_cursor;
+      total = data.total;
+      $("#inbox-count").textContent = data.open || "";
       renderList();
       return;
     }

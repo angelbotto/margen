@@ -38,10 +38,12 @@
     var target=document.getElementById(id);
     return target && (pags.includes(target)||profundos&&pags.some(p=>p.contains(target))) ? target : null;
   }
+  // Inside the portal's frame a focus() without a user gesture is a permissions-policy violation: move focus only on a real gesture.
+  function activo() { return !navigator.userActivation || navigator.userActivation.isActive; }
   function revelar(target,conFoco) {
     // Los destinos dentro de details también deben ser alcanzables.
     for(var p=target.parentElement;p&&p!==hoja;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true;
-    if(conFoco){target.tabIndex=-1;target.focus({preventScroll:true});}
+    if(conFoco&&activo()){target.tabIndex=-1;target.focus({preventScroll:true});}
     target.scrollIntoView({behavior:'instant',block:'start'});
   }
 
@@ -62,7 +64,12 @@
       if (k === i) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
     });
     pintarNav();
-    if (!destino && location.hash.slice(1) !== pags[i].id) history[historial && conFoco && !desdeHistorial ? 'pushState' : 'replaceState'](null, "", "#" + pags[i].id);
+    if (!destino && location.hash.slice(1) !== pags[i].id) {
+      var url = "#" + pags[i].id;
+      // A fragment written before load makes the browser scroll to and focus the page by itself, without a gesture.
+      if (document.readyState !== "complete") addEventListener("load", function () { if (!location.hash) history.replaceState(null, "", url); }, { once: true });
+      else history[historial && conFoco && !desdeHistorial ? 'pushState' : 'replaceState'](null, "", url);
+    }
     if(historial){
       var salto=document.querySelector('a.salto');if(salto)salto.setAttribute('href','#'+pags[i].id);
       pags[i].tabIndex=-1;
@@ -71,7 +78,7 @@
     }
     var suave = conFoco && !destino && !matchMedia("(prefers-reduced-motion: reduce)").matches;
     scrollTo({ top: 0, behavior: suave ? "smooth" : "instant" });
-    if (conFoco) {
+    if (conFoco && activo()) {
       var h = pags[i].querySelector("h1");
       if (h) { h.setAttribute("tabindex", "-1"); h.focus({ preventScroll: true }); }
     }
