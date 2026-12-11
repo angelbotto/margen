@@ -126,3 +126,58 @@ The installer page separates three decisions: OS/terminal, local agents, and the
 Select one or more agents. The command passes `--agents codex,claude,hermes` to the Python updater (a subset is accepted), or `-Agents 'codex,hermes'` to PowerShell. Only selected integrations are created. `margen update` remembers that selection, including scheduled updates. A first CLI install without a selection preserves the historical default of all three agents. Existing integrations are not removed when deselected; select all agents you want to keep updated. Independent skill folders remain untouched. This installs the Margen skill, not the agent application.
 
 Installing does not authenticate or transfer ownership. Sign in to the portal with your own Google account or verified email, open **Connect an agent**, and create a personal token with a recognizable device label. Run the displayed connection command locally: it checks your verified email against the token's account and asks for the secret through a hidden terminal prompt. Never put the token in an agent chat or an artifact. A connection is shared by agents running under the same local OS user; a different person must connect their own account. `margen status` verifies the connection. Choosing an agent or a company theme does not change ownership or access permissions.
+
+## Operating artifacts.botto.is (maintainers)
+
+The service runs on the Synology NAS `namakarius` (x86_64, Docker 24, Compose 2.20). Data lives in `/volume1/docker/bottifact/{data,backups,releases,config.env}`, owned by `1026:100`.
+
+### Images
+
+`.github/workflows/image.yml` builds `portal/Dockerfile` on every PR that touches the image (build and smoke test only) and, on push to `main` or by hand (`workflow_dispatch`), publishes `ghcr.io/angelbotto/margen-portal:<full commit SHA>` (plus `:main`) for `linux/amd64`. Publishing never deploys.
+
+### Deploy (needs a GO)
+
+```bash
+scripts/deploy/nas-deploy.sh <sha> --dry-run     # prints every change, reads current state only
+scripts/deploy/nas-deploy.sh <sha>               # production
+```
+
+Run it from a checkout with SSH access to `namakarius`. It copies `deploy/nas/compose.yaml` to `/volume1/docker/bottifact/deploy/` and then, on the NAS:
+
+1. backs up with the running worker (`portal.backup create`, config included in `backups/config/`);
+2. pulls the image unless that SHA is already present;
+3. writes `MARGEN_IMAGE` into `deploy/.env` (the previous one stays in `.env.previous`);
+4. `docker compose -p portal up -d`;
+5. waits up to two minutes for the container to be `healthy` on the new image and for `127.0.0.1:8788/health`; otherwise it prints the logs, restores the previous image and exits non-zero.
+
+Manual rollback: `cd /volume1/docker/bottifact/deploy && cp .env.previous .env && sudo docker compose -p portal -f compose.yaml --env-file .env up -d`.
+
+The compose keeps project name `portal` and the container names `bottifact-portal`/`bottifact-worker`, so the first run replaces the containers created by the former build-on-NAS compose (`source/portal/compose.yaml`) in place; that file stays as a fallback. The published image runs as `1026:100` through `user:` instead of build arguments.
+
+Rehearsal without touching production: `--rehearsal` uses project `margen-rehearsal`, root `/volume1/docker/bottifact-rehearsal` (empty data, production config without `BOTTIFACT_EMAIL_KEY`), port `8799` and containers `margen-rehearsal-*`. Remove it with `sudo docker compose -p margen-rehearsal -f /volume1/docker/bottifact-rehearsal/deploy/compose.yaml --env-file /volume1/docker/bottifact-rehearsal/deploy/.env down` and delete that folder.
+
+### GHCR access from the NAS
+
+If the package is private, log in once on the NAS with a token that can read packages (`read:packages`). `GITHUB_ADMIN_TOKEN` in Infisical (Homelab/prod) works; a dedicated fine-grained read-only token is better:
+
+```bash
+secret GITHUB_ADMIN_TOKEN | ssh namakarius 'sudo -n /usr/local/bin/docker login ghcr.io -u angelbotto --password-stdin'
+```
+
+If the package is made public in GitHub's package settings, no login is needed.
+
+### Backups
+
+The worker takes a daily snapshot in `/backups/snapshot-*` (last 7). Files that did not change since the previous snapshot are hardlinks, so each new snapshot costs only what changed. The configuration (`config.env`, with credentials) is never inside a snapshot: it is stored in `/backups/config/config-*.env` (mode 600) only when it changes.
+
+`portal/offsite.py` (launchd on the Mac mini) pulls the newest snapshot, verifies hashes and SQLite integrity, removes any legacy `config.env` and stores only `snapshot-*.tgz.age`, encrypted with [age](https://age-encryption.org) to the public keys in `--recipients`. The latest configuration is streamed straight into age as `config/config-*.env.age`. The private key must not live on the Mac mini; keep it in Infisical or the password manager.
+
+```bash
+age-keygen -o margen-backup.key          # once; store the private key outside the Mac mini, then delete this file
+age-keygen -y margen-backup.key > ~/.local/share/bottifact-ops/recipients.txt
+python3 offsite.py --host <user>@<nas-host> --output ~/.local/share/bottifact-backups \
+  --recipients ~/.local/share/bottifact-ops/recipients.txt [--purge-plaintext]
+python3 offsite.py restore snapshot-….tgz.age --identity margen-backup.key --target /tmp/restore-check
+```
+
+`--purge-plaintext` deletes the older unencrypted `snapshot-*/` folders (which may contain `config.env`). `restore` decrypts, verifies and refuses an existing destination.
