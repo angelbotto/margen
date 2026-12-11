@@ -11,7 +11,7 @@ import json
 import re
 import time
 
-from fastapi import HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request
 
 HEADER = "x-margen-reader-action"
 SLUG = re.compile(r"^[a-z0-9-]{1,40}$")
@@ -50,18 +50,20 @@ def migrate(db):
     db.execute("CREATE TABLE IF NOT EXISTS reader_preferences(owner TEXT PRIMARY KEY REFERENCES users(id),json TEXT NOT NULL,updated INTEGER NOT NULL)")
 
 
-def mount(app, store, account, payload):
+def router(ctx):
+    router = APIRouter()
+    store, account, payload = ctx.store, ctx.account, ctx.payload
     with store.db() as db:
         migrate(db)
 
-    @app.get("/api/me/preferences")
+    @router.get("/api/me/preferences")
     def read(request: Request):
         u = account(request)
         with store.db(read=True) as db:
             row = db.execute("SELECT json FROM reader_preferences WHERE owner=?", (u["id"],)).fetchone()
         return {"preferences": json.loads(row["json"]) if row else {}}
 
-    @app.put("/api/me/preferences")
+    @router.put("/api/me/preferences")
     async def write(request: Request):
         if request.headers.get(HEADER) != "1":
             raise HTTPException(403, "Preferencias sin confirmar desde el portal.")
@@ -76,3 +78,4 @@ def mount(app, store, account, payload):
                 (u["id"], json.dumps(value, separators=(",", ":")), int(time.time())),
             )
         return {"preferences": value}
+    return router

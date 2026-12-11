@@ -7,15 +7,14 @@ El cuerpo nunca elige la cuenta: siempre actúa quien tiene la sesión.
 La lectura nunca expone quién guardó o marcó; sólo el total de cuentas que hoy
 pueden leer el artefacto y lo marcaron.
 
-Montaje (portal/app.py, dentro de create_app, junto a los otros mount_*):
-    from portal.reader_actions import mount as mount_reader_actions
-    mount_reader_actions(app, store, who, account, payload, artifact_for, permissions)
+Montaje (portal/app.py, dentro de create_app, junto a los otros routers):
+    app.include_router(reader_actions.router(ctx))
 y en merge_admin_aliases, en la lista de UPDATE OR IGNORE por `user`: 'reader_saves', 'reader_likes'.
 """
 
 import time
 
-from fastapi import HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request
 
 HEADER = "x-margen-reader-action"
 SAVED_PATH = "/?view=saved"
@@ -68,18 +67,20 @@ def desired(body):
     return body
 
 
-def mount(app, store, who, account, payload, artifact_for, permissions):
+def router(ctx):
+    router = APIRouter()
+    store, who, account, payload, artifact_for, permissions = ctx.store, ctx.who, ctx.account, ctx.payload, ctx.artifact_for, ctx.permissions
     with store.db() as db:
         migrate(db)
 
-    @app.get("/api/artifacts/{aid}/reader-actions")
+    @router.get("/api/artifacts/{aid}/reader-actions")
     def reader_state(aid: str, request: Request):
         u = who(request)
         with store.db() as db:
             a = artifact_for(db, aid, u)
             return state(db, a, u, permissions)
 
-    @app.put("/api/artifacts/{aid}/reader-actions")
+    @router.put("/api/artifacts/{aid}/reader-actions")
     async def reader_update(aid: str, request: Request):
         if request.headers.get(HEADER) != "1":
             raise HTTPException(403, "Acción del lector sin confirmar desde el portal.")
@@ -103,7 +104,7 @@ def mount(app, store, who, account, payload, artifact_for, permissions):
                 db.execute(f"INSERT OR IGNORE INTO {table} VALUES(?,?,?)", (u["id"], aid, now))
             return state(db, a, u, permissions)
 
-    @app.get("/api/reader/saved")
+    @router.get("/api/reader/saved")
     def saved(request: Request):
         u = account(request)
         rows = []
@@ -122,3 +123,4 @@ def mount(app, store, who, account, payload, artifact_for, permissions):
                 if len(rows) >= MAX_LISTED:
                     break
         return {"artifacts": rows, "total": len(rows), "saved_path": SAVED_PATH}
+    return router

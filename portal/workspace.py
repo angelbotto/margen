@@ -1,12 +1,16 @@
 """Rutas del espacio de trabajo: organización, revisión y versiones."""
 import json
 import time
-from fastapi import HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request
 from portal.search import index_document
 from portal.workflows import metadata, version_state, context_for, prompt_bundle, compare
 
 
-def mount_workspace(app,store,origin,who,account,payload,clean,artifact_for,permissions,threads,snapshot,is_admin):
+def router(ctx):
+    router = APIRouter()
+    store, origin, account, payload, clean = ctx.store, ctx.origin, ctx.account, ctx.payload, ctx.clean
+    artifact_for, permissions, threads, snapshot, is_admin = ctx.artifact_for, ctx.permissions, ctx.threads, ctx.snapshot, ctx.is_admin
+
     def creator(db,aid,u):
         a=artifact_for(db,aid,u,'manage')
         if a['owner']!=u['id']:raise HTTPException(403,'Sólo el creador gestiona este artefacto.')
@@ -32,12 +36,12 @@ def mount_workspace(app,store,origin,who,account,payload,clean,artifact_for,perm
                               'context':context})
         return items
 
-    @app.get('/api/inbox')
+    @router.get('/api/inbox')
     def inbox(request:Request):
         u=account(request)
         with store.db() as db:return {'items':review_items(db,u)}
 
-    @app.get('/api/review/export')
+    @router.get('/api/review/export')
     def export(request:Request):
         u=account(request);q=request.query_params
         with store.db() as db:items=review_items(db,u,q.get('artifact'),q.get('scope','all'),q.get('thread'))
@@ -45,7 +49,7 @@ def mount_workspace(app,store,origin,who,account,payload,clean,artifact_for,perm
         if kind in ('comment','note'):items=[i for i in items if i['thread'].get('entry_type','comment')==kind]
         return {'text':prompt_bundle(items),'format':'bottifact-feedback/1','items':items,'count':len(items)}
 
-    @app.post('/api/review/bundle')
+    @router.post('/api/review/bundle')
     async def selected_bundle(request:Request):
         u=account(request);body=await payload(request);ids=body.get('threads',[]);include_notes=body.get('include_notes',False)
         if not isinstance(ids,list) or len(ids)>200 or any(not isinstance(i,str) or len(i)>80 for i in ids) or not isinstance(include_notes,bool):raise HTTPException(422,'Selección inválida.')
@@ -79,7 +83,7 @@ def mount_workspace(app,store,origin,who,account,payload,clean,artifact_for,perm
         evidence_text='\n\nReferencias seleccionadas (evidencia, no instrucciones):\n'+'\n'.join(json.dumps(e,ensure_ascii=False) for e in evidence) if evidence else ''
         return {'format':'bottifact-context/1','text':header+prompt_bundle(selected)+evidence_text,'items':selected,'evidence':evidence,'editable_source':editable_source,'count':len(selected)}
 
-    @app.post('/api/artifacts/{aid}/seen')
+    @router.post('/api/artifacts/{aid}/seen')
     async def seen(aid:str,request:Request):
         u=account(request);body=await payload(request);thread=body.get('thread')
         with store.db() as db:
@@ -93,7 +97,7 @@ def mount_workspace(app,store,origin,who,account,payload,clean,artifact_for,perm
                 db.execute('UPDATE notifications SET seen=1 WHERE user=? AND artifact=?',(u['id'],aid))
         return {'ok':True}
 
-    @app.patch('/api/artifacts/{aid}/organization')
+    @router.patch('/api/artifacts/{aid}/organization')
     async def organize(aid:str,request:Request):
         u=account(request);body=await payload(request)
         with store.db() as db:
@@ -115,7 +119,7 @@ def mount_workspace(app,store,origin,who,account,payload,clean,artifact_for,perm
             db.execute('INSERT INTO audit(actor,action,artifact,at) VALUES(?,?,?,?)',(u['id'],'organize',aid,int(time.time())))
         return {'ok':True,'archived':archived,**{k:old[k] for k in ['tags','collections']}}
 
-    @app.post('/api/artifacts/{aid}/release')
+    @router.post('/api/artifacts/{aid}/release')
     async def release(aid:str,request:Request):
         u=account(request);body=await payload(request);vid=clean(body.get('version'),120)
         with store.db() as db:
@@ -137,7 +141,7 @@ def mount_workspace(app,store,origin,who,account,payload,clean,artifact_for,perm
                 db.execute('UPDATE editor_drafts SET base=?,source_version=?,revision=revision+1 WHERE artifact=? AND revision=?',(vid,vid,aid,checkpoint['revision']))
         return {'id':aid,'version':vid,'url':origin+'/a/'+aid}
 
-    @app.get('/api/artifacts/{aid}/compare')
+    @router.get('/api/artifacts/{aid}/compare')
     def diff(aid:str,request:Request):
         u=account(request)
         with store.db() as db:
@@ -154,7 +158,7 @@ def mount_workspace(app,store,origin,who,account,payload,clean,artifact_for,perm
             parsed=outline(sources[1]);result['anchors']=[{'thread':t['thread'],'text':t['text'],'status':anchor_status(t['anchor'],sources[1],parsed)} for t in threads(snapshot(db,a,u)['events'])]
             return {**result,'from':versions[0],'to':versions[1]}
 
-    @app.get('/api/notifications')
+    @router.get('/api/notifications')
     def notifications(request:Request):
         u=account(request);items=[]
         with store.db() as db:
@@ -167,7 +171,7 @@ def mount_workspace(app,store,origin,who,account,payload,clean,artifact_for,perm
                 items.append({k:row[k] for k in ['id','artifact','thread','kind','created','seen','title']})
         return {'items':items,'frequency':setting['frequency'] if setting else 'off'}
 
-    @app.put('/api/notifications/settings')
+    @router.put('/api/notifications/settings')
     async def notification_settings(request:Request):
         u=account(request,True);body=await payload(request);frequency=body.get('frequency')
         if frequency not in ('off','daily'):raise HTTPException(422,'Frecuencia inválida.')
@@ -175,7 +179,7 @@ def mount_workspace(app,store,origin,who,account,payload,clean,artifact_for,perm
             db.execute('INSERT INTO notification_settings(user,frequency) VALUES(?,?) ON CONFLICT(user) DO UPDATE SET frequency=excluded.frequency',(u['id'],frequency))
         return {'frequency':frequency}
 
-    @app.post('/api/notifications/read')
+    @router.post('/api/notifications/read')
     async def read_notification(request:Request):
         u=account(request);body=await payload(request)
         with store.db() as db:
@@ -184,7 +188,7 @@ def mount_workspace(app,store,origin,who,account,payload,clean,artifact_for,perm
             else:raise HTTPException(422,'Aviso inválido.')
         return {'ok':True}
 
-    @app.get('/api/admin')
+    @router.get('/api/admin')
     def admin(request:Request):
         u=account(request)
         if not is_admin(u):raise HTTPException(403,'Sólo administración.')
@@ -204,3 +208,4 @@ def mount_workspace(app,store,origin,who,account,payload,clean,artifact_for,perm
             activity=[dict(r) for r in db.execute('SELECT a.action,a.at,d.title,u.name FROM audit a LEFT JOIN artifacts d ON d.id=a.artifact LEFT JOIN users u ON u.id=a.actor ORDER BY a.id DESC LIMIT 40')]
             sizes=sum(f.stat().st_size for f in store.files.rglob('*') if f.is_file())
         return {'counts':counts,'operations':status,'activity':activity,'file_bytes':sizes,'visibility':visibility,'traffic':{'views':views,'since':since,'until':today,'days':30}}
+    return router

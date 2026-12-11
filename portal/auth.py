@@ -12,7 +12,7 @@ import urllib.parse
 import urllib.request
 
 import jwt
-from fastapi import HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse, RedirectResponse
 from starlette.concurrency import run_in_threadpool
 
@@ -77,7 +77,9 @@ def delivery_status(provider, message_id):
     return 'queued'
 
 
-def mount_auth(app, store, origin, set_session, payload, clean, email_pattern):
+def router(ctx):
+    router = APIRouter()
+    store, origin, set_session, payload, clean, email_pattern = ctx.store, ctx.origin, ctx.set_session, ctx.payload, ctx.clean, ctx.email
     sha = lambda s: hashlib.sha256(s.encode()).hexdigest()
     with store.db() as db:
         db.executescript('''
@@ -106,11 +108,11 @@ def mount_auth(app, store, origin, set_session, payload, clean, email_pattern):
         response.delete_cookie(AUTH_COOKIE, secure=True, httponly=True, samesite='lax', path='/')
         return response
 
-    @app.get('/api/auth/options')
+    @router.get('/api/auth/options')
     def options():
         return {'email': email_ready(), 'google': google_ready()}
 
-    @app.post('/api/auth/email')
+    @router.post('/api/auth/email')
     async def email_start(request: Request):
         if not email_ready(): raise HTTPException(503, 'El acceso por correo aún no está configurado.')
         body = await payload(request)
@@ -137,7 +139,7 @@ def mount_auth(app, store, origin, set_session, payload, clean, email_pattern):
             raise HTTPException(503, 'No pudimos enviar el código. Intenta de nuevo en un minuto.') from None
         return binding(JSONResponse({'challenge': cid, 'expires_in': 600}), browser)
 
-    @app.get('/api/auth/email/status')
+    @router.get('/api/auth/email/status')
     def email_status(request: Request):
         cid = request.query_params.get('challenge','')
         with store.db() as db:
@@ -152,7 +154,7 @@ def mount_auth(app, store, origin, set_session, payload, clean, email_pattern):
             with store.db() as db: db.execute('UPDATE auth_challenges SET extra=? WHERE id=?', (json.dumps(extra),cid))
         return {'status': extra.get('status','queued')}
 
-    @app.post('/api/auth/email/verify')
+    @router.post('/api/auth/email/verify')
     async def email_verify(request: Request):
         body = await payload(request)
         cid, code = clean(body.get('challenge'), 100), clean(body.get('code'), 6)
@@ -171,7 +173,7 @@ def mount_auth(app, store, origin, set_session, payload, clean, email_pattern):
         response.delete_cookie(AUTH_COOKIE, secure=True, httponly=True, samesite='lax', path='/')
         return response
 
-    @app.get('/auth/google')
+    @router.get('/auth/google')
     def google_start(request: Request):
         if not google_ready(): return RedirectResponse('/login?error=google_setup', status_code=303)
         state, browser, nonce, verifier = [secrets.token_urlsafe(32) for _ in range(4)]
@@ -183,7 +185,7 @@ def mount_auth(app, store, origin, set_session, payload, clean, email_pattern):
         params = dict(client_id=os.environ['BOTTIFACT_GOOGLE_ID'], redirect_uri=origin + '/auth/google/callback', response_type='code', scope='openid email profile', state=state, nonce=nonce, code_challenge=challenge, code_challenge_method='S256', prompt='select_account')
         return binding(RedirectResponse('https://accounts.google.com/o/oauth2/v2/auth?' + urllib.parse.urlencode(params), status_code=303), browser)
 
-    @app.get('/auth/google/callback')
+    @router.get('/auth/google/callback')
     def google_finish(request: Request):
         state = request.query_params.get('state', '')
         with store.db() as db:
@@ -202,3 +204,4 @@ def mount_auth(app, store, origin, set_session, payload, clean, email_pattern):
             query = urllib.parse.urlencode({'error': 'google_session', 'next': target(row['next'])})
             return RedirectResponse('/login?' + query, status_code=303)
         return finish(u['id'], row['next'])
+    return router

@@ -10,15 +10,21 @@ import os
 import jwt
 from fastapi import FastAPI
 
-from portal.core import (  # noqa: F401  Re-exported: scripts, tests and worker import them from portal.app.
+from portal.core import (
     COOKIE, EMAIL, ID, MAX_BODY, MEDIA_FRAMES, PORTAL_CSP, ROOT, Store,
     admin_emails, artifact_for, clean, digest, is_admin, payload, permissions, role, snapshot, threads)
 from portal.context import Ctx
 from portal.observability import init as init_observability
 from portal.settings import validate_origin
 from portal.telemetry import Metrics
-from portal import middleware
+from portal import (analytics, auth, context_graph, creator, developers, editor, middleware, reader_actions,
+                    reader_preferences, uploads, workspace)
 from portal.routes import accounts, admin, artifacts, library, pages, render, review
+
+# Scripts, tests and the worker import these from portal.app.
+__all__ = ['COOKIE', 'EMAIL', 'ID', 'MAX_BODY', 'MEDIA_FRAMES', 'PORTAL_CSP', 'ROOT', 'Store', 'admin_emails',
+           'artifact_for', 'clean', 'digest', 'is_admin', 'payload', 'permissions', 'role', 'snapshot', 'threads',
+           'app', 'create_app']
 
 
 def create_app(data=None, origin=None, issuer=None, audience=None):
@@ -42,37 +48,11 @@ def create_app(data=None, origin=None, issuer=None, audience=None):
 
     middleware.install(app, ctx)
 
-    # Registration order matters: earlier paths win, so keep each router in this sequence.
-    from portal.analytics import mount as mount_analytics
-    from portal.auth import mount_auth
-    mount_analytics(app, store, ctx.account, ctx.who, artifact_for, payload, snapshot, threads)
-    mount_auth(app, store, origin, ctx.set_session, payload, clean, EMAIL)
-    app.include_router(accounts.router(ctx))
-    app.include_router(admin.router(ctx))
-    app.include_router(library.router(ctx))
-    app.include_router(artifacts.router(ctx))
-    app.include_router(review.router(ctx))
-
-    from portal.workspace import mount_workspace
-    from portal.reader_actions import mount as mount_reader_actions
-    from portal.reader_preferences import mount as mount_reader_preferences
-    from portal.developers import mount as mount_developers
-    from portal.context_graph import mount as mount_context
-    from portal.creator import mount as mount_creator
-    from portal.editor import mount as mount_editor
-    from portal.uploads import mount as mount_uploads
-    who, account, publish = ctx.who, ctx.account, ctx.publish
-    mount_workspace(app,store,origin,who,account,payload,clean,artifact_for,permissions,threads,snapshot,is_admin)
-    mount_reader_actions(app,store,who,account,payload,artifact_for,permissions)
-    mount_reader_preferences(app,store,account,payload)
-    mount_developers(app,store,who,account,payload,clean,is_admin,artifact_for,publish)
-    mount_context(app,store,origin,account,payload,clean,artifact_for,permissions)
-    mount_creator(app,store,origin,account,payload,clean,artifact_for,permissions,threads,snapshot)
-    mount_editor(app,store,origin,account,payload,artifact_for,permissions)
-    mount_uploads(app,store,account,payload,clean,artifact_for,publish)
-
-    app.include_router(render.router(ctx))
-    app.include_router(pages.router(ctx))
+    # Registration order matters: earlier paths win, so keep the routers in this sequence.
+    for domain in (analytics, auth, accounts, admin, library, artifacts, review, workspace, reader_actions,
+                   reader_preferences, developers, context_graph, creator, editor, uploads, render, pages):
+        app.include_router(domain.router(ctx))
+    app.state.umami_reports = ctx.umami_reports
     pages.mount_static(app)
     return app
 
