@@ -2,11 +2,14 @@
 """Genera fragmentos autocontenidos desde las fuentes del skill, sin red."""
 from identity import mark as margen_mark, favicon as margen_favicon
 from build_syntax import generate as generate_syntax
+from fonts import generate as generate_fonts
 from pathlib import Path
 import json, base64, hashlib, re, html as html_escape
 ROOT = Path(__file__).resolve().parents[1]
 # code.js is generated from packages/core/syntax/runtime.js, syntax.css and pinned Prism files.
 generate_syntax()
+# Latin-only embedded fonts, plus the linked copies the portal serves (docs/fonts.md).
+generate_fonts()
 interface_path=ROOT/'packages/core/components/interface.js'
 interface_source=interface_path.read_text()
 identity_block='// IDENTITY START\n  const identityMarkup = '+json.dumps(margen_mark())+';\n  const faviconMarkup = '+json.dumps(margen_favicon())+';\n  // IDENTITY END'
@@ -280,7 +283,7 @@ for filename,identity in json.loads((ROOT/'packages/core/registry/compatibility.
 
 # Recursos compartidos del portal; no se incluyen credenciales ni datos de instancia.
 if (ROOT/"portal/static").is_dir():
- for source,target in [("packages/core/components/interface.js","interface.js"),("packages/core/components/review.js","review.js"),("packages/core/components/reader-controls.js","reader-controls.js"),("packages/core/styles/fonts.css","fonts.css")]:
+ for source,target in [("packages/core/components/interface.js","interface.js"),("packages/core/components/review.js","review.js"),("packages/core/components/reader-controls.js","reader-controls.js")]:
   (ROOT/"portal/static"/target).write_bytes((ROOT/source).read_bytes())
 
  # External copy keeps the account UI compatible with its strict style-src policy.
