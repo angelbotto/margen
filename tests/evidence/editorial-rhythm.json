@@ -1,0 +1,194 @@
+[
+  {
+    "width": 1440,
+    "documentWidth": 1440,
+    "prose": 528,
+    "figure": 1024,
+    "headings": [
+      {
+        "id": "plain-subheading",
+        "before": 24,
+        "after": 8
+      },
+      {
+        "id": "explicit-subheading",
+        "before": 24,
+        "after": 8
+      }
+    ],
+    "figureBefore": 28,
+    "figureAfter": 28,
+    "consecutiveEvidence": 16,
+    "componentHeadingGap": 28,
+    "localScroll": 0,
+    "focused": true,
+    "regionInside": true,
+    "tableFont": 15,
+    "ink": "rgb(35, 30, 26)",
+    "labelFill": "rgb(35, 30, 26)",
+    "surface": "rgb(254, 248, 242)",
+    "drawingVisible": true,
+    "readingVisible": false,
+    "mode": "light"
+  },
+  {
+    "width": 1440,
+    "documentWidth": 1440,
+    "prose": 528,
+    "figure": 1024,
+    "headings": [
+      {
+        "id": "plain-subheading",
+        "before": 24,
+        "after": 8
+      },
+      {
+        "id": "explicit-subheading",
+        "before": 24,
+        "after": 8
+      }
+    ],
+    "figureBefore": 28,
+    "figureAfter": 28,
+    "consecutiveEvidence": 16,
+    "componentHeadingGap": 28,
+    "localScroll": 0,
+    "focused": true,
+    "regionInside": true,
+    "tableFont": 15,
+    "ink": "rgb(233, 223, 215)",
+    "labelFill": "rgb(233, 223, 215)",
+    "surface": "rgb(19, 17, 15)",
+    "drawingVisible": true,
+    "readingVisible": false,
+    "mode": "dark"
+  },
+  {
+    "width": 390,
+    "documentWidth": 390,
+    "prose": 342,
+    "figure": 342,
+    "headings": [
+      {
+        "id": "plain-subheading",
+        "before": 24,
+        "after": 8
+      },
+      {
+        "id": "explicit-subheading",
+        "before": 24,
+        "after": 8
+      }
+    ],
+    "figureBefore": 28,
+    "figureAfter": 28,
+    "consecutiveEvidence": 16,
+    "componentHeadingGap": 28,
+    "localScroll": 470,
+    "focused": true,
+    "regionInside": true,
+    "tableFont": 15,
+    "ink": "rgb(35, 30, 26)",
+    "labelFill": "rgb(35, 30, 26)",
+    "surface": "rgb(254, 248, 242)",
+    "drawingVisible": false,
+    "readingVisible": true,
+    "mode": "light"
+  },
+  {
+    "width": 390,
+    "documentWidth": 390,
+    "prose": 342,
+    "figure": 342,
+    "headings": [
+      {
+        "id": "plain-subheading",
+        "before": 24,
+        "after": 8
+      },
+      {
+        "id": "explicit-subheading",
+        "before": 24,
+        "after": 8
+      }
+    ],
+    "figureBefore": 28,
+    "figureAfter": 28,
+    "consecutiveEvidence": 16,
+    "componentHeadingGap": 28,
+    "localScroll": 470,
+    "focused": true,
+    "regionInside": true,
+    "tableFont": 15,
+    "ink": "rgb(233, 223, 215)",
+    "labelFill": "rgb(233, 223, 215)",
+    "surface": "rgb(19, 17, 15)",
+    "drawingVisible": false,
+    "readingVisible": true,
+    "mode": "dark"
+  },
+  {
+    "width": 320,
+    "documentWidth": 320,
+    "prose": 272,
+    "figure": 272,
+    "headings": [
+      {
+        "id": "plain-subheading",
+        "before": 24,
+        "after": 8
+      },
+      {
+        "id": "explicit-subheading",
+        "before": 24,
+        "after": 8
+      }
+    ],
+    "figureBefore": 28,
+    "figureAfter": 28,
+    "consecutiveEvidence": 16,
+    "componentHeadingGap": 28,
+    "localScroll": 540,
+    "focused": true,
+    "regionInside": true,
+    "tableFont": 15,
+    "ink": "rgb(35, 30, 26)",
+    "labelFill": "rgb(35, 30, 26)",
+    "surface": "rgb(254, 248, 242)",
+    "drawingVisible": false,
+    "readingVisible": true,
+    "mode": "light"
+  },
+  {
+    "width": 320,
+    "documentWidth": 320,
+    "prose": 272,
+    "figure": 272,
+    "headings": [
+      {
+        "id": "plain-subheading",
+        "before": 24,
+        "after": 8
+      },
+      {
+        "id": "explicit-subheading",
+        "before": 24,
+        "after": 8
+      }
+    ],
+    "figureBefore": 28,
+    "figureAfter": 28,
+    "consecutiveEvidence": 16,
+    "componentHeadingGap": 28,
+    "localScroll": 540,
+    "focused": true,
+    "regionInside": true,
+    "tableFont": 15,
+    "ink": "rgb(233, 223, 215)",
+    "labelFill": "rgb(233, 223, 215)",
+    "surface": "rgb(19, 17, 15)",
+    "drawingVisible": false,
+    "readingVisible": true,
+    "mode": "dark"
+  }
+]

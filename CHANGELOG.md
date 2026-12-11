@@ -7,6 +7,15 @@
 
 # Changelog
 
+## Unreleased — Editorial rhythm, author voice and composition checks
+
+- Give the move between text and figures, tables or code inside prose more room than a paragraph gap (`--prosa-figura`, 28px × `--densidad`). A heading stays bound to the figure it introduces; consecutive evidence keeps the paragraph gap.
+- Add `.tabla-editorial` for report tables: comfortable density on the `--t-*` scale, row headers in text type, right-aligned tabular numbers and a 48rem minimum for three or more columns, scrolled locally on phones.
+- Add `.diagrama-editorial`: a solid theme-aware surface and SVG label fill from `--tinta`, a `--diagrama-ancho` minimum drawing width and an authored `.diagrama-lectura` that replaces the drawing at 700px and below and in print.
+- Warn when an authored table has no named local scroller or confines three or more columns to the prose measure; `validate_artifact.py --strict-composition` fails on them. Chart alternatives, heatmaps and disclosures keep their own layout.
+- Resolve voice from the intended author: the current brief, then the approved voice rules from the continuity brief, then the author's samples; otherwise clear, neutral language. Remove the unconditional CTO/CEO persona and keep authorship, publishing account and shared branding separate.
+- Measure rhythm, tables, diagram surfaces and density scaling in headless Chromium at 1440/390/320px in light and dark modes (`scripts/test_editorial_layout.py`, CI `editorial-layout (editorial)`).
+
 ## Unreleased — Comments in place
 
 - Slim the top bar to 44px in the manner of Claude's artifact header: mark, document title and a "more" menu on the left (comments and preferences, with the open-comment count as a dot), a ghost Compartir on the right, 16px line icons and 40px targets on phones. The base header is already 44px before the controls mount, so the index mask and the reader actions no longer shift.

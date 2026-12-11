@@ -239,6 +239,7 @@
   --prosa-despues-titulo: calc(8px * var(--densidad, 1));
   --prosa-bloque: calc(32px * var(--densidad, 1));
   --prosa-ceja: calc(10px * var(--densidad, 1));
+  --prosa-figura: calc(28px * var(--densidad, 1));
 }
 @media screen {
   :is(.hoja:not([data-presentation]), .hoja:not([data-presentation]) > .pagina) > article:not([class]):not([style], [data-ritmo="propio"]):not([data-ritmo="propio"] *) {
@@ -321,6 +322,33 @@
   .card-editorial, .antes-despues, .kept, .pie .campos, .grafica-leyenda, .calor-leyenda, .analitica-leyenda, .lista-estados, .tabla-caja, .grafica-caja, .escena-caja, .escritura-caja,
   .galeria-pista, .apariencia-panel, [data-ritmo="propio"]
 ) *) > :is(section, article) + :is(section, article) { margin-block-start: var(--prosa-bloque); }
+
+/* Figures and tables are evidence, not another paragraph: moving between text and
+   evidence gets more room than the paragraph gap. A heading still binds to the
+   figure it introduces, and consecutive pieces of evidence keep the paragraph gap. */
+.hoja:not([data-presentation]) :is(
+  .prosa, .pieza, .apunte-cuerpo, .marco-contenido,
+  .revisiones-editoriales > li, .cards-trazadas > article,
+  section:not([class]), section[class=""], section[class="ancho"], section[class="amplio"], figure[class="ancho"], figure[class="amplio"],
+  div:not([class]), div[class=""], article:not([class]), article[class=""], li
+):not(.hoja > article:not([class]):not([style], [data-ritmo="propio"]):not([data-ritmo="propio"] *), .pagina > article:not([class]):not([style], [data-ritmo="propio"]):not([data-ritmo="propio"] *), [style]:not(.prosa), .cronologia > li, .estanteria > li, .nota-sonido > div, [data-ritmo="propio"], [data-visor], [data-explorador], [data-revision], .card-editorial):not(:is(
+  [data-presentation], [data-visor], [data-explorador], [data-revision],
+  nav, form, dialog, table, pre, button, .indice, .datos, .codigo, .terminal,
+  .card-editorial, .antes-despues, .kept, .pie .campos, .grafica-leyenda, .calor-leyenda, .analitica-leyenda, .lista-estados, .tabla-caja, .grafica-caja, .escena-caja, .escritura-caja,
+  .galeria-pista, .apariencia-panel, [data-ritmo="propio"]
+) *) > :is(p, ul, ol, dl, blockquote, section, article, div:not(.tabla-caja, .codigo), .prosa) + :is(figure, .tabla-caja, .codigo) { margin-block-start: var(--prosa-figura); }
+
+.hoja:not([data-presentation]) :is(
+  .prosa, .pieza, .apunte-cuerpo, .marco-contenido,
+  .revisiones-editoriales > li, .cards-trazadas > article,
+  section:not([class]), section[class=""], section[class="ancho"], section[class="amplio"], figure[class="ancho"], figure[class="amplio"],
+  div:not([class]), div[class=""], article:not([class]), article[class=""], li
+):not(.hoja > article:not([class]):not([style], [data-ritmo="propio"]):not([data-ritmo="propio"] *), .pagina > article:not([class]):not([style], [data-ritmo="propio"]):not([data-ritmo="propio"] *), [style]:not(.prosa), .cronologia > li, .estanteria > li, .nota-sonido > div, [data-ritmo="propio"], [data-visor], [data-explorador], [data-revision], .card-editorial):not(:is(
+  [data-presentation], [data-visor], [data-explorador], [data-revision],
+  nav, form, dialog, table, pre, button, .indice, .datos, .codigo, .terminal,
+  .card-editorial, .antes-despues, .kept, .pie .campos, .grafica-leyenda, .calor-leyenda, .analitica-leyenda, .lista-estados, .tabla-caja, .grafica-caja, .escena-caja, .escritura-caja,
+  .galeria-pista, .apariencia-panel, [data-ritmo="propio"]
+) *) > :is(figure, .tabla-caja, .codigo) + :is(p, ul, ol, dl, blockquote, section, article, div:not(.tabla-caja, .codigo), .prosa, h1, h2, h3, h4, h5, h6) { margin-block-start: var(--prosa-figura); }
 
 
 .hoja:not([data-presentation]) :is(

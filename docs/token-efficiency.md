@@ -4,7 +4,7 @@ The portable package is not the model context. Images, fonts, scripts and exampl
 
 ## Default path
 
-1. Load `SKILL.md` once. For a new artifact, read the executive voice and the relevant composition section. A follow-up edit usually needs neither again.
+1. Load `SKILL.md` once. For a new artifact, read the author voice guide and the relevant composition section. A follow-up edit usually needs neither again.
 2. Search `scripts/catalog.py --search table --limit 8`. The index omits HTML. Load exact recipes with `--id`; English and compatibility IDs work. Multiple `--id` flags retrieve only the selected recipes in one call.
 3. Write content in small source files, then run the generator. Do not hand-copy the runtime, inline fonts or sound into model output.
 4. Preserve the source path, stable document ID, selected recipes and last validation in a short handoff. Future edits inspect the relevant source fragment and regenerate the same artifact.

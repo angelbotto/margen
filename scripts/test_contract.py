@@ -50,6 +50,18 @@ class ContractTests(unittest.TestCase):
     result=build(item['nombre'],[{**self.pages[0],'html':html}]);self.assertEqual(validate(result),[])
     # Three is requested by the 3D module when shown, never as a render-blocking tag.
     if THREE in item['dependencias']:self.assertEqual(result.count('<script src="'+THREE+'">'),0);self.assertIn("src='"+THREE+"'",result)
+ def test_trapped_table_composition(self):
+  table='<table><tr><th>Account</th><th>Before</th><th>After</th></tr><tr><td>A</td><td>0</td><td>12</td></tr></table>'
+  scroller='<div class="tabla-caja" tabindex="0" role="region" aria-label="Balances">'+table+'</div>'
+  def artifact(content,**kwargs):return build('Report',[{'id':'start','titulo':'Start','html':content}],**kwargs)
+  trapped=composition_warnings(artifact('<section id="balances"><h2>Balances</h2>'+scroller+'</section>'))
+  self.assertEqual(len(trapped),1);self.assertIn('3 columns',trapped[0])
+  self.assertEqual(len(composition_warnings(artifact(table))),2)
+  self.assertEqual(composition_warnings(artifact('<figure class="pieza ancho tabla-editorial">'+scroller+'</figure>')),[])
+  self.assertEqual(composition_warnings(artifact('<article><p>Prose.</p><figure class="ancho">'+scroller+'</figure></article>')),[])
+  self.assertEqual(composition_warnings(artifact(scroller.replace('<th>After</th>','').replace('<td>12</td>',''))),[])
+  self.assertEqual(composition_warnings(artifact(scroller,format='presentation')),[])
+  self.assertEqual(composition_warnings(artifact('<details><summary>Values</summary>'+table+'</details>')),[])
  def test_custom_prose_guidance_and_wide_article(self):
   source='<section class="business-summary" id="summary"><h2>Summary</h2><p>Evidence.</p></section>'
   render=lambda content:build('Report',[{'id':'start','titulo':'Start','html':content}])
