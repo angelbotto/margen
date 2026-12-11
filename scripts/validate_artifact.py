@@ -5,7 +5,7 @@ from pathlib import Path
 from contract_artifact import validate,composition_warnings
 
 def main():
- p=argparse.ArgumentParser(description=__doc__);p.add_argument('archivo',type=Path);p.add_argument('--strict-composition',action='store_true',help='Fail on custom prose wrappers without a spacing contract.');args=p.parse_args()
+ p=argparse.ArgumentParser(description=__doc__);p.add_argument('archivo',type=Path);p.add_argument('--strict-composition',action='store_true',help='Fail on composition warnings: custom prose wrappers, tables confined to prose or without a local scroller.');args=p.parse_args()
  try:
   html=args.archivo.read_text();errors=validate(html);warnings=composition_warnings(html)
  except OSError as e:p.exit(1,str(e)+'\n')

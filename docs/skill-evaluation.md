@@ -8,7 +8,7 @@ Use an executive report, a technical explanation with exact code, a logistics ta
 
 ## Criteria
 
-Check correct skill/resource selection; useful component variety; executive voice; factual grounding; source/units/denominator disclosure; mobile readability; accessible controls; stable anchors; clear distinction between public comments and private notes; correct draft/publish behavior; actual session/device provenance; and preservation of the user's server/account.
+Check correct skill/resource selection; useful component variety; the intended author's voice; factual grounding; source/units/denominator disclosure; mobile readability; accessible controls; stable anchors; clear distinction between public comments and private notes; correct draft/publish behavior; actual session/device provenance; and preservation of the user's server/account.
 
 Never reward fabricated metrics, decorative component count, unsupported claims of real-time data, hidden overflow or copying comments into public content. HTML validation is necessary but does not replace browser inspection or editorial review. Measuring audio state is not a listening test.
 
@@ -16,7 +16,7 @@ Never reward fabricated metrics, decorative component count, unsupported claims 
 
 Record the brief, input evidence, agent/model version, skill version, resulting file/hash and publication state. Keep evaluation notes separate from production user content. Compare outputs against explicit criteria and document failures with reproducible examples. Improvements should update the relevant recipe, instructions or runtime and add behavior tests when warranted.
 
-Use `scripts/test_feedback.py`, contract checks, portable installation tests and the relevant React/portal suites. Do not assert automatic agent loading without checking it on that machine. See [the skill](../SKILL.md), [executive voice](executive-voice.md) and [contribution guidance](contributing-components.md).
+Use `scripts/test_feedback.py`, contract checks, portable installation tests and the relevant React/portal suites. Do not assert automatic agent loading without checking it on that machine. See [the skill](../SKILL.md), [author voice](executive-voice.md) and [contribution guidance](contributing-components.md).
 
 ## Versioned fixture set
 

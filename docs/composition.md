@@ -21,6 +21,30 @@ Use the component registry and `scripts/catalog.py --id ID` to inspect recipes, 
 
 Editorial prose defaults to 33rem (528px), code to 48rem (768px), and wide evidence to 64rem (1024px), with 24px mobile gutters. Use wide figures as siblings of narrow reading blocks. One outer dotted frame is enough. Alternate explanation, evidence and interpretation; do not replace all structure with cards. Use left/right marginal annotations for nuance, keeping critical conditions in normal text. Animation should reveal a brief secondary note when seen, with a small replay control.
 
+Spacing comes from the base and scales with the brand's `--densidad`: a heading has more room before it than between it and its explanation, paragraphs keep `--prosa-parrafo`, and a figure, table or code block inside prose gets `--prosa-figura` on both sides. Never set these gaps by hand in the content. `scripts/test_editorial_layout.py` measures them at 1440/390/320 px.
+
+Use `.prosa` for a reading block and `.pieza ancho` or `.pieza amplio` for its evidence. Close the prose block before the figure and continue in another block afterward; never widen the whole prose section to fit a table. Keep the original section/row/cell IDs when revising.
+
+```html
+<section class="prosa" id="result">
+  <h2>The result and its explanation</h2>
+  <p>State the conclusion and the limits of the evidence.</p>
+</section>
+<figure class="pieza ancho tabla-editorial" id="result-evidence">
+  <h3>Balances before and after</h3>
+  <div class="tabla-caja" tabindex="0" role="region" aria-label="Balances, horizontally scrollable">
+    <table>
+      <caption>Illustrative balances · same unit in both columns</caption>
+      <colgroup><col style="width:50%"><col style="width:25%"><col style="width:25%"></colgroup>
+      <thead><tr><th scope="col">Account</th><th scope="col">Before</th><th scope="col">After</th></tr></thead>
+      <tbody><tr><th scope="row">Example</th><td class="numero">0</td><td class="numero">12</td></tr></tbody>
+    </table>
+  </div>
+  <figcaption>Explain what changed and why it matters.</figcaption>
+</figure>
+<section class="prosa"><p>Interpret the evidence before the next topic.</p></section>
+```
+
 ## Reports need an argument, not just formatted prose
 
 When the request is for a developed report, preserve its depth. A title, several paragraphs and a repeated three-column table are not a substitute for explaining what the evidence means. Plan the reading path before generating: the decision, the supporting evidence, the interpretation, the uncertainty, and the next action. Use chapters when each initiative or evidence family needs its own explanation; keep a brief overview with links to the detail. A requested short memo should stay short.
@@ -44,7 +68,19 @@ Do not add charts, filters, cards or length merely to meet a quota. Explain why 
 
 Put `.tabla-caja` inside a direct `.ancho` or `.amplio` sibling of prose. Do not bury it in a narrow paragraph container. Reserve `.densa` for short scalar cells; paragraphs, measurement definitions and limitations need normal density, a wide description column, top alignment and line wrapping. Preserve complete text and comment anchors. On mobile use a labeled local scroller or the explorer's record view; never shrink all text until a desktop table fits.
 
+`.tabla-editorial` gives report tables a comfortable reading density, independent of compact record explorers: text-sized row headers, right-aligned tabular numbers (`.numero`) and, from three columns, a 48rem minimum that scrolls locally on phones. Start comparisons with three or more columns at `ancho`; use `amplio` for genuinely dense evidence. A short two-column definition table may stay at text width.
+
+The generator prints `COMPOSITION` warnings for authored tables without a named `.tabla-caja` scroller and for three or more columns confined to the prose measure. Chart alternatives, heatmaps and disclosures own their layout and are not flagged.
+
 Before publication, check the longest cell at 390px and at desktop width, the difference between the overview and detail, and whether every section adds explanation or evidence. Run `validate_artifact.py --strict-composition` on authored reports and address its structural warnings. Passing that check does not establish editorial depth: read the report as its intended recipient.
+
+## Diagram and chart legibility
+
+Choose the visual by the reader's question: a sequence for what happens next, architecture for responsibilities and connections, and a quantitative chart only for comparable measurements. Split an overview from detailed flows when their labels compete. Each figure needs one explicit takeaway and a nearby textual explanation.
+
+Custom SVG text needs a theme-aware fill: SVG defaults to black and disappears on a dark theme. For a dense editorial diagram, `.pieza.amplio.diagrama-editorial` provides a solid surface and label fill from the theme tokens. Put the SVG in a named, keyboard-focusable `.diagrama-caja` and set `--diagrama-ancho` to the minimum rendered width that keeps its labels readable. Author a sibling `.diagrama-lectura` with the same nodes, relationships, conditions and order in HTML; it replaces the drawing at 700px and below and in print, and the SVG references it with `aria-describedby`. This is a deliberate alternate composition, not inferred topology: verify both.
+
+At desktop and 320/390 px, inspect the rendered labels at normal zoom. Target at least 14 CSS px for essential labels, preferably 16; a large SVG viewBox is not readable type. Check light and dark contrast, clipped labels, overlaps, edge direction, legends and units. Enlarge and reflow nodes together. Static validation does not certify visual legibility; record what was actually inspected.
 
 ## Data and interaction
 
@@ -58,7 +94,7 @@ Use [project profiles](project-identity.md) for company identity and preferred a
 
 ## Finish
 
-Generate with the canonical contract, validate, inspect browser behavior and preserve the document ID during revisions. Follow the saved publishing preference and deliver the appropriate published or draft URL. The skill's language is English; write the artifact in the user's requested language and voice. See [executive voice](executive-voice.md), [artifact contract](artifact-contract.md), [mobile tables](mobile-and-tables.md) and [component playbook](component-playbook.md).
+Generate with the canonical contract, validate, inspect browser behavior and preserve the document ID during revisions. Follow the saved publishing preference and deliver the appropriate published or draft URL. The skill's language is English; write the artifact in the user's requested language and voice. See [author voice](executive-voice.md), [artifact contract](artifact-contract.md), [mobile tables](mobile-and-tables.md) and [component playbook](component-playbook.md).
 
 ## Marginal voice
 

@@ -25,6 +25,7 @@ def package():
                      and path.suffix in EXTENSIONS and '__pycache__' not in path.parts and 'node_modules' not in path.parts)
     files.append(ROOT/'tests/fixtures/agent-evaluation/cases.json')
     files.append(ROOT/'tests/fixtures/release-signature.json')
+    files.append(ROOT/'tests/fixtures/editorial-rhythm.html')
     for name in ['geography.json', 'sounds-cmrg.json', 'fonts.json', 'literata-fonts.json']:
         files.append(ROOT / 'tests/evidence' / name)
     blobs = {path.relative_to(ROOT).as_posix(): path.read_bytes() for path in sorted(set(files))}

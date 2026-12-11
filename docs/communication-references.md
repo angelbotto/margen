@@ -1,6 +1,6 @@
 # Executive communication references
 
-Reviewed September 15, 2026. The review used public author/institution materials and selected excerpts, not the complete four books. No full copyrighted books are distributed. The editorial applications below are Margen's own adaptation for the requested executive voice.
+Reviewed September 15, 2026. The review used public author/institution materials and selected excerpts, not the complete four books. No full copyrighted books are distributed. The editorial applications below are optional principles for executive communication when that format is requested. They do not establish the author's role, personality or voice; use the current author's brief and approved voice rules.
 
 ## High Growth Handbook — Elad Gil
 

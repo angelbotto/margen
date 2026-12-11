@@ -52,6 +52,7 @@ python3 scripts/test_contract.py
 python3 scripts/validate_skill.py
 python3 scripts/test_feedback.py
 python3 scripts/test_portability.py
+python3 scripts/test_editorial_layout.py  # Playwright Chromium; rhythm, tables and diagrams at 1440/390/320 px
 node scripts/test_review_store.cjs
 node scripts/test_themes.cjs
 npm ci
