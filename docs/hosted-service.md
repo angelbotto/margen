@@ -181,7 +181,6 @@ python3 offsite.py restore snapshot-….tgz.age --identity margen-backup.key --t
 ```
 
 `--purge-plaintext` deletes the older unencrypted `snapshot-*/` folders (which may contain `config.env`). `restore` decrypts, verifies and refuses an existing destination.
-||||||| 2e84afe
 
 ## Operator: error reporting, access log and caching
 
