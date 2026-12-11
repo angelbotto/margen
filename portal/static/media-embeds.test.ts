@@ -181,15 +181,15 @@ describe('diálogo del portal', () => {
 });
 
 describe('cableado del portal', () => {
-  const app = readFileSync('portal/static/app.js', 'utf8');
+  const app = readFileSync('portal/static/app/reader.js', 'utf8');
   const html = readFileSync('portal/static/index.html', 'utf8');
   const bridge = readFileSync('portal/static/bridge.js', 'utf8');
   it('el artefacto sigue opaco y las operaciones pasan por el canal correlacionado', () => {
     expect(html).toContain('<iframe id="artifact-frame" title="Artefacto y comentarios" sandbox="allow-scripts allow-downloads" allow="clipboard-write"></iframe>');
     expect(html.indexOf('/static/media-embeds.js')).toBeLessThan(html.indexOf('/static/app.js'));
     expect(app).toMatch(/event\.source !== \$\("#artifact-frame"\)\.contentWindow \|\|\s+event\.origin !== "null"/);
-    expect(app).toContain('result = media.handle(op, data);');
-    expect(app).toMatch(/media\.reset\(\);\s+mounted = \{ artifact: current\.id/);
+    expect(app).toContain('result = portal.media.handle(op, data);');
+    expect(app).toMatch(/media\.reset\(\);\s+state\.mounted = \{ artifact: state\.current\.id/);
     expect(bridge).toContain("embed:spec=>send('embed',{...spec,version:embedVersion})");
     expect(bridge).toContain("if(event.isTrusted)send('external'");
   });
