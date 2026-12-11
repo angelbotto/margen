@@ -42,6 +42,7 @@ PROBE = r"""() => {
     width: innerWidth, documentWidth: document.documentElement.scrollWidth,
     prose: rect(byId('plain-prose')).width, figure: rect(byId('wide-evidence')).width, headings,
     figureBefore: gap(byId('before-inline-figure'), figure), figureAfter: gap(figure, byId('after-inline-figure')),
+    consecutiveEvidence: gap(byId('evidence-a'), byId('evidence-b')),
     componentHeadingGap: gap(byId('component-subheading').previousElementSibling, byId('component-subheading')),
     localScroll, focused: document.activeElement === region,
     regionInside: rect(region).left >= 0 && rect(region).right <= innerWidth + 1,
@@ -112,6 +113,7 @@ class EditorialLayout(unittest.TestCase):
                     # Evidence inside prose gets more room than a paragraph gap.
                     self.assertGreaterEqual(data['figureBefore'], 27, data)
                     self.assertGreaterEqual(data['figureAfter'], 27, data)
+                    self.assertTrue(12 <= data['consecutiveEvidence'] < data['figureBefore'], data)
                     self.assertGreaterEqual(data['tableFont'], 15, data)
                     self.assertTrue(data['focused'] and data['regionInside'], data)
                     self.assertEqual(data['labelFill'], data['ink'], data)

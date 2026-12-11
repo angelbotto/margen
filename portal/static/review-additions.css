@@ -336,7 +336,7 @@
   nav, form, dialog, table, pre, button, .indice, .datos, .codigo, .terminal,
   .card-editorial, .antes-despues, .kept, .pie .campos, .grafica-leyenda, .calor-leyenda, .analitica-leyenda, .lista-estados, .tabla-caja, .grafica-caja, .escena-caja, .escritura-caja,
   .galeria-pista, .apariencia-panel, [data-ritmo="propio"]
-) *) > :is(p, ul, ol, dl, blockquote, section, article, div, .prosa) + :is(figure, .tabla-caja, .codigo) { margin-block-start: var(--prosa-figura); }
+) *) > :is(p, ul, ol, dl, blockquote, section, article, div:not(.tabla-caja, .codigo), .prosa) + :is(figure, .tabla-caja, .codigo) { margin-block-start: var(--prosa-figura); }
 
 .hoja:not([data-presentation]) :is(
   .prosa, .pieza, .apunte-cuerpo, .marco-contenido,
