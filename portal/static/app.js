@@ -141,7 +141,7 @@
     $("#publish").hidden = !user?.verified;
     if ($("#context-tools")) $("#context-tools").hidden = !user?.verified;
     $("#library-description").textContent = user?.verified
-      ? "Solo documentos de tu cuenta. Los de otras personas están en Compartidos conmigo."
+      ? "Solo documentos de tu cuenta. Los de otras personas están en Compartidos."
       : "Entra con tu correo para ver tus documentos privados y los que compartieron contigo.";
   }
   const loginURL = () =>
@@ -1053,7 +1053,7 @@
           mine: "Mis artefactos",
           saved: "Guardados",
           all: "Todos los artefactos",
-          shared: "Compartidos conmigo",
+          shared: "Compartidos",
           inbox: "Conversaciones en contexto.",
           notifications: "Lo que necesita tu atención.",
           admin: "Administración",
@@ -1064,7 +1064,7 @@
         $("#library-description").textContent =
           {
             saved: "Tu lista privada para volver a leer. Cada documento conserva sus permisos.",
-            mine: "Solo documentos de tu cuenta. Los de otras personas están en Compartidos conmigo.",
+            mine: "Solo documentos de tu cuenta. Los de otras personas están en Compartidos.",
             all: "Vista de administración. Cada documento conserva su propietario y sus permisos.",
             shared: "Documentos que otras personas comparten contigo o con los dominios de tu cuenta.",
             themes: "Una voz visual para cada documento.",
@@ -1199,7 +1199,7 @@
     public: "globe",
     notifications: "bell",
     archived: "archive",
-    admin: "settings",
+    admin: "key",
     all: "folder",
     connections: "agent",
     themes: "appearance",

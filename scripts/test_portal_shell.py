@@ -26,9 +26,13 @@ class PortalShellTests(unittest.TestCase):
         page.keyboard.press('Escape')
         self.assertTrue(page.locator('#profile-trigger').evaluate('(e)=>e===document.activeElement'))
         page.locator('#sidebar-toggle').click()
+        # Five entries; Componentes lives one step away, under Ajustes.
+        self.assertFalse(page.locator('[data-view=components]').is_visible())
+        page.locator('.nav-settings > summary').click()
         page.locator('[data-view=components]').click()
         page.locator('.component-index').wait_for()
         self.assertEqual(page.locator('#shell-current').inner_text(), 'Componentes')
+        self.assertEqual(page.locator('#shell-group').inner_text(), 'Ajustes')
         self.assert_layout(page)
         page.locator('#sidebar-toggle').click()
         self.assertTrue(page.locator('#main').evaluate('(e)=>e.inert'))

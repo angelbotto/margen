@@ -7,26 +7,52 @@ window.MargenSidebar = (() => {
     return node;
   };
   const normalized = (value) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const icon = (name) => window.BottifactUI ? [window.BottifactUI.icon(name)] : [];
+  // Five entries: Biblioteca (its other views fold under it), Compartidos, Comentarios, Archivo and Ajustes.
+  const LIBRARY_MORE = ['saved', 'public', 'work', 'brain', 'insights'];
+  const SETTINGS = ['notifications', 'themes', 'components', 'developers', 'connections', 'all', 'admin'];
   function init(nav) {
     if (nav.dataset.organized) return;
     nav.dataset.organized = 'true';
-    for (const [id, label, views] of [
-      ['library', 'Biblioteca', ['mine', 'saved', 'shared', 'inbox']],
-      ['knowledge', 'Conocimiento', ['brain', 'work', 'insights']],
-      ['resources', 'Crear con Margen', ['themes', 'components', 'developers', 'connections']],
-      ['account', 'Gestionar', ['notifications', 'public', 'archived', 'all', 'admin']],
-    ]) {
-      const group = el('section', null, 'nav-group nav-' + id);
-      group.setAttribute('aria-label', label);
-      group.append(el('h2', label));
-      for (const view of views) {
-        const button = nav.querySelector('[data-view="' + view + '"]');
-        if (!button) continue;
-        group.append(button);
-        if (id === 'account' && button.classList.contains('active')) group.open = true;
-      }
-      nav.append(group);
-    }
+    const pick = (view) => nav.querySelector('[data-view="' + view + '"]');
+    const library = el('section', null, 'nav-group nav-library');
+    library.setAttribute('aria-label', 'Biblioteca');
+    const more = el('div', null, 'nav-sub');
+    more.id = 'nav-library-more';
+    more.hidden = true;
+    more.append(...LIBRARY_MORE.map(pick).filter(Boolean));
+    const toggle = el('button', null, 'nav-toggle');
+    toggle.type = 'button';
+    toggle.setAttribute('aria-controls', more.id);
+    toggle.setAttribute('aria-expanded', 'false');
+    toggle.setAttribute('aria-label', 'Más vistas de la biblioteca');
+    toggle.title = 'Más vistas de la biblioteca';
+    toggle.append(...icon('chevron-down'));
+    const expand = (open) => {
+      more.hidden = !open;
+      toggle.setAttribute('aria-expanded', String(open));
+    };
+    toggle.addEventListener('click', () => expand(more.hidden));
+    const home = el('div', null, 'nav-parent');
+    home.append(...[pick('mine'), toggle].filter(Boolean));
+    library.append(home, more, ...['shared', 'inbox', 'archived'].map(pick).filter(Boolean));
+    const settings = el('details', null, 'nav-group nav-account nav-settings');
+    settings.setAttribute('aria-label', 'Ajustes');
+    const summary = el('summary');
+    const dot = el('span', null, 'nav-dot');
+    dot.hidden = true;
+    summary.append(...icon('settings'), el('span', 'Ajustes', 'bf-control-label'), dot);
+    settings.append(summary, ...SETTINGS.map(pick).filter(Boolean));
+    nav.append(library, settings);
+    // The active view and pending notices stay visible even inside a folded group.
+    const reveal = () => {
+      const active = nav.querySelector('[data-view].active');
+      if (active && more.contains(active)) expand(true);
+      if (active && settings.contains(active)) settings.open = true;
+      dot.hidden = !pick('notifications')?.textContent.match(/\d/);
+    };
+    new MutationObserver(reveal).observe(nav, {subtree: true, attributes: true, attributeFilter: ['class'], childList: true, characterData: true});
+    reveal();
   }
   function facets(nav, {id, label, values, selected, onSelect, open = false}) {
     let group = nav.querySelector('#' + id);

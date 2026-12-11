@@ -935,14 +935,3 @@ body[data-view="work"] :is(#context-tools, #browse-bar, .category-nav) {
 .portal-app .tabs .sidebar-facets .company-initial { margin: 0; padding: 0; width: 23px; height: 23px; background: var(--panel); }
 .portal-app .sidebar-facets button.chosen { box-shadow: inset 2px 0 var(--accent); border-radius: 4px; }
 .sidebar-no-matches { padding: 0 10px; font-size: var(--t-sm); color: var(--muted); }
-.portal-app .nav-account { display: block; border-top: 1px solid var(--line); padding-top: 10px; }
-@media(max-width:850px) {
-  .portal-app .tabs[data-organized] { gap: 8px; padding: 8px 0; }
-  .portal-app .nav-group { display: flex; flex: 0 0 auto; gap: 4px; align-items: start; }
-  .portal-app .nav-group h2 { display: none; }
-  .portal-app .tabs[data-organized] [data-view] { width: auto; min-height: 44px; }
-  .portal-app .nav-account { display: flex; border: 0; padding: 0; }
-  .portal-app .nav-account summary { min-height: 44px; display: list-item; white-space: nowrap; padding: 12px; }
-  .portal-app .nav-account[open] { display: block; }
-  .portal-app .nav-account[open] [data-view] { display: inline-flex; }
-}
