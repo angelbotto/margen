@@ -692,7 +692,81 @@
       permissions: remote?.permissions,
     });
   }
+  // Margen's controls keep their own palette; only light or dark follows the real document background.
+  const ui =
+    ".bottifact-toolbar,.bf-topbar-propia,.bf-controls-status,.bf-dock-tooltip,.revision-ui,[data-revision-editor],[data-revision-panel]";
+  let probe;
+  function channels(color) {
+    const m = /^rgba?\(([\d.]+)[ ,]+([\d.]+)[ ,]+([\d.]+)(?:[ ,/]+([\d.]+)(%?))?\)$/.exec(color || "");
+    if (m) return [+m[1], +m[2], +m[3], m[4] === undefined ? 255 : m[5] ? m[4] * 2.55 : m[4] * 255];
+    if (!window.CanvasRenderingContext2D) return null;
+    probe ||=document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+    if (!probe) return null;
+    probe.clearRect(0, 0, 1, 1);
+    probe.fillStyle = "transparent";
+    probe.fillStyle = color;
+    probe.fillRect(0, 0, 1, 1);
+    return probe.getImageData(0, 0, 1, 1).data;
+  }
+  function backgroundOf(element) {
+    for (let e = element; e && e.nodeType === 1; e = e.parentElement) {
+      if (e.closest(ui)) continue;
+      const c = channels(getComputedStyle(e).backgroundColor);
+      if (c && c[3] > 160) return c;
+    }
+    return null;
+  }
+  function surface() {
+    const sample = (x, y) =>
+      document.elementsFromPoint?.(x, y)?.find((e) => !e.closest(ui));
+    const c =
+      backgroundOf(sample(innerWidth - 160, 72)) ||
+      backgroundOf(document.body) ||
+      backgroundOf(document.documentElement);
+    if (c) {
+      const lin = (v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+      return 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]) < 0.18 ? "dark" : "light";
+    }
+    const root = document.documentElement;
+    const declared = root.dataset.colorMode || root.dataset.modo || getComputedStyle(root).colorScheme;
+    if (/dark|oscuro/.test(declared || "")) return "dark";
+    if (/light|claro/.test(declared || "")) return "light";
+    return window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  }
+  let pending = 0;
+  function paintUi() {
+    pending = 0;
+    if (!document.body) return;
+    const mode = surface();
+    if (document.documentElement.dataset.mgUi !== mode) document.documentElement.dataset.mgUi = mode;
+  }
+  const schedule = () => {
+    if (!pending) pending = requestAnimationFrame(paintUi);
+  };
+  window.BottifactReaderControls.surface = paintUi;
+  function watchSurface() {
+    paintUi();
+    const watch = new MutationObserver((records) => {
+      if (records.some((r) => r.attributeName !== "data-mg-ui")) schedule();
+    });
+    for (const node of [document.documentElement, document.body])
+      watch.observe(node, { attributes: true });
+    window.matchMedia?.("(prefers-color-scheme: dark)").addEventListener?.("change", schedule);
+    document.addEventListener("nota:tema", schedule);
+    addEventListener("load", schedule, { once: true });
+    setTimeout(schedule, 400);
+  }
   if (document.readyState === "loading")
-    document.addEventListener("DOMContentLoaded", mount, { once: true });
-  else mount();
+    document.addEventListener(
+      "DOMContentLoaded",
+      () => {
+        mount();
+        watchSurface();
+      },
+      { once: true },
+    );
+  else {
+    mount();
+    watchSurface();
+  }
 })();

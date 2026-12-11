@@ -3556,6 +3556,20 @@ body.web-editorial > .web-bordes { position:fixed; inset:0 0 auto; }
 /* REVIEW COMPOSER START */
 /* Shared by portable artifacts and the hosted adapter. */
 /* Comentarios en el sitio: composer mínimo, pines, hilo junto al punto y cita resaltada. */
+/* Paleta propia de los controles de Margen (barra, menús, Compartir, Preferencias, comentarios).
+   No hereda colores, letras ni radios del documento: reader-controls.js mide el fondo real y elige
+   html[data-mg-ui=light|dark]. Dentro de los controles los nombres del lector apuntan a esta paleta. */
+:root{--mg-ui-bg:#fff;--mg-ui-panel:#f2f1ee;--mg-ui-ink:#1f1e1c;--mg-ui-ink-2:#57544f;--mg-ui-ink-3:#67645e;--mg-ui-line:#dcd9d3;--mg-ui-line-strong:#a29e97;--mg-ui-accent:#a13f19;--mg-ui-accent-soft:#f8e5da;--mg-ui-marker:#bc542b;--mg-ui-danger:#a3443c;--mg-ui-shadow:#000;--mg-ui-scheme:light;--mg-ui-sans:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;--mg-ui-mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+:root[data-mg-ui=dark]{--mg-ui-bg:#1d1d20;--mg-ui-panel:#2b2b30;--mg-ui-ink:#f3f2ef;--mg-ui-ink-2:#bdbab4;--mg-ui-ink-3:#a19e98;--mg-ui-line:#3b3b41;--mg-ui-line-strong:#64646c;--mg-ui-accent:#f2a27c;--mg-ui-accent-soft:#4a2a1c;--mg-ui-marker:#e4805a;--mg-ui-danger:#f28b80;--mg-ui-shadow:#000;--mg-ui-scheme:dark}
+:is(.bottifact-toolbar,.bf-topbar-propia,.bf-controls-status,.bf-dock-tooltip,.revision-ui,[data-revision-editor],[data-revision-panel]){--papel:var(--mg-ui-bg);--superficie:var(--mg-ui-bg);--panel:var(--mg-ui-panel);--panel-2:var(--mg-ui-panel);--tinta:var(--mg-ui-ink);--tinta-2:var(--mg-ui-ink-2);--tinta-3:var(--mg-ui-ink-3);--linea:var(--mg-ui-line);--linea-fuerte:var(--mg-ui-line-strong);--foco:var(--mg-ui-accent);--acento:var(--mg-ui-accent);--acento-suave:var(--mg-ui-accent-soft);--marcador:var(--mg-ui-marker);--peligro:var(--mg-ui-danger);--sombra-tinta:var(--mg-ui-shadow);--pieza-papel:var(--mg-ui-bg);--pieza-tinta:var(--mg-ui-ink);--pieza-secundaria:var(--mg-ui-ink-2);--pieza-linea:var(--mg-ui-line);--pieza-acento:var(--mg-ui-accent);--pieza-suave:var(--mg-ui-accent-soft);--serif:var(--mg-ui-sans);--sans:var(--mg-ui-sans);--mono:var(--mg-ui-mono);--radio:1;--t-xs:11px;--t-sm:12px;--t-base:13px;--t-md:15px;--t-lg:20px;--peso-normal:400;--peso-medio:500;--peso-fuerte:600;color-scheme:var(--mg-ui-scheme);color:var(--mg-ui-ink);font-family:var(--mg-ui-sans);letter-spacing:normal;text-transform:none}
+:is(.bf-topbar-propia,.bf-controls-status,.bf-dock-tooltip,.revision-ui,[data-revision-editor],[data-revision-panel]) :is(button,input,textarea,select){font-family:inherit;letter-spacing:normal;text-transform:none}
+[data-revision-editor] h2.sr-only,.revision-ui .sr-only{position:absolute;width:1px;height:1px;margin:0;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+[data-revision-editor].rv-composer>form>label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+/* Base de pines para documentos con diseño propio; los de Margen ya la traen en artifact.css. */
+.revision-capa{position:fixed;inset:0;z-index:35;pointer-events:none}
+.revision-capa .revision-marca{position:absolute;display:grid;place-items:center;pointer-events:auto;width:26px;height:26px;min-height:26px;margin:0;padding:0;border-radius:50% 50% 50% 4px;background:var(--mg-ui-accent);color:var(--mg-ui-bg);border:1px solid var(--mg-ui-bg);box-shadow:0 2px 7px color-mix(in srgb,var(--mg-ui-shadow) 16%,transparent);font:600 11px/1 var(--mg-ui-sans)}
+[data-revisando] main,[data-revisando] main *{cursor:crosshair!important}
+@media print{.revision-ui,.revision-capa,[data-revision]{display:none!important}}
 [data-revision-editor].rv-composer{position:fixed;inset:auto;z-index:150;margin:0;width:min(340px,calc(100vw - 24px))!important;max-width:calc(100vw - 24px);padding:8px 8px 6px 12px!important;border:1px solid var(--linea,#d8d5ce)!important;border-radius:14px!important;background:var(--papel,#fff)!important;color:var(--tinta,#222);box-shadow:0 1px 3px #0000000a,0 8px 28px #0000001a!important;overflow:visible}
 [data-revision-editor].rv-composer:focus-within{border-color:color-mix(in srgb,var(--foco,#6765cc) 45%,var(--linea,#d8d5ce))!important}
 [data-revision-editor].rv-composer[data-kind=note]{border-style:dashed!important}
@@ -6549,9 +6563,83 @@ main.hoja[data-presentation]{margin-top:22px}
       permissions: remote?.permissions,
     });
   }
+  // Margen's controls keep their own palette; only light or dark follows the real document background.
+  const ui =
+    ".bottifact-toolbar,.bf-topbar-propia,.bf-controls-status,.bf-dock-tooltip,.revision-ui,[data-revision-editor],[data-revision-panel]";
+  let probe;
+  function channels(color) {
+    const m = /^rgba?\(([\d.]+)[ ,]+([\d.]+)[ ,]+([\d.]+)(?:[ ,/]+([\d.]+)(%?))?\)$/.exec(color || "");
+    if (m) return [+m[1], +m[2], +m[3], m[4] === undefined ? 255 : m[5] ? m[4] * 2.55 : m[4] * 255];
+    if (!window.CanvasRenderingContext2D) return null;
+    probe ||=document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+    if (!probe) return null;
+    probe.clearRect(0, 0, 1, 1);
+    probe.fillStyle = "transparent";
+    probe.fillStyle = color;
+    probe.fillRect(0, 0, 1, 1);
+    return probe.getImageData(0, 0, 1, 1).data;
+  }
+  function backgroundOf(element) {
+    for (let e = element; e && e.nodeType === 1; e = e.parentElement) {
+      if (e.closest(ui)) continue;
+      const c = channels(getComputedStyle(e).backgroundColor);
+      if (c && c[3] > 160) return c;
+    }
+    return null;
+  }
+  function surface() {
+    const sample = (x, y) =>
+      document.elementsFromPoint?.(x, y)?.find((e) => !e.closest(ui));
+    const c =
+      backgroundOf(sample(innerWidth - 160, 72)) ||
+      backgroundOf(document.body) ||
+      backgroundOf(document.documentElement);
+    if (c) {
+      const lin = (v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+      return 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]) < 0.18 ? "dark" : "light";
+    }
+    const root = document.documentElement;
+    const declared = root.dataset.colorMode || root.dataset.modo || getComputedStyle(root).colorScheme;
+    if (/dark|oscuro/.test(declared || "")) return "dark";
+    if (/light|claro/.test(declared || "")) return "light";
+    return window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  }
+  let pending = 0;
+  function paintUi() {
+    pending = 0;
+    if (!document.body) return;
+    const mode = surface();
+    if (document.documentElement.dataset.mgUi !== mode) document.documentElement.dataset.mgUi = mode;
+  }
+  const schedule = () => {
+    if (!pending) pending = requestAnimationFrame(paintUi);
+  };
+  window.BottifactReaderControls.surface = paintUi;
+  function watchSurface() {
+    paintUi();
+    const watch = new MutationObserver((records) => {
+      if (records.some((r) => r.attributeName !== "data-mg-ui")) schedule();
+    });
+    for (const node of [document.documentElement, document.body])
+      watch.observe(node, { attributes: true });
+    window.matchMedia?.("(prefers-color-scheme: dark)").addEventListener?.("change", schedule);
+    document.addEventListener("nota:tema", schedule);
+    addEventListener("load", schedule, { once: true });
+    setTimeout(schedule, 400);
+  }
   if (document.readyState === "loading")
-    document.addEventListener("DOMContentLoaded", mount, { once: true });
-  else mount();
+    document.addEventListener(
+      "DOMContentLoaded",
+      () => {
+        mount();
+        watchSurface();
+      },
+      { once: true },
+    );
+  else {
+    mount();
+    watchSurface();
+  }
 })();
 
 </script>
@@ -8103,4 +8191,4 @@ return Prism;})({Prism:{manual:true,disableWorkerMessageHandler:true}}), "/* Mar
 })();
 
 </script>
-<script type="application/json" data-nota-manifiesto>{"version": "4", "paginas": ["introduction", "identity", "formats", "feedback"], "modulos": ["packages/core/components/interface.js", "packages/core/components/reader-controls.js", "packages/core/components/audio.js", "packages/core/components/controls.js", "packages/core/components/editorial-pieces.js", "packages/core/components/reader.js", "packages/core/components/chapters.js", "packages/core/components/presentation.js", "packages/core/components/code.js", "packages/core/components/review.js"], "fuentes": {"packages/core/styles/fonts.css": "c496fb4f095a14cbb6a82503a4a828720c01a8120df3c73113495d832e5d40cb", "packages/core/styles/artifact.css": "77ac6de2ac0c2485324a4dbb673ece70d5f81f6988241e646ef600d0fb41a7cd", "packages/core/components/interface.js": "ca989e19b6091c7a351e7e70e81067b5b958a8a0f37b56dfdd0b25f7de6a9240", "packages/core/components/reader-controls.js": "abec47ddc72b63dc5a38778c5665ce54c69e54b97dcf0c8c9562ee02eb731b1f", "packages/core/components/audio.js": "db6014d04e8710e87912c453eedbe9c24b7feb8bfb02934f5c0cca26da682232", "packages/core/components/controls.js": "b3881b4411e12ae56a1859a56dd14c2fb073712fa732874fce50e9c2061d0aa5", "packages/core/components/editorial-pieces.js": "92fe9a7f2ef55283134b683157ef09f443dcf34a3d468ef2aa95991b1b898660", "packages/core/components/reader.js": "c72e24aafde5398ac64d2470bdd37bb95b6f89c342a443677b7cf9870135c42f", "packages/core/components/chapters.js": "818f0a81f7163d0564887afb5f93bd9ad49d6c28154b59da99602441739493a1", "packages/core/components/presentation.js": "90f9d2a9caf1474a2fae9dd7b5a8cabc8b4b808e757cf88b7f944c48dfabd4ad", "packages/core/components/code.js": "168bd7f6db1decf8fab0be483ecd155600fe5beae957ef763cf2551e78a716fd", "packages/core/components/review.js": "d9979091500d3123267825be612f841c1f6f479e9e59f34348cf6b682692ef40"}}</script>
+<script type="application/json" data-nota-manifiesto>{"version": "4", "paginas": ["introduction", "identity", "formats", "feedback"], "modulos": ["packages/core/components/interface.js", "packages/core/components/reader-controls.js", "packages/core/components/audio.js", "packages/core/components/controls.js", "packages/core/components/editorial-pieces.js", "packages/core/components/reader.js", "packages/core/components/chapters.js", "packages/core/components/presentation.js", "packages/core/components/code.js", "packages/core/components/review.js"], "fuentes": {"packages/core/styles/fonts.css": "c496fb4f095a14cbb6a82503a4a828720c01a8120df3c73113495d832e5d40cb", "packages/core/styles/artifact.css": "8a407b35f0a5ce78f226715d59681b29cf63a9c415cf7fad6f6f51cb45042f44", "packages/core/components/interface.js": "ca989e19b6091c7a351e7e70e81067b5b958a8a0f37b56dfdd0b25f7de6a9240", "packages/core/components/reader-controls.js": "519d759506af3a3e9838477f5fa0a6fd9d1910bb6479f4cfc445241b414cc495", "packages/core/components/audio.js": "db6014d04e8710e87912c453eedbe9c24b7feb8bfb02934f5c0cca26da682232", "packages/core/components/controls.js": "b3881b4411e12ae56a1859a56dd14c2fb073712fa732874fce50e9c2061d0aa5", "packages/core/components/editorial-pieces.js": "92fe9a7f2ef55283134b683157ef09f443dcf34a3d468ef2aa95991b1b898660", "packages/core/components/reader.js": "c72e24aafde5398ac64d2470bdd37bb95b6f89c342a443677b7cf9870135c42f", "packages/core/components/chapters.js": "818f0a81f7163d0564887afb5f93bd9ad49d6c28154b59da99602441739493a1", "packages/core/components/presentation.js": "90f9d2a9caf1474a2fae9dd7b5a8cabc8b4b808e757cf88b7f944c48dfabd4ad", "packages/core/components/code.js": "168bd7f6db1decf8fab0be483ecd155600fe5beae957ef763cf2551e78a716fd", "packages/core/components/review.js": "d9979091500d3123267825be612f841c1f6f479e9e59f34348cf6b682692ef40"}}</script>
