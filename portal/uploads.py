@@ -28,7 +28,7 @@ from io import BytesIO
 from pathlib import Path, PurePosixPath
 from urllib.parse import unquote, urlsplit
 
-from fastapi import HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request
 from starlette.concurrency import run_in_threadpool
 
 MiB = 1024 * 1024
@@ -753,8 +753,11 @@ def build(name, raw, entry, document_id, title):
     return with_document_id(content, document_id), [], fallback
 
 
-def mount(app, store, account, payload, clean, artifact_for, publish):
-    @app.post("/api/uploads/inspect")
+def router(ctx):
+    router = APIRouter()
+    store, account, payload, clean, artifact_for, publish = ctx.store, ctx.account, ctx.payload, ctx.clean, ctx.artifact_for, ctx.publish
+
+    @router.post("/api/uploads/inspect")
     async def inspect_upload(request: Request):
         account(request)
         if not UPLOAD_SLOTS.acquire(blocking=False):
@@ -765,7 +768,7 @@ def mount(app, store, account, payload, clean, artifact_for, publish):
         finally:
             UPLOAD_SLOTS.release()
 
-    @app.post("/api/uploads")
+    @router.post("/api/uploads")
     async def upload(request: Request):
         u = account(request)
         if not UPLOAD_SLOTS.acquire(blocking=False):
@@ -803,3 +806,4 @@ def mount(app, store, account, payload, clean, artifact_for, publish):
             return await publish(request, aid, forwarded)
         finally:
             UPLOAD_SLOTS.release()
+    return router

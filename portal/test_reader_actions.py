@@ -1,29 +1,17 @@
 """Guardar y «me gusta»: persistencia por cuenta, idempotencia, revocación, CSRF e invitados."""
-import inspect
 import tempfile
 import unittest
 from unittest.mock import patch
 from fastapi.testclient import TestClient
-from portal.app import COOKIE, create_app, permissions, artifact_for, payload
-from portal import reader_actions
+from portal.app import COOKIE, create_app
 
 ORIGIN = 'https://portal.test'
 HTML = '<meta name="nota-documento" content="lectura"><p>Lectura</p>'
 ACT = {'X-Margen-Reader-Action': '1'}
 
 
-def closure(app, path, name):
-    route = next(r for r in app.routes if getattr(r, 'path', '') == path)
-    return inspect.getclosurevars(route.endpoint).nonlocals[name]
-
-
 def mounted(data):
-    app = create_app(data, origin=ORIGIN)
-    # Mientras la raíz no lo monte en create_app, la prueba lo monta con los mismos who/account.
-    if not any(getattr(r, 'path', '') == '/api/reader/saved' for r in app.routes):
-        reader_actions.mount(app, app.state.store, closure(app, '/api/session', 'who'),
-                             closure(app, '/api/tokens', 'account'), payload, artifact_for, permissions)
-    return app
+    return create_app(data, origin=ORIGIN)
 
 
 class ReaderActionsTests(unittest.TestCase):

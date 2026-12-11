@@ -1,0 +1,76 @@
+"""Middleware HTTP del portal: origen, tamaño y ritmo de escrituras; telemetría; caché y cabeceras de seguridad."""
+import json
+import sqlite3
+import threading
+import time
+
+from fastapi.responses import JSONResponse
+from starlette.concurrency import run_in_threadpool
+
+from portal.core import MAX_BODY, PORTAL_CSP
+from portal.observability import access_log
+
+
+def install(app, ctx):
+    from portal.analytics import configuration as analytics_configuration
+    rate = {}
+    rate_lock = threading.Lock()
+
+    @app.middleware('http')
+    async def guard(request, call_next):
+        # Cabeceras y Origin no se aceptan como prueba de identidad.
+        if request.method in ('POST', 'PUT', 'DELETE', 'PATCH'):
+            auth = request.headers.get('authorization', '')
+            if not auth.startswith('Bearer ') and request.headers.get('origin') not in ctx.origins:
+                return JSONResponse({'detail': 'Origen no permitido.'}, status_code=403)
+            try: size = int(request.headers.get('content-length', '0'))
+            except ValueError: size = -1
+            if size < 0 or size > MAX_BODY: return JSONResponse({'detail': 'Tamaño no permitido.'}, status_code=413)
+            chunks = [];received = 0
+            async for chunk in request.stream():
+                received += len(chunk)
+                if received > MAX_BODY: return JSONResponse({'detail': 'Tamaño no permitido.'}, status_code=413)
+                chunks.append(chunk)
+            request._body = b''.join(chunks)
+            # Máximo 90 escrituras/minuto por conexión; sin guardar direcciones en disco.
+            key = request.headers.get('cf-connecting-ip') or request.client.host
+            now = int(time.time() // 60)
+            with rate_lock:
+                for old in [k for k, v in rate.items() if v[0] != now]: rate.pop(old, None)
+                count = rate.get(key, (now, 0))[1] + 1
+                if count > 90 or len(rate) > 10000:
+                    return JSONResponse({'detail': 'Demasiados cambios. Espera un minuto.'}, status_code=429, headers={'Retry-After': '60'})
+                rate[key] = (now, count)
+        started = time.perf_counter()
+        status = 500
+        try:
+            response = await call_next(request)
+            status = response.status_code
+        finally:
+            route = getattr(request.scope.get('route'), 'path', 'other')
+            ms = (time.perf_counter() - started) * 1000
+            if access_log.handlers:
+                access_log.info(json.dumps({'at': round(time.time(), 3), 'method': request.method, 'route': route, 'status': status, 'ms': round(ms, 1)}, separators=(',', ':')))
+            if ctx.metrics.record(route, ms, status):
+                try:
+                    await run_in_threadpool(ctx.metrics.flush)
+                except sqlite3.Error:
+                    pass  # Telemetry must not prevent reading or publishing.
+        path = request.url.path
+        if path.startswith('/static/'):
+            version = ctx.asset_versions.get(path[8:])
+            # /static/fonts/ names carry their content hash; other assets carry it as ?v=.
+            immutable = path.startswith('/static/fonts/') or (version and request.query_params.get('v') == version)
+            response.headers['Cache-Control'] = 'public, max-age=31536000, immutable' if immutable and response.status_code in (200, 304) else 'public, no-cache'
+        elif 'Cache-Control' not in response.headers:
+            response.headers['Cache-Control'] = 'private, no-store'
+        response.headers['X-Content-Type-Options'] = 'nosniff'
+        response.headers['Referrer-Policy'] = 'no-referrer'
+        response.headers['X-Robots-Tag'] = 'noindex, nofollow'
+        if 'Content-Security-Policy' not in response.headers:
+            response.headers['Content-Security-Policy'] = PORTAL_CSP
+        analytics = analytics_configuration()
+        if analytics and "sandbox" not in response.headers.get('Content-Security-Policy', ''):
+            policy = response.headers.get('Content-Security-Policy', '')
+            response.headers['Content-Security-Policy'] = policy.replace("script-src 'self';", "script-src 'self' " + analytics['origin'] + ";").replace("connect-src 'self';", "connect-src 'self' " + analytics['origin'] + ";")
+        return response

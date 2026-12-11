@@ -4,7 +4,7 @@ import os
 import re
 import time
 from urllib.parse import urlsplit
-from fastapi import HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request
 
 
 def configuration():
@@ -27,11 +27,13 @@ def configuration():
     return {"origin": url, "website": website}
 
 
-def mount(app, store, account, who, artifact_for, payload, snapshot, threads):
+def router(ctx):
+    router = APIRouter()
+    store, account, who, artifact_for, payload, snapshot, threads = ctx.store, ctx.account, ctx.who, ctx.artifact_for, ctx.payload, ctx.snapshot, ctx.threads
     from portal.umami import UmamiReports
     from portal.workflows import version_state
     reports = UmamiReports(configuration)
-    app.state.umami_reports = reports
+    ctx.umami_reports = reports
     with store.db() as db:
         db.executescript(
             """CREATE TABLE IF NOT EXISTS artifact_visits(artifact TEXT NOT NULL REFERENCES artifacts(id),day TEXT NOT NULL,views INTEGER NOT NULL,PRIMARY KEY(artifact,day));
@@ -57,7 +59,7 @@ def mount(app, store, account, who, artifact_for, payload, snapshot, threads):
             row = db.execute("SELECT shared FROM reader_activity_preferences WHERE owner=?", (a["owner"],)).fetchone()
         return bool(row and row["shared"])
 
-    @app.put("/api/artifacts/{aid}/activity")
+    @router.put("/api/artifacts/{aid}/activity")
     async def activity_preferences(aid: str, request: Request):
         u = account(request, True)
         body = await payload(request)
@@ -70,7 +72,7 @@ def mount(app, store, account, who, artifact_for, payload, snapshot, threads):
             db.execute("INSERT INTO artifact_activity_preferences VALUES(?,?) ON CONFLICT(artifact) DO UPDATE SET shared=excluded.shared", (aid, int(body["shared"])))
         return {"shared": body["shared"]}
 
-    @app.get("/api/artifacts/{aid}/activity")
+    @router.get("/api/artifacts/{aid}/activity")
     def activity(aid: str, request: Request):
         u = who(request)
         try:
@@ -113,7 +115,7 @@ def mount(app, store, account, who, artifact_for, payload, snapshot, threads):
                 "comments": len(conversations), "messages": messages,
                 "participant_count": len(people), "participants": people[:30], "participant_limit": 30}
 
-    @app.get("/api/artifacts/{aid}/analytics-config")
+    @router.get("/api/artifacts/{aid}/analytics-config")
     def config(aid: str, request: Request):
         u = who(request)
         with store.db() as db:
@@ -123,7 +125,7 @@ def mount(app, store, account, who, artifact_for, payload, snapshot, threads):
             )
             return {"enabled": on, "umami": configuration() if on else None}
 
-    @app.post("/api/artifacts/{aid}/visit")
+    @router.post("/api/artifacts/{aid}/visit")
     async def visit(aid: str, request: Request):
         u = who(request)
         with store.db() as db:
@@ -147,7 +149,7 @@ def mount(app, store, account, who, artifact_for, payload, snapshot, threads):
             )
         return {"recorded": True}
 
-    @app.get("/api/creator/analytics")
+    @router.get("/api/creator/analytics")
     def analytics(request: Request):
         u = account(request)
         with store.db() as db:
@@ -171,7 +173,7 @@ def mount(app, store, account, who, artifact_for, payload, snapshot, threads):
                 "retention_days": 365,
             }
 
-    @app.get("/api/creator/analytics/summary")
+    @router.get("/api/creator/analytics/summary")
     def summary(request: Request):
         """Aggregate in SQL before limiting ranking rows; never sum a truncated feed."""
         u = account(request)
@@ -229,7 +231,7 @@ def mount(app, store, account, who, artifact_for, payload, snapshot, threads):
                 "retention_days": 365,
             }
 
-    @app.put("/api/creator/analytics")
+    @router.put("/api/creator/analytics")
     async def preferences(request: Request):
         u = account(request, True)
         b = await payload(request)
@@ -245,3 +247,4 @@ def mount(app, store, account, who, artifact_for, payload, snapshot, threads):
                 (u["id"], int(b["enabled"])),
             )
         return {"enabled": b["enabled"]}
+    return router

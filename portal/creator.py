@@ -6,7 +6,7 @@ import secrets
 import time
 import uuid
 from datetime import date
-from fastapi import HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request
 from portal.workflows import context_for, prompt_bundle, compare, version_state
 
 STATES = {
@@ -43,18 +43,11 @@ def migrate(db):
     )
 
 
-def mount(
-    app,
-    store,
-    origin,
-    account,
-    payload,
-    clean,
-    artifact_for,
-    permissions,
-    threads,
-    snapshot,
-):
+def router(ctx):
+    router = APIRouter()
+    store, origin, account, payload, clean = ctx.store, ctx.origin, ctx.account, ctx.payload, ctx.clean
+    artifact_for, threads, snapshot = ctx.artifact_for, ctx.threads, ctx.snapshot
+
     def owned(db, aid, u):
         a = artifact_for(db, aid, u, "manage")
         if a["owner"] != u["id"]:
@@ -145,7 +138,7 @@ def mount(
         ]
         return j
 
-    @app.get("/api/creator")
+    @router.get("/api/creator")
     def dashboard(request: Request):
         u = account(request)
         project = request.query_params.get("project", "")
@@ -203,7 +196,7 @@ def mount(
             "limits": {"decisions": 200, "jobs": 200},
         }
 
-    @app.post("/api/creator/decisions")
+    @router.post("/api/creator/decisions")
     async def save_decision(request: Request):
         u = account(request, True)
         b = await payload(request)
@@ -267,7 +260,7 @@ def mount(
             )
         return {"id": key}
 
-    @app.get("/api/creator/decisions/{key}/history")
+    @router.get("/api/creator/decisions/{key}/history")
     def decision_history(key: str, request: Request):
         u = account(request)
         with store.db() as db:
@@ -285,7 +278,7 @@ def mount(
                 ]
             }
 
-    @app.post("/api/creator/rules")
+    @router.post("/api/creator/rules")
     async def save_rule(request: Request):
         u = account(request, True)
         b = await payload(request)
@@ -313,7 +306,7 @@ def mount(
             )
         return {"id": key}
 
-    @app.delete("/api/creator/rules/{key}")
+    @router.delete("/api/creator/rules/{key}")
     def delete_rule(key: str, request: Request):
         u = account(request, True)
         with store.db() as db:
@@ -322,7 +315,7 @@ def mount(
             )
         return {"ok": True}
 
-    @app.post("/api/creator/jobs")
+    @router.post("/api/creator/jobs")
     async def create_job(request: Request):
         u = account(request)
         b = await payload(request)
@@ -426,14 +419,14 @@ def mount(
             )
         return {"id": key, "status": "prepared"}
 
-    @app.get("/api/creator/jobs/{key}")
+    @router.get("/api/creator/jobs/{key}")
     def get_job(key: str, request: Request):
         u = account(request)
         with store.db() as db:
             j = job_for(db, key, u)
             return {**inspect_job(db, j), "packet": json.loads(j["packet"])}
 
-    @app.post("/api/creator/jobs/{key}/state")
+    @router.post("/api/creator/jobs/{key}/state")
     async def job_state(key: str, request: Request):
         u = account(request, True)
         b = await payload(request)
@@ -481,7 +474,7 @@ def mount(
             )
         return {"status": state}
 
-    @app.get("/api/creator/jobs/{key}/comparison")
+    @router.get("/api/creator/jobs/{key}/comparison")
     def comparison(key: str, request: Request):
         u = account(request)
         with store.db() as db:
@@ -512,7 +505,7 @@ def mount(
                 != j["base_version"],
             }
 
-    @app.post("/api/creator/connectors")
+    @router.post("/api/creator/connectors")
     async def connector_create(request: Request):
         u = account(request, True)
         b = await payload(request)
@@ -540,7 +533,7 @@ def mount(
             "scope": "assigned-jobs-only",
         }
 
-    @app.delete("/api/creator/connectors/{key}")
+    @router.delete("/api/creator/connectors/{key}")
     def connector_revoke(key: str, request: Request):
         u = account(request, True)
         with store.db() as db:
@@ -565,7 +558,7 @@ def mount(
         )
         return dict(c)
 
-    @app.get("/api/connector/pending")
+    @router.get("/api/connector/pending")
     def pending(request: Request):
         with store.db() as db:
             c = connector(db, request)
@@ -579,7 +572,7 @@ def mount(
                 ]
             }
 
-    @app.post("/api/connector/claim")
+    @router.post("/api/connector/claim")
     async def claim(request: Request):
         with store.db() as db:
             c = connector(db, request)
@@ -611,7 +604,7 @@ def mount(
                 "revision": r["revision"] + 1,
             }
 
-    @app.post("/api/connector/jobs/{key}/report")
+    @router.post("/api/connector/jobs/{key}/report")
     async def report(key: str, request: Request):
         b = await payload(request)
         with store.db() as db:
@@ -693,7 +686,7 @@ def mount(
             raise HTTPException(404, "Encargo no disponible para este conector.")
         return c, u, j
 
-    @app.get("/api/connector/jobs/{key}")
+    @router.get("/api/connector/jobs/{key}")
     def connector_context(key: str, request: Request):
         with store.db() as db:
             c, u, j = connector_job(db, request, key)
@@ -709,7 +702,7 @@ def mount(
                 "html": (store.files / (v["sha"] + ".html")).read_text(),
             }
 
-    @app.post("/api/connector/jobs/{key}/draft")
+    @router.post("/api/connector/jobs/{key}/draft")
     async def connector_draft(key: str, request: Request):
         import re
 
@@ -806,7 +799,7 @@ def mount(
             "preview_url": origin + "/a/" + a["id"] + "?version=" + vid,
         }
 
-    @app.get("/api/creator/graph")
+    @router.get("/api/creator/graph")
     def creator_graph(request: Request):
         from portal.context_graph import network
         from portal.knowledge import enrich
@@ -990,20 +983,9 @@ def mount(
 
     from portal.memory import mount as mount_memory
 
-    mount_memory(
-        app,
-        store,
-        origin,
-        account,
-        payload,
-        clean,
-        owned,
-        evidence,
-        inspect_decision,
-        threads,
-        snapshot,
-    )
+    mount_memory(router, ctx, owned, evidence, inspect_decision)
 
     from portal.job_leases import mount as mount_leases
 
-    mount_leases(app, store, payload, connector, job_for)
+    mount_leases(router, ctx, connector, job_for)
+    return router

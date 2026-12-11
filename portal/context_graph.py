@@ -3,7 +3,7 @@
 import json
 import time
 import uuid
-from fastapi import HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request
 from portal.search import normalized
 from portal.workflows import metadata, outline, version_state
 
@@ -102,7 +102,11 @@ def cited_version_readable(db, a, version, u, permissions):
     return False
 
 
-def mount(app, store, origin, account, payload, clean, artifact_for, permissions):
+def router(ctx):
+    router = APIRouter()
+    store, origin, account, payload, clean = ctx.store, ctx.origin, ctx.account, ctx.payload, ctx.clean
+    artifact_for, permissions = ctx.artifact_for, ctx.permissions
+
     def owner(db, aid, u):
         a = artifact_for(db, aid, u, "manage")
         if a["owner"] != u["id"]:
@@ -110,7 +114,7 @@ def mount(app, store, origin, account, payload, clean, artifact_for, permissions
         return a
 
     def authorized(db, u):
-        from portal.app import is_admin
+        is_admin = ctx.is_admin
         from portal.domain_access import identity_bindings, IDENTITY_GRANTS_CTE
         return {
             r["id"]: dict(r)
@@ -157,7 +161,7 @@ def mount(app, store, origin, account, payload, clean, artifact_for, permissions
             )
         return result
 
-    @app.get("/api/context/links")
+    @router.get("/api/context/links")
     def links(request: Request):
         u = account(request)
         aid = request.query_params.get("artifact")
@@ -166,7 +170,7 @@ def mount(app, store, origin, account, payload, clean, artifact_for, permissions
                 artifact_for(db, aid, u)
             return {"items": visible_links(db, u, aid)}
 
-    @app.post("/api/context/links")
+    @router.post("/api/context/links")
     async def link(request: Request):
         u = account(request)
         body = await payload(request)
@@ -221,7 +225,7 @@ def mount(app, store, origin, account, payload, clean, artifact_for, permissions
             )
         return {"id": key}
 
-    @app.patch("/api/context/links/{key}")
+    @router.patch("/api/context/links/{key}")
     async def update_link(key: str, request: Request):
         u = account(request)
         body = await payload(request)
@@ -239,7 +243,7 @@ def mount(app, store, origin, account, payload, clean, artifact_for, permissions
             db.execute("UPDATE context_links SET state=? WHERE id=?", (state, key))
         return {"ok": True}
 
-    @app.get("/api/context/entities")
+    @router.get("/api/context/entities")
     def entities(request: Request):
         u = account(request)
         with store.db() as db:
@@ -268,7 +272,7 @@ def mount(app, store, origin, account, payload, clean, artifact_for, permissions
                 )
             return {"items": items}
 
-    @app.post("/api/context/entities")
+    @router.post("/api/context/entities")
     async def entity(request: Request):
         u = account(request)
         body = await payload(request)
@@ -327,7 +331,7 @@ def mount(app, store, origin, account, payload, clean, artifact_for, permissions
                 db.execute("INSERT INTO context_memberships VALUES(?,?)", (key, aid))
         return {"id": key}
 
-    @app.get("/api/context/suggestions")
+    @router.get("/api/context/suggestions")
     def suggestions(request: Request):
         u = account(request)
         aid = request.query_params.get("artifact")
@@ -377,7 +381,7 @@ def mount(app, store, origin, account, payload, clean, artifact_for, permissions
                     )
             return {"items": items[:50], "limited": len(items) > 50}
 
-    @app.post("/api/context/suggestions/dismiss")
+    @router.post("/api/context/suggestions/dismiss")
     async def dismiss(request: Request):
         u = account(request)
         b = await payload(request)
@@ -390,7 +394,7 @@ def mount(app, store, origin, account, payload, clean, artifact_for, permissions
             )
         return {"ok": True}
 
-    @app.get("/api/context/views")
+    @router.get("/api/context/views")
     def views(request: Request):
         u = account(request)
         with store.db() as db:
@@ -414,7 +418,7 @@ def mount(app, store, origin, account, payload, clean, artifact_for, permissions
                 items.append({**dict(row), "body": body,"can_manage":own,"shared":not own,"grants":[r['email'] for r in db.execute('SELECT email FROM context_view_grants WHERE view_id=?',(row['id'],))] if own else []})
             return {"items": items}
 
-    @app.put("/api/context/views/{key}")
+    @router.put("/api/context/views/{key}")
     async def view(key: str, request: Request):
         u = account(request)
         b = await payload(request)
@@ -474,7 +478,7 @@ def mount(app, store, origin, account, payload, clean, artifact_for, permissions
             )
         return {"id": key}
 
-    @app.put('/api/context/views/{key}/access')
+    @router.put('/api/context/views/{key}/access')
     async def share_view(key:str,request:Request):
         u=account(request,True);b=await payload(request);emails=b.get('emails',[])
         if not isinstance(emails,list) or len(emails)>30 or any(not isinstance(e,str) or not __import__('re').fullmatch(r'[^\s@]+@[^\s@]+\.[^\s@]+',e) or len(e)>254 for e in emails):raise HTTPException(422,'Correos inválidos.')
@@ -485,7 +489,7 @@ def mount(app, store, origin, account, payload, clean, artifact_for, permissions
             db.executemany('INSERT INTO context_view_grants VALUES(?,?)',[(key,e.strip().lower()) for e in set(emails)])
         return {'saved':True,'scope':'View definition only; artifact permissions are unchanged.'}
 
-    @app.delete("/api/context/views/{key}")
+    @router.delete("/api/context/views/{key}")
     def delete_view(key: str, request: Request):
         u = account(request)
         with store.db() as db:
@@ -495,7 +499,7 @@ def mount(app, store, origin, account, payload, clean, artifact_for, permissions
             )
         return {"ok": True}
 
-    @app.get("/api/context/sessions")
+    @router.get("/api/context/sessions")
     def sessions(request: Request):
         u = account(request)
         groups = {}
@@ -523,7 +527,7 @@ def mount(app, store, origin, account, payload, clean, artifact_for, permissions
             ]
         }
 
-    @app.post("/api/context/batch")
+    @router.post("/api/context/batch")
     async def batch(request: Request):
         u = account(request)
         b = await payload(request)
@@ -566,3 +570,4 @@ def mount(app, store, origin, account, payload, clean, artifact_for, permissions
                     (u["id"], "batch:" + action, aid, int(time.time())),
                 )
         return {"updated": len(set(ids))}
+    return router
