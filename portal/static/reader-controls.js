@@ -132,6 +132,22 @@
     .bf-segmentos label:has(:checked){background:var(--papel);color:var(--tinta);box-shadow:var(--sombra-1)}
     .bf-segmentos label:has(:focus-visible){outline:2px solid var(--foco);outline-offset:1px}
     .bf-segmentos [data-paso=s]{font-size:.8em}.bf-segmentos [data-paso=l]{font-size:1.1em}.bf-segmentos [data-paso=xl]{font-size:1.25em}
+    /* Type pairings as one-line rows: sample in its own face, name, faces in grey; the panel fits without scrolling. */
+    .bottifact-toolbar .apariencia-panel .apariencia-estilos{display:grid;grid-template-columns:minmax(0,1fr);gap:1px;max-height:none;overflow:visible;padding:0}
+    .bottifact-toolbar .apariencia-panel .apariencia-estilos label{position:relative;display:grid;grid-template-columns:32px minmax(0,1fr);align-items:center;gap:8px;min-height:34px;padding:0 10px;border:0;border-radius:7px;text-align:left;cursor:pointer}
+    .bottifact-toolbar .apariencia-panel .apariencia-estilos input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+    .bottifact-toolbar .apariencia-panel .apariencia-estilos .muestra-letra{font-size:var(--t-md);line-height:1;text-align:left;color:var(--tinta)}
+    .bottifact-toolbar .apariencia-panel .apariencia-estilos label>span:last-child{display:flex;align-items:baseline;justify-content:space-between;gap:8px;min-width:0;font-size:var(--t-base);color:var(--tinta)}
+    .bottifact-toolbar .apariencia-panel .apariencia-estilos label small{display:inline;font-size:var(--t-xs);color:var(--tinta-3);white-space:nowrap}
+    @media(hover:hover){.bottifact-toolbar .apariencia-panel .apariencia-estilos label:hover{background:color-mix(in srgb,var(--panel) 60%,transparent)}}
+    .bottifact-toolbar .apariencia-panel .apariencia-estilos label:has(:checked){border:0;outline:0;background:var(--panel)}
+    .bottifact-toolbar .apariencia-panel .apariencia-estilos label:has(:checked)>span:last-child{font-weight:var(--peso-medio)}
+    .bottifact-toolbar .apariencia-panel .apariencia-estilos label:has(:focus-visible){outline:2px solid var(--foco);outline-offset:-2px}
+    .bottifact-toolbar .apariencia-panel [data-preferencia-panel=letras]>fieldset>legend{margin-bottom:6px;font-size:var(--t-xs)}
+    .bottifact-toolbar .apariencia-panel .apariencia-muestra{margin-top:10px;padding:10px 2px}
+    .bottifact-toolbar .apariencia-panel .apariencia-muestra strong{font-size:var(--t-lg);line-height:1.2}
+    .bottifact-toolbar .apariencia-panel .apariencia-muestra :is(strong,p){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .bottifact-toolbar .apariencia-panel .apariencia-muestra p{margin-top:4px;font-size:var(--t-base);line-height:1.5}
     `;
     document.head.append(style);
     const bar = make("nav", null, "bottifact-toolbar");
