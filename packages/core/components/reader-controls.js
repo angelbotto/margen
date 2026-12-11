@@ -125,11 +125,11 @@
     @media(prefers-contrast:more){html:root:not([data-contraste=normal]){--tinta-2:var(--tinta);--tinta-3:color-mix(in srgb,var(--tinta) 82%,var(--papel));--linea:color-mix(in srgb,var(--tinta) 50%,var(--papel))}}
     .bf-ejes{display:grid;gap:4px;margin:14px 0 0;padding:12px 0 0;border-top:1px solid var(--linea)}
     .bf-eje{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:36px}
-    .bf-eje>span{font-weight:500;color:var(--tinta-2)}
+    .bf-eje>span{font-size:var(--t-sm);font-weight:var(--peso-medio);color:var(--tinta-2)}
     .bf-segmentos{display:inline-flex;gap:2px;padding:2px;border-radius:8px;background:var(--panel)}
-    .bf-segmentos label{position:relative;display:grid;place-items:center;min-width:32px;height:30px;padding:0 9px;border-radius:6px;color:var(--tinta-2);cursor:pointer;line-height:1}
+    .bf-segmentos label{position:relative;display:grid;place-items:center;min-width:32px;height:30px;padding:0 9px;border-radius:6px;color:var(--tinta-2);font-size:var(--t-sm);cursor:pointer;line-height:1}
     .bf-segmentos input{position:absolute;inset:0;margin:0;opacity:0;cursor:pointer}
-    .bf-segmentos label:has(:checked){background:var(--papel);color:var(--tinta);box-shadow:0 1px 2px color-mix(in srgb,var(--tinta) 14%,transparent)}
+    .bf-segmentos label:has(:checked){background:var(--papel);color:var(--tinta);box-shadow:var(--sombra-1)}
     .bf-segmentos label:has(:focus-visible){outline:2px solid var(--foco);outline-offset:1px}
     .bf-segmentos [data-paso=s]{font-size:.8em}.bf-segmentos [data-paso=l]{font-size:1.1em}.bf-segmentos [data-paso=xl]{font-size:1.25em}
     `;
