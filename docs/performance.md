@@ -35,3 +35,16 @@ Run `python3 scripts/benchmark_http.py --size 1000 --samples 40 --concurrency 1 
 | 8 | 40 | 134.13 ms | 162.94 ms | 0 |
 
 Includes ASGI authorization, alternating recent/full-text library requests, SQL and telemetry. Excludes external network, browser rendering and concurrent writes. The fixture creates separate request clients. This is an initial regression baseline, not a production SLA or a benchmark of concurrent editing.
+
+## Review inbox (`/api/inbox`)
+
+Run `python3 scripts/benchmark_http.py --route inbox --size 650 --threads 200 --commented 70 --samples 10 --concurrency 1 4 --output inbox.json`. The fixture copies the generated examples (about 1 MB each) into 70 distinct commented documents among 650 artifacts; anchors stay exact, move or disappear. Local Mac, Python 3.15.1, December 11, 2026 UTC:
+
+| Code | Request | Cold | p50 | Payload |
+| --- | --- | ---: | ---: | ---: |
+| Before (main 6cae6f7) | whole inbox | 1,429 ms | 1,417 ms | 392 KB |
+| After | whole inbox, 1 reader | 1,008 ms | 16 ms | 392 KB |
+| After | whole inbox, 4 readers | 1,006 ms | 91 ms | 392 KB |
+| After | `?limit=50` | 343 ms | 8 ms | 99 KB |
+
+The inbox reads with `store.db(read=True)` and never waits for the writer lock. Only artifacts with review events are loaded, reads come from two queries, and anchor status is cached per stored file and anchor, so a cold request pays the HTML parsing once per document version. `?limit=N&cursor=` returns a window with `total`, `open`, `unread` and `next_cursor`.

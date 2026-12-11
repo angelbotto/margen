@@ -76,7 +76,7 @@ def router(ctx):
     @router.get("/api/artifacts/{aid}/reader-actions")
     def reader_state(aid: str, request: Request):
         u = who(request)
-        with store.db() as db:
+        with store.db(read=True) as db:
             a = artifact_for(db, aid, u)
             return state(db, a, u, permissions)
 
@@ -108,7 +108,7 @@ def router(ctx):
     def saved(request: Request):
         u = account(request)
         rows = []
-        with store.db() as db:
+        with store.db(read=True) as db:
             for s in db.execute(
                 "SELECT s.created AS saved,a.* FROM reader_saves s JOIN artifacts a ON a.id=s.artifact WHERE s.user=? ORDER BY s.created DESC,s.rowid DESC",
                 (u["id"],),

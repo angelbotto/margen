@@ -54,7 +54,7 @@ def router(ctx):
     @router.get('/api/artifacts/{aid}/source')
     def source(aid:str,request:Request):
         u=account(request)
-        with store.db() as db:
+        with store.db(read=True) as db:
             a=artifact_for(db,aid,u,'edit');vid=request.query_params.get('version') or a['current_version']
             doc,_=source_for(store,db,a,vid)
             return {'artifact':aid,'version':vid,'document':doc,'history':context_source(db,aid,vid)}
@@ -62,7 +62,7 @@ def router(ctx):
     @router.get('/api/artifacts/{aid}/editor')
     def read(aid:str,request:Request):
         u=account(request,True)
-        with store.db() as db:
+        with store.db(read=True) as db:
             a=owner(db,aid,u);row=db.execute('SELECT * FROM editor_drafts WHERE artifact=?',(aid,)).fetchone()
             if row:return draft_json(row,a)
             doc,_=source_for(store,db,a,a['current_version'])
@@ -89,7 +89,7 @@ def router(ctx):
     @router.get('/api/artifacts/{aid}/editor/preview')
     def preview(aid:str,request:Request):
         u=account(request,True)
-        with store.db() as db:
+        with store.db(read=True) as db:
             a=owner(db,aid,u);row=db.execute('SELECT * FROM editor_drafts WHERE artifact=?',(aid,)).fetchone()
             if not row:raise HTTPException(404,'Guarda el borrador antes de abrir la vista previa.')
             content=blocks.render_document(json.loads(row['document']),json.loads(row['template']))
@@ -98,7 +98,7 @@ def router(ctx):
     @router.get('/api/artifacts/{aid}/editor/component/{block_id}')
     def component(aid:str,block_id:str,request:Request):
         u=account(request,True)
-        with store.db() as db:
+        with store.db(read=True) as db:
             a=owner(db,aid,u);row=db.execute('SELECT * FROM editor_drafts WHERE artifact=?',(aid,)).fetchone()
             selected=request.query_params.get('source')
             if selected:doc,template=source_for(store,db,a,selected)
@@ -142,7 +142,7 @@ def router(ctx):
     @router.get('/api/artifacts/{aid}/history')
     def history(aid:str,request:Request):
         u=account(request)
-        with store.db() as db:
+        with store.db(read=True) as db:
             a=owner(db,aid,u);items=[]
             for r in db.execute("SELECT v.id,v.created,m.state,m.source,m.title,e.parent,e.kind,e.changes,u.name AS author FROM versions v LEFT JOIN version_meta m ON m.version=v.id LEFT JOIN editor_sources e ON e.version=v.id LEFT JOIN users u ON u.id=e.actor WHERE v.artifact=? ORDER BY v.rowid DESC",(aid,)):
                 item=dict(r);source=json.loads(item.pop('source') or '{}');item['author']=item['author'] or source.get('author') or source.get('agent') or 'Origen sin registrar';item['changes']=json.loads(item['changes']) if item['changes'] else [];items.append(item)
@@ -151,7 +151,7 @@ def router(ctx):
     @router.get('/api/artifacts/{aid}/changes')
     def diff(aid:str,request:Request):
         u=account(request)
-        with store.db() as db:
+        with store.db(read=True) as db:
             a=artifact_for(db,aid,u,'edit');left=request.query_params.get('from');right=request.query_params.get('to') or a['current_version']
             before,_=source_for(store,db,a,left);after,_=source_for(store,db,a,right)
             return {'from':left,'to':right,'changes':blocks.changes(before,after),'scope':'Bloques editoriales; los componentes conservados requieren comparación visual.'}

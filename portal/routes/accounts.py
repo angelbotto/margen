@@ -78,7 +78,7 @@ def router(ctx):
     @router.get('/api/tokens')
     def tokens(request: Request):
         u = account(request, True)
-        with store.db() as db:
+        with store.db(read=True) as db:
             return {'tokens':[dict(r) for r in db.execute('SELECT hash,label,created FROM tokens WHERE user_id=?', (u['id'],))]}
 
     @router.delete('/api/tokens/{key}')

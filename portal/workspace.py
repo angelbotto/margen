@@ -3,6 +3,7 @@ import json
 import time
 from fastapi import APIRouter, HTTPException, Request
 from portal.search import index_document
+from portal.domain_access import identity_bindings, IDENTITY_GRANTS_CTE
 from portal.workflows import metadata, version_state, context_for, prompt_bundle, compare
 
 
@@ -16,35 +17,57 @@ def router(ctx):
         if a['owner']!=u['id']:raise HTTPException(403,'Sólo el creador gestiona este artefacto.')
         return a
 
-    def review_items(db,u,aid=None,scope='all',thread=None):
-        arts=[artifact_for(db,aid,u)] if aid else list(db.execute('SELECT * FROM artifacts ORDER BY updated DESC'))
-        items=[]
+    def review_items(db,u,aid=None,scope='all',thread=None,start=0,limit=None,totals=None):
+        """Threads the account can see, newest artifact first. Only artifacts with review
+        events are loaded; context (anchor status) is built only for the returned page."""
+        if aid:arts=[artifact_for(db,aid,u)]
+        else:
+            # Superset of readable artifacts with events; permissions() below stays the authority.
+            arts=db.execute("WITH "+IDENTITY_GRANTS_CTE+"""SELECT a.* FROM artifacts a LEFT JOIN identity_grants g ON g.artifact=a.id
+                WHERE EXISTS(SELECT 1 FROM events e WHERE e.artifact=a.id)
+                AND (a.owner=:uid OR :admin OR a.visibility IN ('public','unlisted') OR g.role IS NOT NULL)
+                ORDER BY a.updated DESC,a.id""",{**identity_bindings(u),'uid':u['id'],'admin':int(is_admin(u))}).fetchall()
+        seen={r['artifact']:r['seen'] for r in db.execute('SELECT artifact,seen FROM review_reads WHERE user=?',(u['id'],))}
+        thread_seen={r['thread']:r['seen'] for r in db.execute('SELECT thread,seen FROM thread_reads WHERE user=?',(u['id'],))}
+        items=[];count=0
         for a in arts:
-            p=permissions(db,a,u)
+            a=dict(a);p=permissions(db,a,u)
             if not p['read']:continue
-            seen=db.execute('SELECT seen FROM review_reads WHERE user=? AND artifact=?',(u['id'],a['id'])).fetchone()
             for t in threads(snapshot(db,a,u)['events']):
                 if scope=='open' and t['resolved']:continue
                 if thread and t['thread']!=thread:continue
                 updated=t.get('updated',t['time'])
-                thread_seen=db.execute('SELECT seen FROM thread_reads WHERE user=? AND thread=?',(u['id'],t['thread'])).fetchone()
-                read_at=max(seen['seen'] if seen else 0,thread_seen['seen'] if thread_seen else 0)
+                unread=updated>max(seen.get(a['id'],0),thread_seen.get(t['thread'],0))
+                if totals is not None:
+                    totals['total']+=1;totals['open']+=not t['resolved'];totals['unread']+=unread
+                count+=1
+                if count<=start or (limit is not None and len(items)>=limit):continue
                 context=context_for(store,db,a,t,origin)
                 if a['owner']!=u['id']:context['source']={}
                 items.append({'artifact':a['id'],'title':a['title'],'space':a['space'],'thread':t,
-                              'unread':updated>read_at,'permissions':p,
+                              'unread':unread,'permissions':p,
                               'context':context})
         return items
 
     @router.get('/api/inbox')
     def inbox(request:Request):
-        u=account(request)
-        with store.db() as db:return {'items':review_items(db,u)}
+        u=account(request);q=request.query_params
+        if 'limit' not in q:
+            with store.db(read=True) as db:return {'items':review_items(db,u)}
+        # Optional window: ?limit=50&cursor=<next_cursor>. Counts always cover the whole inbox.
+        try:
+            limit=int(q['limit']);start=int(q.get('cursor') or 0)
+            if not 1<=limit<=500 or not 0<=start<=1000000:raise ValueError
+        except ValueError:raise HTTPException(422,'Ventana inválida.') from None
+        totals={'total':0,'open':0,'unread':0}
+        with store.db(read=True) as db:items=review_items(db,u,start=start,limit=limit,totals=totals)
+        following=start+len(items)
+        return {'items':items,**totals,'next_cursor':str(following) if following<totals['total'] else None}
 
     @router.get('/api/review/export')
     def export(request:Request):
         u=account(request);q=request.query_params
-        with store.db() as db:items=review_items(db,u,q.get('artifact'),q.get('scope','all'),q.get('thread'))
+        with store.db(read=True) as db:items=review_items(db,u,q.get('artifact'),q.get('scope','all'),q.get('thread'))
         kind=q.get('kind','all')
         if kind in ('comment','note'):items=[i for i in items if i['thread'].get('entry_type','comment')==kind]
         return {'text':prompt_bundle(items),'format':'bottifact-feedback/1','items':items,'count':len(items)}
@@ -56,7 +79,7 @@ def router(ctx):
         aid=body.get('artifact');evidence_ids=body.get('evidence',[])
         if not isinstance(evidence_ids,list) or len(evidence_ids)>50 or any(not isinstance(i,str) or len(i)>80 for i in evidence_ids):raise HTTPException(422,'Evidencia inválida.')
         if aid is not None and (not isinstance(aid,str) or len(aid)!=32):raise HTTPException(422,'Artefacto inválido.')
-        with store.db() as db:
+        with store.db(read=True) as db:
             items=review_items(db,u,aid)
             selected=[i for i in items if i['thread']['thread'] in ids and (include_notes or i['thread'].get('entry_type','comment')!='note')]
             if set(ids)!={i['thread']['thread'] for i in selected}:raise HTTPException(404,'Uno de los hilos no está disponible para esta selección.')
@@ -144,7 +167,7 @@ def router(ctx):
     @router.get('/api/artifacts/{aid}/compare')
     def diff(aid:str,request:Request):
         u=account(request)
-        with store.db() as db:
+        with store.db(read=True) as db:
             a=creator(db,aid,u);q=request.query_params
             vids=[q.get('from',a['current_version']),q.get('to')]
             versions=[]
@@ -161,7 +184,7 @@ def router(ctx):
     @router.get('/api/notifications')
     def notifications(request:Request):
         u=account(request);items=[]
-        with store.db() as db:
+        with store.db(read=True) as db:
             setting=db.execute('SELECT frequency FROM notification_settings WHERE user=?',(u['id'],)).fetchone()
             for row in db.execute('SELECT n.*,a.title,a.current_version,a.owner,a.visibility,a.comments,a.guests FROM notifications n JOIN artifacts a ON a.id=n.artifact WHERE n.user=? ORDER BY n.id DESC LIMIT 500',(u['id'],)):
                 a=dict(row);a['id']=row['artifact']
@@ -195,7 +218,7 @@ def router(ctx):
         now=int(time.time())
         today=time.strftime('%Y-%m-%d',time.gmtime(now))
         since=time.strftime('%Y-%m-%d',time.gmtime(now-29*86400))
-        with store.db() as db:
+        with store.db(read=True) as db:
             counts={name:db.execute('SELECT count(*) FROM '+name).fetchone()[0] for name in ['artifacts','versions','users','tokens','events']}
             counts['verified_users']=db.execute('SELECT count(*) FROM users WHERE verified=1').fetchone()[0]
             counts['guest_users']=db.execute('SELECT count(*) FROM users WHERE verified=0').fetchone()[0]
