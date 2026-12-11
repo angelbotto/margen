@@ -1,8 +1,10 @@
 """Lectura aislada: vista previa estática, adjuntos y render del documento con caché y ETag."""
+import hashlib
 import json
 import os
 import re
 import threading
+import uuid
 from functools import lru_cache
 from urllib.parse import quote
 
@@ -19,16 +21,41 @@ from portal.workflows import version_state
 def router(ctx):
     router = APIRouter()
     store, who, artifact_for, permissions, asset_revision = ctx.store, ctx.who, ctx.artifact_for, ctx.permissions, ctx.asset_revision
+    shared_styles=store.root/'preview-styles'
+    shared_styles.mkdir(exist_ok=True,mode=0o700)
+    core_style=re.compile(r'<style data-nota-fuente="packages/core/styles/[a-z0-9-]+\.css">(.*?)</style>',re.S)
+
+    def shared_style(match):
+        # The same core stylesheet (~330 KB) repeats in every document; thumbnails link one
+        # content-addressed copy the browser caches once instead of downloading it per card.
+        css=match[1]
+        if len(css)<4096:return match[0]
+        sha=hashlib.sha256(css.encode()).hexdigest();path=shared_styles/(sha+'.css')
+        if not path.exists():
+            partial=path.with_suffix('.tmp'+uuid.uuid4().hex[:8]);partial.write_text(css);partial.replace(path)
+        return '<link rel="stylesheet" href="/api/preview-styles/'+sha+'.css">'
+
     @lru_cache(maxsize=32)
     def static_preview(sha,title):
-        return preview_html((store.files/(sha+'.html')).read_text(),title)
+        return core_style.sub(shared_style,preview_html((store.files/(sha+'.html')).read_text(),title)).encode()
+
+    preview_csp="sandbox; default-src 'none'; style-src 'self' 'unsafe-inline'; img-src data:; font-src 'none'; script-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"
 
     @router.get('/api/artifacts/{aid}/preview')
     def preview(aid: str, request: Request):
         with store.db(read=True) as db:
             a=artifact_for(db,aid,who(request))
             v=db.execute('SELECT sha FROM versions WHERE id=? AND artifact=?',(a['current_version'],aid)).fetchone()
-        return HTMLResponse(static_preview(v['sha'],a['title']),headers={'Content-Security-Policy':"sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src 'none'; script-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"})
+        # Permissions are checked before any 304; a short private max-age keeps a new version visible within minutes.
+        etag='"p'+digest(aid+a['current_version']+v['sha']+a['title']+asset_revision)[:32]+'"'
+        headers={'Content-Security-Policy':preview_csp,'Cache-Control':'private, max-age=300','ETag':etag}
+        if etag in request.headers.get('if-none-match',''):return Response(status_code=304,headers=headers)
+        return Response(static_preview(v['sha'],a['title']),media_type='text/html; charset=utf-8',headers=headers)
+
+    @router.get('/api/preview-styles/{name}')
+    def preview_style(name: str):
+        if not re.fullmatch(r'[0-9a-f]{64}\.css',name) or not (shared_styles/name).is_file():raise HTTPException(404)
+        return FileResponse(shared_styles/name,media_type='text/css',headers={'Cache-Control':'public, max-age=31536000, immutable'})
 
     @router.get('/api/artifacts/{aid}/attachments/{vid}/{path:path}')
     def attachment(aid: str, vid: str, path: str, request: Request):
