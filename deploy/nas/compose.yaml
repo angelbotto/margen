@@ -1,0 +1,60 @@
+# Production on the Synology NAS (namakarius), running the image published to GHCR.
+# scripts/deploy/nas-deploy.sh writes MARGEN_IMAGE into .env next to this file and runs `up -d`.
+# Same mounts, limits and container names as the former build-on-NAS compose
+# (/volume1/docker/bottifact/source/portal/compose.yaml); the project name stays `portal`.
+# A rehearsal uses another project, root, port and prefix: see docs/hosted-service.md.
+name: ${MARGEN_PROJECT:-portal}
+x-runtime: &runtime
+  image: ${MARGEN_IMAGE:?set MARGEN_IMAGE}
+  pull_policy: never
+  # The NAS owns data as 1026:100; the published image defaults to 1000:1000.
+  user: "${MARGEN_UID:-1026}:${MARGEN_GID:-100}"
+  restart: unless-stopped
+  env_file: ${MARGEN_ROOT:-/volume1/docker/bottifact}/config.env
+  read_only: true
+  tmpfs: [/tmp:size=32m]
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  logging:
+    driver: json-file
+    options: {max-size: 5m, max-file: '3'}
+services:
+  bottifact:
+    <<: *runtime
+    container_name: ${MARGEN_PREFIX:-bottifact}-portal
+    volumes:
+      - ${MARGEN_ROOT:-/volume1/docker/bottifact}/data:/data
+      - ${MARGEN_ROOT:-/volume1/docker/bottifact}/backups:/backups
+      - ${MARGEN_ROOT:-/volume1/docker/bottifact}/releases:/releases:ro
+    ports:
+      - "127.0.0.1:${MARGEN_PORT:-8788}:8080"
+    networks: [edge, analytics]
+    mem_limit: 768m
+    cpu_shares: 512
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health',timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+  worker:
+    <<: *runtime
+    container_name: ${MARGEN_PREFIX:-bottifact}-worker
+    command: [python, -m, portal.worker]
+    depends_on: [bottifact]
+    environment:
+      BOTTIFACT_BACKUP_CONFIG: /backup-config/config.env
+    volumes:
+      - ${MARGEN_ROOT:-/volume1/docker/bottifact}/data:/data
+      - ${MARGEN_ROOT:-/volume1/docker/bottifact}/backups:/backups
+      - ${MARGEN_ROOT:-/volume1/docker/bottifact}/config.env:/backup-config/config.env:ro
+    networks: [edge]
+    mem_limit: 512m
+
+networks:
+  analytics:
+    external: true
+    name: margen-analytics
+  edge:
+    external: true
+    name: botto-site_default

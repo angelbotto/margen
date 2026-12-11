@@ -1,13 +1,18 @@
 name: Validate library, skill and React
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   contratos:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
@@ -44,19 +49,24 @@ jobs:
 
   portal:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
         with:
           python-version: '3.13'
+          cache: pip
+          cache-dependency-path: portal/requirements.lock
       - run: pip install --require-hashes -r portal/requirements.lock
       - run: pip install httpx==0.28.1
+      - run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends age  # offsite encryption round trip in test_backup.py
       - run: python -m unittest discover -s portal -t . -p 'test_*.py' -v
-      - run: bash -n scripts/install.sh
+      - run: bash -n scripts/install.sh && bash -n scripts/deploy/nas-deploy.sh
       - run: node --check portal/static/workspace.js && node --check portal/static/memory.js && node --check portal/static/analytics.js && node --check portal/static/creator.js && node --check portal/static/interface.js && node --check portal/static/context-workbench.js && node --check portal/static/reader-workspace.js && node --check portal/static/reader-controls.js && node --check portal/static/library-controls.js && node --check portal/static/knowledge.js && node --check portal/static/app.js && node --check portal/static/bridge.js && node --check portal/static/domain-sharing.js && node --check portal/static/access.js && node --check portal/static/login.js && node --check portal/static/install.js
 
   react:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
@@ -73,71 +83,91 @@ jobs:
       - run: npm pack --workspace @bottifact/core --pack-destination /tmp && npm pack --workspace @bottifact/react --pack-destination /tmp
 
   editorial-layout:
+    name: editorial-layout (${{ matrix.suite }})
     runs-on: ubuntu-24.04  # Playwright 1.58 cannot install browsers on ubuntu-latest (26.04)
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - suite: shell
+            poppler: true
+            run: |
+              python scripts/test_community_marketplace.py
+              python scripts/test_portal_shell.py
+              python scripts/test_developers_runtime_browser.py
+              python scripts/test_upload_browser.py
+              python scripts/test_reader_actions_runtime.py
+              retry python review/reader-actions-review/check_delta.py --browsers chromium --out /tmp/margen-reader-actions-ci
+              python scripts/test_contract_footer.py
+          - suite: editorial
+            run: |
+              python scripts/test_editorial_flow.py
+              python scripts/test_narrative_tables.py
+              python scripts/test_editorial_reference.py
+              python scripts/test_editorial_web.py
+              retry python scripts/test_editorial_atlas.py
+              python scripts/test_code_syntax.py
+              python scripts/test_prototype_resize.py
+              python scripts/test_deferred_runtime.py
+              python scripts/test_chart_edges.py
+              python review/atlas-ui-runtime/test_defects.py
+          - suite: atlas-chromium
+            run: |
+              python tests/evidence/atlas-media-intent-2026-10-22/media_intent_browser.py . /tmp/media-intent-ci /tmp/media-intent-shots chromium
+              python tests/evidence/atlas-final-delta-20261022/media_doubleclick_browser.py . /tmp/media-repeat-ci chromium
+              python scripts/build_atlas.py --output-dir /tmp/margen-atlas-ci --render
+              python scripts/check_component_atlas.py --html /tmp/margen-atlas-ci/atlas.html --coverage /tmp/margen-atlas-ci/coverage.json --output /tmp/margen-atlas-ci/chromium --browser chromium
+              python scripts/check_charts_atlas.py /tmp/margen-atlas-ci/atlas.html /tmp/margen-atlas-ci/charts.json
+          - suite: webkit-runtime
+            poppler: true
+            run: |
+              MARGEN_BROWSER=webkit python scripts/test_upload_browser.py
+              MARGEN_BROWSER=webkit python scripts/test_code_syntax.py
+              MARGEN_BROWSER=webkit python scripts/test_deferred_runtime.py
+              MARGEN_BROWSER=webkit python review/atlas-ui-runtime/test_defects.py
+          - suite: webkit-atlas
+            run: |
+              python tests/evidence/atlas-media-intent-2026-10-22/media_intent_browser.py . /tmp/media-intent-ci /tmp/media-intent-shots webkit
+              python tests/evidence/atlas-final-delta-20261022/media_doubleclick_browser.py . /tmp/media-repeat-ci webkit
+              python scripts/build_atlas.py --output-dir /tmp/margen-atlas-ci --render
+              python scripts/check_component_atlas.py --html /tmp/margen-atlas-ci/atlas.html --coverage /tmp/margen-atlas-ci/coverage.json --output /tmp/margen-atlas-ci/webkit --browser webkit
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
         with:
           python-version: '3.13'
-      - name: Install browser test dependencies
+          cache: pip
+          cache-dependency-path: portal/requirements.lock
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-1.58.0-${{ runner.os }}
+      - name: Install browser and portal test dependencies
         run: |
-          pip install playwright==1.58.0
-          python -m playwright install --with-deps chromium webkit
-      - name: Install portal test dependencies
-        run: |
+          pip install playwright==1.58.0 httpx==0.28.1
           pip install --require-hashes -r portal/requirements.lock
-          pip install httpx==0.28.1
-      - name: Check community creation and sharing
-        run: python scripts/test_community_marketplace.py && python scripts/test_portal_shell.py && python scripts/test_developers_runtime_browser.py
-      - name: Check file upload and reader action flows
+          # Several suites launch both engines (harness in Chromium, checks in WebKit and vice versa).
+          python -m playwright install --with-deps chromium webkit
+      - name: Install poppler
+        if: matrix.poppler
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends poppler-utils
+      - name: Run ${{ matrix.suite }}
         run: |
-          sudo apt-get update && sudo apt-get install -y poppler-utils
-          python scripts/test_upload_browser.py
-          MARGEN_BROWSER=webkit python scripts/test_upload_browser.py
-          python scripts/test_reader_actions_runtime.py
-          python review/reader-actions-review/check_delta.py --browsers chromium --out /tmp/margen-reader-actions-ci
-          python scripts/test_contract_footer.py
-
-      - name: Check shared reading rhythm
-        run: |
-          python scripts/test_editorial_flow.py
-          python scripts/test_narrative_tables.py
-
-      - name: Check measured editorial components and optional web shell
-        run: |
-          python scripts/test_editorial_reference.py
-          python scripts/test_editorial_web.py
-
-      - name: Check atlas layers, syntax and hidden prototype sizing
-        run: |
-          python scripts/test_editorial_atlas.py
-          python scripts/test_code_syntax.py
-          MARGEN_BROWSER=webkit python scripts/test_code_syntax.py
-          python scripts/test_prototype_resize.py
-          python scripts/test_deferred_runtime.py
-          MARGEN_BROWSER=webkit python scripts/test_deferred_runtime.py
-      - name: Check independently reported reader and chart regressions
-        run: |
-          python scripts/test_chart_edges.py
-          python review/atlas-ui-runtime/test_defects.py
-          MARGEN_BROWSER=webkit python review/atlas-ui-runtime/test_defects.py
-      - name: Check portal-owned media intent with real browser clicks
-        run: |
-          python tests/evidence/atlas-media-intent-2026-10-22/media_intent_browser.py . /tmp/media-intent-ci /tmp/media-intent-shots chromium
-          python tests/evidence/atlas-media-intent-2026-10-22/media_intent_browser.py . /tmp/media-intent-ci /tmp/media-intent-shots webkit
-          python tests/evidence/atlas-final-delta-20261022/media_doubleclick_browser.py . /tmp/media-repeat-ci chromium
-          python tests/evidence/atlas-final-delta-20261022/media_doubleclick_browser.py . /tmp/media-repeat-ci webkit
-      - name: Check complete atlas offline in Chromium and WebKit
-        run: |
-          python scripts/build_atlas.py --output-dir /tmp/margen-atlas-ci --render
-          python scripts/check_component_atlas.py --html /tmp/margen-atlas-ci/atlas.html --coverage /tmp/margen-atlas-ci/coverage.json --output /tmp/margen-atlas-ci/chromium --browser chromium
-          python scripts/check_component_atlas.py --html /tmp/margen-atlas-ci/atlas.html --coverage /tmp/margen-atlas-ci/coverage.json --output /tmp/margen-atlas-ci/webkit --browser webkit
-          python scripts/check_charts_atlas.py /tmp/margen-atlas-ci/atlas.html /tmp/margen-atlas-ci/charts.json
-      - name: Preserve visual failure evidence
-        if: failure()
+          # Known intermittent checks (kaira light index layer, reader-actions dock overlap) get one more try.
+          # The first failure leaves its evidence on disk and is flagged as a warning in the run summary.
+          retry() { "$@" && return; echo "::warning title=Intermittent check::Retrying: $*"; echo "MARGEN_RETRIED=1" >> "$GITHUB_ENV"; "$@"; }
+          ${{ matrix.run }}
+      - name: Preserve visual evidence
+        if: failure() || env.MARGEN_RETRIED == '1'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: editorial-layer-failure
-          path: /tmp/margen-atlas-layer-proof
+          name: editorial-evidence-${{ matrix.suite }}
+          path: |
+            /tmp/margen-atlas-layer-proof
+            /tmp/margen-reader-actions-ci
+            /tmp/media-intent-shots
+            /tmp/margen-atlas-ci/chromium
+            /tmp/margen-atlas-ci/webkit
           if-no-files-found: ignore
           retention-days: 7

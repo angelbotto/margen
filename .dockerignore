@@ -27,3 +27,18 @@ tests/screenshots
 packages/core/src/generated-*.json
 packages/core/src/generated-ids.ts
 packages/core/src/generated-assets.ts
+
+# Not read by the image build: agent worktrees, CI, browser reviews and test suites.
+# scripts/package.py reads only the test fixtures re-included below.
+.claude
+.github
+review
+packages/react
+examples/react
+tests/**
+!tests/fixtures/agent-evaluation/cases.json
+!tests/fixtures/release-signature.json
+!tests/evidence/geography.json
+!tests/evidence/sounds-cmrg.json
+!tests/evidence/fonts.json
+!tests/evidence/literata-fonts.json

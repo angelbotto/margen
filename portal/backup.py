@@ -47,6 +47,37 @@ def restore(source,target):
         shutil.rmtree(target);raise
 
 
+def _previous(destination):
+    for snap in sorted(Path(destination).glob('snapshot-*'),key=lambda p:p.name,reverse=True):
+        if snap.is_dir() and not snap.is_symlink() and (snap/'manifest.json').is_file():return snap
+    return None
+
+
+def _store(source,stage,target,previous,known,digest=None):
+    """Hardlink an unchanged file from the previous snapshot; copy otherwise. verify() rehashes every file."""
+    target.parent.mkdir(parents=True,exist_ok=True)
+    name=target.relative_to(stage).as_posix();old=previous/name if previous else None
+    if old and known.get(name) and old.is_file() and not old.is_symlink() and known[name]==(digest or sha(source)):
+        try:
+            os.link(old,target);return 1
+        except OSError:pass
+    shutil.copyfile(source,target);return 0
+
+
+def save_config(config,destination,keep=7):
+    """Configuration holds credentials: it lives outside data snapshots, in config/, and only changes are kept."""
+    config=Path(config)
+    if not config.is_file():return None
+    folder=Path(destination)/'config';folder.mkdir(exist_ok=True,mode=0o700);os.chmod(folder,0o700)
+    saved=sorted(folder.glob('config-*.env'))
+    if saved and sha(saved[-1])==sha(config):return saved[-1]
+    target=folder/('config-'+time.strftime('%Y%m%d-%H%M%S')+'-'+os.urandom(3).hex()+'.env')
+    fd=os.open(target,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
+    with os.fdopen(fd,'wb') as out:out.write(config.read_bytes())
+    for old in sorted(folder.glob('config-*.env'))[:-keep]:old.unlink()
+    return target
+
+
 def backup(root,destination,config=None):
     root=Path(root);destination=Path(destination);destination.mkdir(parents=True,exist_ok=True,mode=0o700)
     started=time.time();stage=Path(tempfile.mkdtemp(prefix='.pending-',dir=destination));os.chmod(stage,0o700)
@@ -58,17 +89,23 @@ def backup(root,destination,config=None):
         files=stage/'files';files.mkdir()
         with closing(sqlite3.connect(stage/'bottifact.sqlite3')) as db:
             versions=list(db.execute('SELECT id,sha FROM versions'))
+        previous=_previous(destination)
+        known=json.loads((previous/'manifest.json').read_text())['files'] if previous else {}
+        linked=0
         for vid,digest in versions:
             if not __import__('re').fullmatch('[a-f0-9]{64}',digest):raise ValueError('Digest de versión inválido.')
             target=files/(digest+'.html')
-            if not target.exists():shutil.copyfile(root/'files'/(digest+'.html'),target)
+            if not target.exists():linked+=_store(root/'files'/(digest+'.html'),stage,target,previous,known,digest)
             attachments=root/'files'/'attachments'/vid
-            if attachments.exists():shutil.copytree(attachments,files/'attachments'/vid)
-        if config and Path(config).is_file():shutil.copyfile(config,stage/'config.env');os.chmod(stage/'config.env',0o600)
+            if attachments.exists():
+                for source in sorted(attachments.rglob('*')):
+                    if source.is_file() and not source.is_symlink():
+                        linked+=_store(source,stage,files/'attachments'/vid/source.relative_to(attachments),previous,known)
+        if config:save_config(config,destination)
         manifest={'format':'bottifact-backup/1','created':int(time.time()),'files':{str(f.relative_to(stage)):sha(f) for f in stage.rglob('*') if f.is_file()}}
         (stage/'manifest.json').write_text(json.dumps(manifest,indent=2));verified=verify(stage)
         final=destination/('snapshot-'+time.strftime('%Y%m%d-%H%M%S')+'-'+os.urandom(3).hex());stage.rename(final)
-        status(root,'backup',{'ok':True,'at':int(time.time()),'name':final.name,'detail':str(verified['files'])+' archivos verificados · '+str(round(time.time()-started,1))+' s'})
+        status(root,'backup',{'ok':True,'at':int(time.time()),'name':final.name,'detail':str(verified['files'])+' archivos verificados ('+str(linked)+' sin cambios, enlazados) · '+str(round(time.time()-started,1))+' s'})
         # Rehearsal on a separate directory, with full hashes and SQLite integrity.
         with tempfile.TemporaryDirectory(prefix='.restore-',dir=destination) as tmp:
             proof=restore(final,Path(tmp)/'data')
