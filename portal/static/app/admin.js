@@ -1,5 +1,5 @@
 /* Ajustes y administración: conexiones de agentes, avisos y el panel de operación del portal. */
-import { $, api, empty, make, portal, safe, state, toast } from "./core.js?v=590ea2f2114c";
+import { $, K, api, empty, make, portal, safe, state, toast } from "./core.js?v=6ef2b07000cf";
 async function renderConnections() {
   const root = $("#results");
   root.replaceChildren();
@@ -245,7 +245,7 @@ async function renderAdmin() {
     }
     panel.append(list, make("p", note, "muted")); distribution.append(panel);
   }
-  root.append(distribution);
+  root.append(distribution, readership());
   const performance = make("details", undefined, "operation-card admin-performance");
   performance.append(make("summary", "Rendimiento del servicio"));
   performance.addEventListener("toggle", async () => {
@@ -378,5 +378,165 @@ async function renderAdmin() {
     activity.append(row);
   }
   root.append(activity);
+}
+// Lectura por persona: top de documentos y de lectores, con detalle al hacer clic.
+const READ_PERIODS = [["7", "7 días"], ["30", "30 días"], ["all", "Todo"]];
+const number = (value) => Number(value || 0).toLocaleString("es");
+const when = (seconds) => new Date(seconds * 1000).toLocaleString("es", { dateStyle: "medium", timeStyle: "short" });
+function readership() {
+  const section = make("section", undefined, "admin-readership");
+  section.setAttribute("aria-labelledby", "readership-title");
+  const head = make("div", undefined, "admin-section-heading"), title = make("h2", "Lectura");
+  title.id = "readership-title";
+  const periods = make("div", undefined, "readership-periods");
+  periods.setAttribute("role", "group");
+  periods.setAttribute("aria-label", "Período");
+  const body = make("div", undefined, "readership-body"), status = make("p", "", "muted readership-status");
+  status.setAttribute("role", "status");
+  let days = "30", ticket = 0, current = () => overview();
+  for (const [value, label] of READ_PERIODS) {
+    const b = make("button", label);
+    b.type = "button";
+    b.dataset.days = value;
+    b.setAttribute("aria-pressed", String(value === days));
+    b.addEventListener("click", () => {
+      days = value;
+      for (const other of periods.children) other.setAttribute("aria-pressed", String(other === b));
+      current();
+    });
+    periods.append(b);
+  }
+  head.append(title, periods);
+  section.append(head, status, body);
+  const load = async (path) => {
+    const mine = ++ticket;
+    status.textContent = "Consultando lecturas…";
+    section.setAttribute("aria-busy", "true");
+    try {
+      const data = await api(path + (path.includes("?") ? "&" : "?") + "days=" + days);
+      if (mine !== ticket) return null;
+      status.textContent = "";
+      return data;
+    } catch (error) {
+      if (mine === ticket) status.textContent = error.message;
+      return null;
+    } finally {
+      if (mine === ticket) section.removeAttribute("aria-busy");
+    }
+  };
+  const back = () => {
+    const b = make("button", "Volver al resumen", "readership-back");
+    b.type = "button";
+    b.prepend(K.icon("back"));
+    b.addEventListener("click", () => overview());
+    return b;
+  };
+  const metric = (value, label) => {
+    const item = make("span");
+    item.append(make("strong", number(value)), document.createTextNode(" " + label));
+    return item;
+  };
+  function ranking(titleText, rows, max, row) {
+    const panel = make("div", undefined, "readership-panel"), list = make("ol");
+    panel.append(make("h3", titleText));
+    for (const item of rows) list.append(row(item, Math.max(4, Math.round((item.__value / (max || 1)) * 100))));
+    if (!rows.length) panel.append(make("p", "Sin lecturas en este período.", "muted"));
+    panel.append(list);
+    return panel;
+  }
+  function entry(name, detail, numbers, share, open) {
+    const li = make("li"), b = make("button", undefined, "readership-row");
+    b.type = "button";
+    const label = make("span", undefined, "readership-name");
+    label.append(make("strong", name), make("small", detail));
+    const bar = make("span", undefined, "readership-bar");
+    bar.setAttribute("aria-hidden", "true");
+    bar.style.setProperty("--share", share + "%");
+    b.append(label, make("span", numbers, "readership-numbers"), bar);
+    b.addEventListener("click", open);
+    li.append(b);
+    return li;
+  }
+  async function overview() {
+    current = overview;
+    const data = await load("/api/admin/readership");
+    if (!data) return;
+    const t = data.totals;
+    const summary = make("p", undefined, "readership-summary");
+    summary.append(metric(t.visitors, "visitantes únicos"), metric(t.views, "vistas"), metric(t.documents, "documentos"), metric(t.anonymous_visitors, "sin cuenta"));
+    const grid = make("div", undefined, "readership-grid");
+    const topDocs = data.documents.map((d) => ({ ...d, __value: d.visitors }));
+    const topUsers = data.users.map((u) => ({ ...u, __value: u.documents }));
+    grid.append(
+      ranking("Documentos más leídos", topDocs, topDocs[0]?.__value, (d, share) =>
+        entry(d.title, d.owner + " · " + when(d.last_seen),
+          number(d.visitors) + " únicos · " + number(d.visits) + " visitas · " + number(d.views) + " vistas", share,
+          () => documentDetail(d.id))),
+      ranking("Lectores más activos", topUsers, topUsers[0]?.__value, (u, share) =>
+        entry(u.name, (u.email || "Invitado") + " · " + when(u.last_seen),
+          number(u.documents) + " documentos · " + number(u.views) + " vistas", share,
+          () => personDetail(u.id))),
+    );
+    const anonymous = make("p", undefined, "readership-anonymous muted");
+    anonymous.append(make("strong", "Visitantes sin cuenta"), document.createTextNode(" · " + number(t.anonymous_visitors) + " navegadores · " + number(t.anonymous_views) + " vistas. Cuentan en los únicos de cada documento; no aparecen en el top de lectores."));
+    grid.lastChild.append(anonymous);
+    const note = make("p", (data.since ? "Del " + data.since + " al " + data.until : "Hasta " + data.until) + " (UTC). Una visita es un lector en un día; las vistas cuentan cada apertura. Las cuentas que ocultan sus lecturas figuran sin cuenta. No incluye al creador ni a los agentes.", "muted readership-note");
+    body.replaceChildren(summary, grid, note);
+  }
+  function table(headings, rows) {
+    const scroll = make("div", undefined, "tabla-caja"), t = make("table", undefined, "readership-table");
+    scroll.tabIndex = 0;
+    const head = make("tr");
+    for (const h of headings) head.append(make("th", h));
+    const thead = make("thead"), tbody = make("tbody");
+    thead.append(head);
+    for (const cells of rows) {
+      const tr = make("tr");
+      for (const cell of cells) {
+        const td = make("td");
+        td.append(cell instanceof Node ? cell : document.createTextNode(String(cell)));
+        tr.append(td);
+      }
+      tbody.append(tr);
+    }
+    t.append(thead, tbody);
+    scroll.append(t);
+    return scroll;
+  }
+  const person = (name, email) => {
+    const cell = make("span", undefined, "readership-person");
+    cell.append(make("span", name), make("small", email || "Invitado"));
+    return cell;
+  };
+  async function personDetail(id) {
+    current = () => personDetail(id);
+    const data = await load("/api/admin/readership/users/" + encodeURIComponent(id));
+    if (!data) return;
+    const heading = make("div", undefined, "readership-detail-head");
+    heading.append(make("h3", data.user.name), make("p", (data.user.email || "Invitado") + " · " + number(data.documents.length) + " documentos", "muted"));
+    const rows = data.documents.map((d) => {
+      const link = make("a", d.title);
+      link.href = "/a/" + d.id;
+      return [link, number(d.views), number(d.days), when(d.first_seen), when(d.last_seen)];
+    });
+    body.replaceChildren(back(), heading, rows.length ? table(["Documento", "Vistas", "Visitas", "Primera vez", "Última vez"], rows) : make("p", "Sin lecturas en este período.", "muted"));
+    if (data.documents.length >= data.limit) body.append(make("p", "Mostrando los " + data.limit + " más recientes.", "muted"));
+    body.querySelector(".readership-back").focus();
+  }
+  async function documentDetail(id) {
+    current = () => documentDetail(id);
+    const data = await load("/api/admin/readership/artifacts/" + encodeURIComponent(id));
+    if (!data) return;
+    const heading = make("div", undefined, "readership-detail-head"), open = make("a", "Abrir documento");
+    open.href = "/a/" + data.artifact.id;
+    heading.append(make("h3", data.artifact.title), make("p", data.artifact.owner + " · " + number(data.visitors) + " visitantes únicos · " + number(data.views) + " vistas", "muted"), open);
+    const rows = data.readers.map((r) => [person(r.name, r.email), number(r.views), number(r.days), when(r.last_seen)]);
+    if (data.anonymous.visitors) rows.push([person("Visitantes sin cuenta", number(data.anonymous.visitors) + " navegadores"), number(data.anonymous.views), "—", "—"]);
+    body.replaceChildren(back(), heading, rows.length ? table(["Lector", "Vistas", "Visitas", "Última vez"], rows) : make("p", "Sin lecturas en este período.", "muted"));
+    if (data.reader_count > data.readers.length) body.append(make("p", "Mostrando " + data.readers.length + " de " + data.reader_count + " lectores.", "muted"));
+    body.querySelector(".readership-back").focus();
+  }
+  overview();
+  return section;
 }
 Object.assign(portal, { renderConnections, renderNotifications, renderAdmin, noticeBadge });

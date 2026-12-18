@@ -1,5 +1,5 @@
 /* Compartir y acceso: visibilidad, personas, dominios y enlace del artefacto. */
-import { $, api, copy, labels, make, portal, safe, state, toast } from "./core.js?v=590ea2f2114c";
+import { $, api, copy, labels, make, portal, safe, state, toast } from "./core.js?v=6ef2b07000cf";
 
 let sharing = null,
   grants = [],

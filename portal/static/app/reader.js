@@ -1,5 +1,5 @@
 /* Lector del artefacto: montaje por versión, superficie del marco, sincronía de la revisión y canal con el documento. */
-import { $, api, copy, labels, loginURL, make, portal, state, toast } from "./core.js?v=590ea2f2114c";
+import { $, api, copy, labels, loginURL, make, portal, state, toast } from "./core.js?v=6ef2b07000cf";
 let activityPreview = null;
 // Documents with their own design keep their whole viewport: their tools live in this strip above the frame,
 // like the header of Claude's artifacts, so nothing of Margen ever covers their navigation or content.

@@ -935,3 +935,7 @@ body[data-view="work"] :is(#context-tools, #browse-bar, .category-nav) {
 .portal-app .tabs .sidebar-facets .company-initial { margin: 0; padding: 0; width: 23px; height: 23px; background: var(--panel); }
 .portal-app .sidebar-facets button.chosen { box-shadow: inset 2px 0 var(--accent); border-radius: 4px; }
 .sidebar-no-matches { padding: 0 10px; font-size: var(--t-sm); color: var(--muted); }
+.activity-reader{display:grid;gap:1px;min-width:0}
+.activity-reader>span,.activity-reader>small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.activity-reader>small{color:var(--muted);font-size:var(--t-xs)}
+.activity-people .activity-reader>small{margin-left:0}

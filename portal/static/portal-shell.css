@@ -135,3 +135,55 @@
 .portal-app .admin-dashboard>.admin-section-heading:first-child { margin-top:0; }
 .portal-app .admin-dashboard .admin-activity>h3 { font:500 var(--t-md)/1.4 var(--sans);margin:0 0 8px; }
 @media(min-width:1280px) { .portal-app .admin-dashboard .operations-grid { grid-template-columns:repeat(4,minmax(0,1fr)); } }
+
+/* Administración · Lectura: dos rankings delgados y un detalle en tabla. */
+.portal-app .admin-readership { margin:0 0 8px; }
+.portal-app .readership-periods { display:inline-flex;gap:2px;padding:2px;border:1px solid var(--line);border-radius:8px; }
+.portal-app .readership-periods button { min-height:30px;padding:4px 12px;border:0;border-radius:6px;background:transparent;font-size:var(--t-sm);color:var(--muted); }
+.portal-app .readership-periods button[aria-pressed=true] { background:var(--wash);color:var(--ink);font-weight:500; }
+.portal-app .readership-status:empty { display:none; }
+.portal-app .readership-summary { display:flex;flex-wrap:wrap;gap:6px 20px;margin:0 0 14px;font-size:var(--t-sm);color:var(--muted); }
+.portal-app .readership-summary strong { color:var(--ink);font-weight:500;font-variant-numeric:tabular-nums; }
+.portal-app .readership-grid { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px; }
+.portal-app .readership-panel { min-width:0;padding:14px 18px 16px;border:1px solid var(--line);border-radius:10px; }
+.portal-app .readership-panel h3 { font-size:var(--t-base);font-weight:500;margin:0 0 6px; }
+.portal-app .readership-panel ol { list-style:none;margin:0;padding:0; }
+.portal-app .readership-row { display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 16px;width:100%;min-height:0;padding:10px 0 9px;border:0;border-radius:0;background:transparent;text-align:left;font-weight:400;color:var(--ink); }
+.portal-app .readership-row:hover .readership-name strong,.portal-app .readership-row:focus-visible .readership-name strong { text-decoration:underline;text-underline-offset:3px; }
+.portal-app .readership-name { display:grid;gap:2px;min-width:0; }
+.portal-app .readership-name :is(strong,small) { overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
+.portal-app .readership-name strong { font-size:var(--t-sm);font-weight:500; }
+.portal-app .readership-name small,.portal-app .readership-numbers { font-size:var(--t-xs);color:var(--muted); }
+.portal-app .readership-numbers { font-variant-numeric:tabular-nums;white-space:nowrap; }
+.portal-app .readership-bar { grid-column:1/-1;height:2px;border-radius:2px;background:linear-gradient(90deg,var(--ink) var(--share),color-mix(in srgb,var(--line) 60%,transparent) var(--share));opacity:.55; }
+.portal-app .readership-anonymous { margin:12px 0 0;padding-top:10px;border-top:1px dashed var(--line);font-size:var(--t-xs);line-height:1.6; }
+.portal-app .readership-anonymous strong { color:var(--ink);font-weight:500; }
+.portal-app .readership-note { font-size:var(--t-xs);line-height:1.6;margin:10px 0 0;max-width:90ch; }
+.portal-app .readership-back { display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:4px 10px 4px 6px;border:1px solid var(--line);border-radius:7px;background:transparent;font-size:var(--t-sm); }
+.portal-app .readership-back svg { width:16px;height:16px; }
+.portal-app .readership-detail-head { display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;margin:16px 0 10px; }
+.portal-app .readership-detail-head h3 { font-size:var(--t-md);font-weight:500;margin:0;overflow-wrap:anywhere; }
+.portal-app .readership-detail-head p { margin:0;font-size:var(--t-sm); }
+.portal-app .readership-detail-head a { font-size:var(--t-sm);margin-left:auto; }
+.portal-app .readership-table { width:100%;min-width:520px;border-collapse:collapse;font-size:var(--t-sm);text-align:left; }
+.portal-app .readership-table :is(th,td) { padding:9px 12px 9px 0;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums; }
+.portal-app .readership-table th { font-size:var(--t-xs);font-weight:500;color:var(--muted); }
+.portal-app .readership-table td:first-child { overflow-wrap:anywhere; }
+.portal-app .readership-person { display:grid;gap:1px; }
+.portal-app .readership-person small { font-size:var(--t-xs);color:var(--muted); }
+@media(max-width:900px) { .portal-app .readership-grid { grid-template-columns:1fr; } }
+@media(max-width:540px) {
+  .portal-app .readership-row { grid-template-columns:1fr; }
+  .portal-app .readership-detail-head a { margin-left:0; }
+  .portal-app .readership-table { min-width:0; }
+  .portal-app .readership-table :is(th,td) { padding-right:8px; }
+}
+
+/* Menú de la cuenta: interruptor «Ocultar mis lecturas». */
+.portal-app #profile-menu [role=menuitemcheckbox] { display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:1px 12px;width:100%;min-height:38px;padding:8px 10px;border:0;background:transparent;text-align:left;font-size:var(--t-sm);font-weight:400;color:var(--ink); }
+.portal-app #profile-menu [role=menuitemcheckbox] small { grid-column:1;font-size:var(--t-xs);color:var(--muted);line-height:1.4; }
+.portal-app #profile-menu [role=menuitemcheckbox]::after { content:'';grid-column:2;grid-row:1/span 2;width:26px;height:14px;border-radius:999px;border:1px solid var(--line);background:radial-gradient(circle at 7px 50%,var(--muted) 4px,transparent 4.5px);transition:background .15s ease; }
+.portal-app #profile-menu [role=menuitemcheckbox][aria-checked=true]::after { border-color:var(--ink);background:radial-gradient(circle at 19px 50%,var(--bg) 4px,transparent 4.5px),var(--ink); }
+.portal-app #profile-menu [role=menuitemcheckbox]:hover,.portal-app #profile-menu [role=menuitemcheckbox]:focus-visible { background:var(--wash); }
+@media(max-width:850px) { .portal-app #profile-menu [role=menuitemcheckbox] { min-height:44px; } }
+@media(prefers-reduced-motion:reduce) { .portal-app #profile-menu [role=menuitemcheckbox]::after { transition:none; } }

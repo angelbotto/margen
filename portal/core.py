@@ -94,6 +94,8 @@ class Store:
             migrate_library(db)
             from portal.reader_actions import migrate as migrate_reader_actions
             migrate_reader_actions(db)
+            from portal.readership import migrate as migrate_readership
+            migrate_readership(db)
 
     def refresh_search(self):
         with self.db() as db:
@@ -134,6 +136,8 @@ class Store:
                     db.execute('UPDATE OR IGNORE reader_preferences SET owner=? WHERE owner=?', (uid,old['id']))
                     db.execute('DELETE FROM reader_preferences WHERE owner=?', (old['id'],))
                 db.execute('UPDATE delivery_batches SET user=? WHERE user=?',(uid,old['id']))
+                from portal.readership import merge as merge_readership
+                merge_readership(db, uid, old['id'])
                 # Los duplicados se conservan con su dueño histórico; la administración los ve.
                 db.execute('UPDATE bookmarks SET owner=? WHERE owner=? AND url NOT IN (SELECT url FROM bookmarks WHERE owner=?)', (uid,old['id'],uid))
                 if db.total_changes > changed_before:

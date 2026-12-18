@@ -426,7 +426,7 @@ window.BottifactReaderWorkspace = {
           const count = value => Number.isSafeInteger(value) && value >= 0 ? value.toLocaleString("es") : "—";
           for (const [name, value, hint] of [
             ["Visitas", data.views, "Aperturas registradas"],
-            ["Visitantes únicos", data.visitors, "Estimación de Umami"],
+            ["Visitantes únicos", data.visitors, data.source === "umami" ? "Estimación de Umami" : "Cuentas y navegadores"],
             ["Participantes", data.participant_count, "Conversación visible · total"],
           ]) {
             const item = el("div"); item.append(el("dt", name), el("dd", count(value)), el("small", hint)); counts.append(item);
@@ -434,9 +434,29 @@ window.BottifactReaderWorkspace = {
           content.append(counts, el("p", `${data.since} → ${data.until} · UTC`, "activity-period"));
           content.append(el("p", data.source === "umami"
             ? "Visitas y únicos provienen de Umami, filtrados por este artefacto. Los únicos son una estimación técnica, no identidades verificadas. Actualización hasta cada cinco minutos."
-            : data.enabled ? "Visitas registradas por Margen. Los únicos no están disponibles ahora; no los calculamos a partir de las aperturas."
+            : data.enabled ? "Visitas y visitantes únicos registrados por Margen: cada cuenta cuenta una vez y, sin sesión, cada navegador."
             : "El creador tiene desactivado el registro de visitas.", "activity-explanation"));
           content.append(el("p", "Se excluyen las lecturas identificadas del creador, agentes, borradores y navegadores que solicitan no ser medidos.", "activity-explanation"));
+          if (data.owner && Array.isArray(data.readers)) {
+            const when = seconds => new Date(seconds * 1000).toLocaleDateString("es", {day: "numeric", month: "short"});
+            content.append(el("h3", "Quiénes lo leyeron"));
+            const readers = el("ul", null, "activity-people activity-readers");
+            for (const reader of data.readers) {
+              const row = el("li"), initials = reader.name.trim().split(/\s+/).slice(0, 2).map(s => [...s][0] || "").join("");
+              const avatar = el("span", initials || "?", "activity-avatar"); avatar.setAttribute("aria-hidden", "true");
+              const name = el("span", null, "activity-reader"); name.append(el("span", reader.name), el("small", reader.email || "Invitado"));
+              row.append(avatar, name, el("small", `${count(reader.views)} ${reader.views === 1 ? "vista" : "vistas"} · ${when(reader.last_seen)}`)); readers.append(row);
+            }
+            if (data.anonymous?.visitors) {
+              const row = el("li"), avatar = el("span", "·", "activity-avatar"); avatar.setAttribute("aria-hidden", "true");
+              const name = el("span", null, "activity-reader"); name.append(el("span", "Visitantes sin cuenta"), el("small", `${count(data.anonymous.visitors)} ${data.anonymous.visitors === 1 ? "navegador" : "navegadores"}`));
+              row.append(avatar, name, el("small", `${count(data.anonymous.views)} ${data.anonymous.views === 1 ? "vista" : "vistas"}`)); readers.append(row);
+            }
+            content.append(readers);
+            if (!readers.children.length) content.append(el("p", "Todavía no hay lecturas registradas en este período."));
+            if (data.reader_count > data.readers.length) content.append(el("p", `Mostrando ${data.readers.length} de ${data.reader_count} lectores.`));
+            content.append(el("p", "Sólo tú ves esta lista. Quien activa «Ocultar mis lecturas» aparece como visitante sin cuenta.", "activity-explanation"));
+          }
           content.append(el("h3", "Quiénes han comentado"));
           const people = el("ul", null, "activity-people");
           for (const person of data.participants || []) {

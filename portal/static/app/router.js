@@ -1,5 +1,5 @@
 /* Pestañas del menú, búsqueda, marco del portal (sesión, tema, diálogos) y arranque. */
-import { $, $$, K, api, copy, empty, identity, portal, safe, state, toast } from "./core.js?v=590ea2f2114c";
+import { $, $$, K, api, copy, empty, identity, portal, safe, state, toast } from "./core.js?v=6ef2b07000cf";
 
 let searchTimer = null;
 export function init() {
@@ -181,6 +181,29 @@ export function initShell() {
   );
   $$("[data-close]").forEach((b) =>
     b.addEventListener("click", () => b.closest("dialog").close()),
+  );
+  // «Ocultar mis lecturas» se consulta al abrir el menú de la cuenta, no en cada carga.
+  const hideReads = $("#hide-reads");
+  let privacy = null;
+  $("#profile-trigger").addEventListener("click", () => {
+    if (hideReads.hidden || privacy) return;
+    privacy = api("/api/me/privacy")
+      .then((r) => hideReads.setAttribute("aria-checked", String(r.hide_reads)))
+      .catch(() => (privacy = null));
+  });
+  hideReads.addEventListener(
+    "click",
+    safe(async () => {
+      const next = hideReads.getAttribute("aria-checked") !== "true";
+      hideReads.disabled = true;
+      try {
+        await api("/api/me/privacy", { method: "PUT", body: JSON.stringify({ hide_reads: next }) });
+        hideReads.setAttribute("aria-checked", String(next));
+        toast(next ? "Tus lecturas se verán como anónimas." : "Tus lecturas vuelven a mostrar tu nombre.");
+      } finally {
+        hideReads.disabled = false;
+      }
+    }),
   );
   $("#select-copy").addEventListener("click", () => {
     $("#copy-text").focus();

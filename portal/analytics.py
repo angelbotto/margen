@@ -4,7 +4,8 @@ import os
 import re
 import time
 from urllib.parse import urlsplit
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request, Response
+from portal import readership
 
 
 def configuration():
@@ -92,6 +93,7 @@ def router(ctx):
                 return {"visible": False}
             on = enabled(db, a["owner"])
             views = db.execute("SELECT coalesce(sum(views),0) FROM artifact_visits WHERE artifact=? AND day>=? AND day<=?", (aid, since, today)).fetchone()[0]
+            readers = readership.readers(db, aid, since, readership.OWNER_LIMIT)
             # Same review authorization as the reader; personal notes and draft threads never count.
             conversations = [t for t in threads(snapshot(db, a, u)["events"]) if t.get("entry_type", "comment") == "comment" and version_state(db, t["version"]) != "draft"]
             participants = {}
@@ -106,14 +108,16 @@ def router(ctx):
         start = int(datetime.strptime(since, "%Y-%m-%d").replace(tzinfo=timezone.utc).timestamp() * 1000)
         stats = reports.stats(aid, start, now * 1000) if on else None
         people = sorted(participants.values(), key=lambda p: p["name"].casefold())
+        # Only the owner sees who read; shared activity shows counts alone.
+        who_read = {k: readers[k] for k in ("readers", "reader_count", "reader_limit", "anonymous")} if owner else {}
         return {"visible": True, "shared": sharing, "owner": owner, "enabled": on,
                 "days": days, "since": since, "until": today, "timezone": "UTC",
                 "views": stats["views"] if stats else views if on else None,
-                "visitors": stats["visitors"] if stats else None,
+                "visitors": stats["visitors"] if stats else readers["visitors"] if on else None,
                 "source": "umami" if stats else "margen" if on else None,
                 "updated_at": now, "cache_seconds": 300,
                 "comments": len(conversations), "messages": messages,
-                "participant_count": len(people), "participants": people[:30], "participant_limit": 30}
+                "participant_count": len(people), "participants": people[:30], "participant_limit": 30, **who_read}
 
     @router.get("/api/artifacts/{aid}/analytics-config")
     def config(aid: str, request: Request):
@@ -126,7 +130,7 @@ def router(ctx):
             return {"enabled": on, "umami": configuration() if on else None}
 
     @router.post("/api/artifacts/{aid}/visit")
-    async def visit(aid: str, request: Request):
+    async def visit(aid: str, request: Request, response: Response):
         u = who(request)
         with store.db() as db:
             a = artifact_for(db, aid, u)
@@ -137,7 +141,7 @@ def router(ctx):
                 or request.headers.get("sec-gpc") == "1"
             ):
                 return {"recorded": False}
-            # Counts are page opens, never unique people. The browser sends once per load.
+            # artifact_visits counts page opens; artifact_views keeps who read. The browser sends once per load.
             day = time.strftime("%Y-%m-%d", time.gmtime())
             db.execute(
                 "INSERT INTO artifact_visits VALUES(?,?,1) ON CONFLICT(artifact,day) DO UPDATE SET views=views+1",
@@ -147,6 +151,8 @@ def router(ctx):
                 "DELETE FROM artifact_visits WHERE day<?",
                 (time.strftime("%Y-%m-%d", time.gmtime(time.time() - 365 * 86400)),),
             )
+            issued = readership.record(db, aid, u, request)
+        readership.remember(response, issued)
         return {"recorded": True}
 
     @router.get("/api/creator/analytics")
