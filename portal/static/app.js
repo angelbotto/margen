@@ -8,7 +8,7 @@ import * as artifact from "./app/artifact.js?v=6f66ca3daa35";
 import * as share from "./app/share.js?v=d8aa7ad56387";
 import * as comments from "./app/comments.js?v=3f5cc7cd4ac7";
 import * as workbench from "./app/workbench.js?v=276fbb6c5285";
-import * as reader from "./app/reader.js?v=bed96b1c2e0c";
+import * as reader from "./app/reader.js?v=bf4fb0dc85be";
 import "./app/admin.js?v=2f936c614220";
 
 // Mismo orden de arranque que el script único anterior: escuchas y nodos se crean en esta secuencia.
