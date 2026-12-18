@@ -30,12 +30,12 @@ The catalog prints a compact index unless an ID is selected. Search matches Engl
 
 1. Run `python3 scripts/publish.py status` when a connection exists. Verify the intended account; each teammate uses their own token (`connect --email THEIR_EMAIL`). Never infer the intended person from credentials. `publish_on_create` authorizes private publication of new artifacts unless the user requests local work. Preserve the configured server; report failed publication rather than choosing another host.
 2. Before writing, fetch the approved voice rules for the project: `python3 scripts/publish.py continuity --space PROJECT` (installed CLI: `margen continuity --space PROJECT`). Apply every line under "Reglas de voz aprobadas"; they are the user's approved preferences and override stylistic defaults, never the evidence. No connection means no rules: say so instead of guessing them.
-3. Resolve [project identity](docs/project-identity.md) from `.margen.json` or an explicit project root. Theme, light/dark/system mode, typography and company identity are independent. For company branding, consult [brands](docs/brands.md); do not infer ownership from prose. When the person wants their own touch (palette, fonts, radius, density, logo), create it in their project with `margen marca nueva --nombre X --logo logo.svg --colores "#acento,#secundario,#oscuro"` (AA contrast is checked) or a `look` in `.margen.json` / the document config; never edit `brands.json` or theme families for it. The artifact carries the look with it.
+3. Resolve [project identity](docs/project-identity.md) from `.margen.json` or an explicit project root. Choose a [starting style](docs/estilos.md) by audience and brand: `producto` by default (neutral, like a tool), `tecnica` for engineering and metrics, `calida` for customers and launches, `editorial` for long essays and memos; a project's `"estilo"` wins over your guess. A revision keeps the artifact's existing style (no `margen-estilo` meta means `editorial`); the author's own HTML design gets none. Theme, light/dark/system mode, typography and company identity are independent. For company branding, consult [brands](docs/brands.md); do not infer ownership from prose. When the person wants their own touch (palette, fonts, radius, density, logo), create it in their project with `margen marca nueva --nombre X --logo logo.svg --colores "#acento,#secundario,#oscuro"` (AA contrast is checked) or a `look` in `.margen.json` / the document config; never edit `brands.json` or theme families for it. The artifact carries the look with it.
 4. Write semantic source HTML with stable section IDs. For a developed report, plan the decision → evidence → interpretation → uncertainty → action reading path before choosing components. Preserve requested depth: an overview must link to substantive detail, not replace it. Use wide comparisons for a few definitions, `data-explorer` for record investigation, and charts only when sourced values support them. Long narrative table cells require normal density and deliberate widths. Follow [report composition](docs/composition.md); neither a wall of prose nor an arbitrary component quota satisfies a rich brief.
 5. Use the canonical generator and validator:
 
 ```bash
-python3 scripts/create_artifact.py --content /path/content.html --title 'Document title' --document-id stable-id --theme linear --mode light --typography sobrio --output /path/artifact.html
+python3 scripts/create_artifact.py --content /path/content.html --title 'Document title' --document-id stable-id --estilo producto --output /path/artifact.html
 python3 scripts/validate_artifact.py /path/artifact.html
 ```
 
@@ -61,7 +61,7 @@ Resolve the intended author, audience and purpose from the brief; follow their a
 | Task | Reference |
 | --- | --- |
 | Rich tables, mobile, nested content | [Rich tables](docs/rich-tables.md), [mobile rules](docs/mobile-and-tables.md) |
-| Themes, typography, company assets | [Themes](docs/themes.md), [brands](docs/brands.md) |
+| Starting styles, themes, typography, company assets | [Starting styles](docs/estilos.md), [themes](docs/themes.md), [brands](docs/brands.md) |
 | Comments, private notes, reader actions | [Reader controls](docs/reader-controls.md), [collaboration](docs/collaboration.md) |
 | Share with a team | [Domain sharing](docs/domain-sharing.md), [team trial](docs/team-trial.md) |
 | Library, sidebar, search or Obsidian-like graph | [Workspace](docs/workspace-experience.md), [graphs](docs/graphs.md) |
