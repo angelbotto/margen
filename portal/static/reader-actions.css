@@ -55,7 +55,7 @@ body.reading #reader.reader-host-chrome #artifact-frame{margin-top:44px;height:c
 .reader-strip .reader-actions-dock{gap:2px}
 .reader-strip .reader-action-count{right:-2px;top:-2px;background:var(--mg-ui-ink);color:var(--mg-ui-bg)}
 .reader-strip-count{position:absolute;top:4px;right:4px;width:7px;height:7px;border-radius:50%;background:var(--mg-ui-marker);box-shadow:0 0 0 2px var(--mg-ui-bg)}
-.reader-strip-count[hidden]{display:none}
+.reader-strip-count[hidden],.reader-strip-edit[hidden]{display:none}
 .reader-strip-menu{position:fixed;top:48px;z-index:7;box-sizing:border-box;width:min(260px,calc(100vw - 16px));padding:6px;border:1px solid var(--mg-ui-line);border-radius:12px;background:var(--mg-ui-bg);color:var(--mg-ui-ink);box-shadow:0 4px 12px color-mix(in srgb,var(--mg-ui-shadow) 4%,transparent),0 16px 48px color-mix(in srgb,var(--mg-ui-shadow) 12%,transparent)}
 .reader-strip-menu[hidden]{display:none}
 .reader-strip-item{display:flex;align-items:center;gap:10px;width:100%;min-height:34px;padding:7px 10px;border:0;border-radius:7px;background:transparent;color:inherit;font:400 var(--t-base)/1.35 var(--mg-ui-sans);text-align:left;white-space:nowrap;box-shadow:none;cursor:pointer}

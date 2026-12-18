@@ -39,14 +39,13 @@ function stripItems(name) {
       "separator",
       { label: "Preparar contexto para IA", icon: "copy", title: "Selecciona hilos y copia un prompt con sus fuentes",
         disabled: !!review && !review.verified, run: host("bundle") },
+      reader.editing && { label: "Historial de cambios", icon: "clock", run: host("history") },
     ].filter(Boolean);
   const stats = reader.activity;
   return [
     { label: "Enlace y acceso", icon: "link", title: "Copia el enlace o elige quién puede entrar", run: host("share") },
     (reader.manage || stats?.visible) && { label: Number.isSafeInteger(stats?.views) ? `Actividad · ${stats.views.toLocaleString("es")} visitas` : "Actividad del artefacto", icon: "chart", run: host("activity") },
     reader.manage && { label: "Gestionar artefacto", icon: "settings", title: "Versiones y datos del documento", run: host("manage") },
-    reader.editing && { label: "Editar contenido", icon: "edit", run: host("edit") },
-    reader.editing && { label: "Historial de cambios", icon: "clock", run: host("history") },
     { label: "Referencias y conexiones", icon: "graph", run: host("related") },
   ].filter(Boolean);
 }
@@ -98,6 +97,8 @@ function setupStrip() {
   root.addEventListener("click", (event) => {
     const button = event.target.closest("[data-strip-menu]");
     if (button) openStripMenu(button);
+    if (event.target.closest(".reader-strip-edit"))
+      portal.readerWorkspace.handle("action", { name: "edit" }).catch((error) => toast(error.message || "No se completó la acción."));
   });
   root.addEventListener("keydown", (event) => {
     const menu = root.querySelector(".reader-strip-menu");
@@ -129,6 +130,7 @@ function paintStrip() {
   const count = strip.querySelector(".reader-strip-count"),
     more = strip.querySelector("[data-strip-menu=more]");
   count.hidden = !open;
+  strip.querySelector(".reader-strip-edit").hidden = !state.review?.reader?.editing;
   const label = open ? "Más opciones · " + open + (open === 1 ? " comentario abierto" : " comentarios abiertos") : "Más opciones";
   more.setAttribute("aria-label", label);
   more.title = label;
