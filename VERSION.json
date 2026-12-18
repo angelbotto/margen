@@ -4,6 +4,8 @@
   "componentes": 98,
   "temas": [
     "editorial",
+    "producto",
+    "calida",
     "sea",
     "oliva",
     "arcilla",
@@ -31,7 +33,7 @@
     "dark",
     "system"
   ],
-  "paletas": 32,
+  "paletas": 36,
   "nombre": "Margen",
   "skill": "margen",
   "compatibility": {

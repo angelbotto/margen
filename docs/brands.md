@@ -1,6 +1,6 @@
 # Liftit, Tikin and Catabum
 
-Brand assets and provenance are recorded in [brands.json](../packages/core/brands/brands.json). Use the embedded authorized logo rather than reconstructing a wordmark with a similar font. Brand identity and reader palette are related but separate choices.
+Brand assets and provenance are recorded in [brands.json](../packages/core/brands/brands.json). Use the embedded authorized logo rather than reconstructing a wordmark with a similar font. Brand identity and reader palette are related but separate choices. A [starting style](estilos.md) adds shape and type on top: a brand keeps its palette and logo in any of them.
 
 - **Liftit:** logistics identity from the documented frontend sources, including LMS Ribbon/Bay and coral tokens. Route and fleet examples are illustrative unless connected to an actual feed.
 - **Tikin:** white, black and red, explicitly confirmed by the owner. Do not use the lime/lavender palette from an unrelated repository. Its logo must remain legible in both light and dark modes.

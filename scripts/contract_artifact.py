@@ -6,7 +6,7 @@ import datetime,hashlib,json,re
 from urllib.parse import urlsplit
 ROOT=Path(__file__).resolve().parents[1]
 VERSION='4'
-from themes import THEMES,FAMILIES,MODES,normalize
+from themes import THEMES,FAMILIES,MODES,ESTILOS,DEFAULT_ESTILO,normalize
 from brands import BRANDS,identity,logo
 from identity import mark as margen_mark, favicon as margen_favicon
 from project_profile import FORMATS, company_logo
@@ -122,9 +122,19 @@ def footer_markup(options,reactions):
  if options['links']:author+='<nav class="pie-enlaces" aria-label="'+escape('Enlaces de '+options['author'] if options['author'] else 'Enlaces del documento',quote=True)+'">'+''.join('<span class="pie-enlace"><a href="'+escape(href,quote=True)+'" rel="noopener noreferrer">'+escape(label)+'</a>'+(' <span class="pie-detalle">'+escape(detail)+'</span>' if detail else '')+'</span>' for label,href,detail in options['links'])+'</nav>'
  return '<footer class="pie pie-documento">'+('<div class="pie-autoria">'+author+'</div>' if author else '')+extra+('<p class="pie-plataforma">Hecho con Margen</p>' if options['platform'] else '')+'</footer>'
 
-def build(title,pages,description='',brand='Margen',theme=None,style=None,document_id=None,mode=None,marca=None,project=None,format=None,theme_policy=None,date=None,footer=None,reactions=False,look=None):
+def build(title,pages,description='',brand='Margen',theme=None,style=None,document_id=None,mode=None,marca=None,project=None,format=None,theme_policy=None,date=None,footer=None,reactions=False,look=None,estilo=None):
  look_spec,look_blobs=look or ({},{})
  if theme is None and look_spec.get('base'):theme=look_spec['base']
+ # A starting style only fills what the author left open: explicit theme, typography, mode and look win.
+ # Without one the document declares nothing and keeps the editorial base (docs/estilos.md).
+ if estilo is not None:
+  if estilo not in ESTILOS:raise ValueError('Estilo desconocido: '+str(estilo)+'. Usa '+', '.join(ESTILOS)+'.')
+  preset=ESTILOS[estilo]
+  if theme is None:theme=preset['tema']
+  if style is None:style=preset['tipografia']
+  if mode is None and preset['modo']:
+   mode=preset['modo']
+   if theme_policy is None:theme_policy='project'
  if document_id is not None and (not isinstance(document_id,str) or not re.fullmatch(r'[a-zA-Z0-9_-]{1,120}',document_id)):raise ValueError('documento_id: 1–120 letras, números, guiones o subrayados.')
  if theme is not None or mode is not None:theme,mode=normalize(theme,mode)
  project=project or {};company=project.get('company',{});project_info=project.get('project',{})
@@ -177,7 +187,7 @@ def build(title,pages,description='',brand='Margen',theme=None,style=None,docume
  result='<title>'+escape(title)+'</title>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<meta name="nota-tikin-version" content="'+VERSION+'">\n'
  result+=margen_favicon()+'\n'
  result+='<meta name="nota-documento" content="'+(document_id or 'nota-'+hashlib.sha256(title.encode()).hexdigest()[:24])+'">\n'
- for name,value in [('nota-tema-inicial',theme),('nota-modo-inicial',mode),('nota-estilo-inicial',style),('margen-format',format),('margen-project-id',project_info.get('id')),('margen-project-name',project_info.get('name')),('margen-company',brand if brand!='Margen' else None),('margen-brand',brand_id),('margen-theme-policy',theme_policy)]:
+ for name,value in [('margen-estilo',estilo),('nota-tema-inicial',theme),('nota-modo-inicial',mode),('nota-estilo-inicial',style),('margen-format',format),('margen-project-id',project_info.get('id')),('margen-project-name',project_info.get('name')),('margen-company',brand if brand!='Margen' else None),('margen-brand',brand_id),('margen-theme-policy',theme_policy)]:
   if value is not None:result+='<meta name="'+name+'" content="'+escape(str(value),quote=True)+'">\n'
  for file in files[:2]:result+='<style data-nota-fuente="'+file+'">\n'+(ROOT/file).read_text()+'\n</style>\n'
  look_style,look_data=looks.markup(look_spec,look_blobs,brand if brand!='Margen' else None) if look_spec else ('','')
@@ -249,7 +259,7 @@ def validate(html):
  def classes(cls):return [n for n in nodes if cls in n.classes]
  require(html.startswith('<title>') and '<meta charset="utf-8">' in html[:1024],'Faltan título o charset temprano.')
  require(not any(n.tag in {'html','head','body','iframe'} for n in nodes),'El artefacto debe ser un fragmento sin iframe.')
- for name,allowed in [('margen-format',FORMATS),('margen-theme-policy',('project','reader')),('nota-tema-inicial',FAMILIES),('nota-modo-inicial',MODES),('nota-estilo-inicial',STYLES)]:
+ for name,allowed in [('margen-format',FORMATS),('margen-theme-policy',('project','reader')),('nota-tema-inicial',FAMILIES),('nota-modo-inicial',MODES),('nota-estilo-inicial',STYLES),('margen-estilo',tuple(ESTILOS))]:
   settings=[n for n in nodes if n.tag=='meta' and n.attrs.get('name')==name]
   require(len(settings)<=1 and all(n.attrs.get('content') in allowed for n in settings),'Preferencia inicial inválida: '+name)
  ids=[n.attrs['id'] for n in nodes if n.attrs.get('id')];require(len(ids)==len(set(ids)),'Hay IDs duplicados.')

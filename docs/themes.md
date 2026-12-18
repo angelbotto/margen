@@ -2,11 +2,13 @@
 
 Appearance has independent family, light/dark/system mode and typography choices. Changing family preserves the selected mode; device changes affect only system mode. The compact browser offers search, category filtering, favorites and a scrollable list of previews. Sound controls stay in their own tab.
 
-There are 16 families and 32 palettes. Preview swatches follow the effective mode. Linear is one family, not separate light/dark entries.
+There are 18 families and 36 palettes. Preview swatches follow the effective mode. Linear is one family, not separate light/dark entries.
 
 | Family ID | Modes |
 | --- | --- |
 | `editorial` | Light, dark, system |
+| `producto` | Light, dark, system |
+| `calida` | Light, dark, system |
 | `sea` | Light, dark, system |
 | `olive` | Light, dark, system |
 | `clay` | Light, dark, system |

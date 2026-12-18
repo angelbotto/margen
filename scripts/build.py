@@ -41,6 +41,8 @@ blocks = [
     ("TABLE CONTENT", (ROOT/'packages/core/styles/table-content.css').read_text()),
     ("CHART CORE", (ROOT/'packages/core/styles/chart-core.css').read_text()),
     ("EMBEDS", (ROOT/'packages/core/styles/embeds.css').read_text()),
+    # Last, so a starting style refines the base; scoped by data-margen-estilo (docs/estilos.md).
+    ("ESTILOS", (ROOT/'packages/core/styles/estilos.css').read_text()),
 ]
 for name, content in blocks:
     css = re.sub(r'\n*'+re.escape('/* '+name+' START */')+r'.*?'+re.escape('/* '+name+' END */')+r'\n*', '\n\n', css, flags=re.S)
@@ -52,6 +54,8 @@ if (ROOT/'portal/static').is_dir():
     (ROOT/'portal/static/tokens.css').write_text(tokens_css)
     # Hosted documents published before the shared tokens still get the semantic layer.
     (ROOT/'portal/static/review-additions.css').write_text(shared_tokens + "\n" + review_css + "\n" + flow_css)
+    # The portal ships portal/ only; uploads read the starting styles from here (portal/estilos.py).
+    (ROOT/'portal/static/estilos.json').write_text((ROOT/'packages/core/themes/estilos.json').read_text())
     (ROOT/'portal/static/editorial-reference.css').write_text((ROOT/'packages/core/styles/editorial-reference.css').read_text())
     (ROOT/'portal/static/editorial-code.js').write_text((ROOT/'packages/core/components/code.js').read_text())
     (ROOT/'portal/static/editorial-pieces.js').write_text((ROOT/'packages/core/components/editorial-pieces.js').read_text())

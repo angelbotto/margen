@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "predeterminado": "producto",
+  "estilos": [
+    {
+      "id": "producto",
+      "nombre": "Producto",
+      "descripcion": "Sobria y neutra, como una herramienta",
+      "para": "Informes, propuestas y documentación",
+      "tema": "producto",
+      "tipografia": "sobrio",
+      "modo": null
+    },
+    {
+      "id": "tecnica",
+      "nombre": "Técnica oscura",
+      "descripcion": "Mono, oscura, paleta Duotone Dark Sea",
+      "para": "Ingeniería, métricas y arquitectura",
+      "tema": "sea",
+      "tipografia": "sobrio",
+      "modo": "dark"
+    },
+    {
+      "id": "calida",
+      "nombre": "Cálida de marca",
+      "descripcion": "Redondeada, con color y cercana",
+      "para": "Clientes, lanzamientos y decks",
+      "tema": "calida",
+      "tipografia": "sobrio",
+      "modo": null
+    },
+    {
+      "id": "editorial",
+      "nombre": "Editorial refinada",
+      "descripcion": "Serif, papel cálido y ritmo de lectura larga",
+      "para": "Ensayos y memos largos",
+      "tema": "editorial",
+      "tipografia": "editorial",
+      "modo": null
+    }
+  ]
+}

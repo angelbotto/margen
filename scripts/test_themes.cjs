@@ -4,11 +4,11 @@ const registry=JSON.parse(fs.readFileSync('packages/core/themes/themes.json','ut
 const source=fs.readFileSync('packages/core/components/reader.js','utf8').split('  // Variante optativa:')[0]+'})();';
 let assertions=0;
 function equal(actual,expected){assert.deepEqual(actual,expected);assertions++;}
-function load({initial,mode,style,policy,dark=false,stored={},blocked=false}={}){
+function load({initial,mode,style,policy,estilo,dark=false,stored={},blocked=false}={}){
  const values=new Map(Object.entries(stored)),dataset={},listeners={},changes=[];
  const media={matches:dark,addEventListener:(name,fn)=>listeners.media=fn};
  const doc={documentElement:{dataset},querySelectorAll:()=>[],querySelector:selector=>{
-  const value=selector.includes('theme-policy')?policy:selector.includes('nota-tema-inicial')?initial:selector.includes('nota-modo-inicial')?mode:style;return value?{content:value}:null;
+  const value=selector.includes('margen-estilo')?estilo:selector.includes('theme-policy')?policy:selector.includes('nota-tema-inicial')?initial:selector.includes('nota-modo-inicial')?mode:style;return value?{content:value}:null;
  },addEventListener:(name,fn)=>listeners[name]=fn,dispatchEvent:event=>changes.push(event.detail)};
  const storage={getItem:key=>{if(blocked)throw Error('blocked');return values.get(key)||null},setItem:(key,value)=>{if(blocked)throw Error('blocked');values.set(key,value)}};
  const context={document:doc,window:{},localStorage:storage,matchMedia:()=>media,location:{pathname:'/fixture.html'},CustomEvent:class{constructor(name,props){Object.assign(this,{name},props)}}};
@@ -39,6 +39,12 @@ equal([...load({initial:'liftit',mode:'dark'}).values.keys()],[]);
 const project=load({initial:'tikin',mode:'light',policy:'project',stored:{'nota-apariencia-v2':'{"family":"sea","mode":"dark"}'}});
 equal(project.dataset.theme,'tikin-light');project.api.set({family:'github'});equal(project.values.get('nota-apariencia-v2'),'{"family":"sea","mode":"dark"}');
 const corrupt=load({stored:{'nota-apariencia-v2':'broken'}});equal(corrupt.dataset.themeFamily,'editorial');
+// Starting styles: the declared one marks the root; none (every older document) leaves the editorial base.
+equal(load({initial:'producto',estilo:'producto'}).dataset.margenEstilo,'producto');
+equal(load({initial:'sea',mode:'dark',policy:'project',estilo:'tecnica'}).dataset.theme,'sea');
+equal(load({initial:'editorial'}).dataset.margenEstilo,undefined);
+equal(load({estilo:'inventado'}).dataset.margenEstilo,undefined);
+equal(registry.familias.filter(f=>['producto','calida'].includes(f.id)).length,2);
 // Kaira is a color family, not a brand asset or a typography override.
 const kaira=registry.familias.find(family=>family.id==='kaira');
 assert.ok(kaira,'Kaira must be registered with complete light and dark palettes');assertions++;
@@ -49,10 +55,10 @@ function luminance(hex){
   .reduce((sum,value,index)=>sum+value*[.2126,.7152,.0722][index],0);
 }
 function contrast(a,b){const x=luminance(a),y=luminance(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05);}
-for(const mode of ['light','dark']){
- const palette=kaira[mode];
- const rule=css.match(new RegExp(`:root\\[data-theme="kaira-${mode}"\\] \\{([^}]+)\\}`));
- assert.ok(rule,`Missing generated Kaira ${mode} CSS`);assertions++;
+for(const family of ['kaira','producto','calida'].map(id=>registry.familias.find(f=>f.id===id)))for(const mode of ['light','dark']){
+ const palette=family[mode];
+ const rule=css.match(new RegExp(`:root\\[data-theme="${family.id}-${mode}"\\] \\{([^}]+)\\}`));
+ assert.ok(rule,`Missing generated ${family.id} ${mode} CSS`);assertions++;
  const generated=Object.fromEntries([...rule[1].matchAll(/--([\w-]+):\s*([^;]+);/g)].map(match=>[match[1],match[2]]));
  for(const key of ['papel','panel','panel-2','tinta','tinta-2','tinta-3','naranja','verde','rojo','azul']){
   assert.match(palette[key],/^#[\da-f]{6}$/i);assertions++;
@@ -60,14 +66,14 @@ for(const mode of ['light','dark']){
  }
  for(const ink of ['tinta','tinta-2','tinta-3','naranja','verde','rojo','azul'])for(const bg of ['papel','panel','panel-2']){
   const ratio=contrast(palette[ink],palette[bg]);
-  assert.ok(ratio>=4.5,`Kaira ${mode}: ${ink}/${bg} contrast ${ratio} < 4.5`);assertions++;
+  assert.ok(ratio>=4.5,`${family.id} ${mode}: ${ink}/${bg} contrast ${ratio} < 4.5`);assertions++;
  }
  for(let level=0;level<=4;level++){
-  assert.ok(contrast(generated['calor-tinta'],generated[`calor-${level}`])>=4.5,`Kaira ${mode}: heatmap ${level}`);assertions++;
+  assert.ok(contrast(generated['calor-tinta'],generated[`calor-${level}`])>=4.5,`${family.id} ${mode}: heatmap ${level}`);assertions++;
  }
  for(const bg of ['naranja-suave','tabla-total','tabla-elegida']){
   const resolved=generated[bg].replace(/^var\(--([\w-]+)\)$/,(_,key)=>generated[key]);
-  assert.ok(contrast(palette.tinta,resolved)>=4.5,`Kaira ${mode}: selected/table text on ${bg}`);assertions++;
+  assert.ok(contrast(palette.tinta,resolved)>=4.5,`${family.id} ${mode}: selected/table text on ${bg}`);assertions++;
  }
  // The author's mode only wins over the system with themePolicy: project.
  const initial=load({initial:'kaira',mode,policy:'project',dark:mode!=='dark'});
@@ -80,4 +86,4 @@ for(const mode of ['light','dark']){
  const restored=load({initial:'editorial',mode:'system',stored:Object.fromEntries(chosen.values)});
  equal(restored.dataset.theme,`kaira-${mode}`);
 }
-console.log(`${assertions} comprobaciones: ${registry.familias.length} familias, modos independientes, cambio del SO, persistencia, alias, almacenamiento bloqueado y contraste Kaira AA.`);
+console.log(`${assertions} comprobaciones: ${registry.familias.length} familias, modos independientes, cambio del SO, persistencia, alias, almacenamiento bloqueado y contraste AA de Kaira, Producto y Cálida.`);

@@ -1,0 +1,32 @@
+{
+  "id": "calida",
+  "nombre": "Cálida",
+  "grupo": "producto",
+  "descripcion": "Crema · coral",
+  "light": {
+    "papel": "#fff7ef",
+    "panel": "#fdeee2",
+    "panel-2": "#f8e3d2",
+    "tinta": "#2b1d16",
+    "tinta-2": "#5e4639",
+    "tinta-3": "#6c5345",
+    "naranja": "#b13d18",
+    "verde": "#2b7444",
+    "rojo": "#a32a2a",
+    "azul": "#2f5c98",
+    "marca-acento": "#e2542c"
+  },
+  "dark": {
+    "papel": "#211814",
+    "panel": "#2a1f1a",
+    "panel-2": "#342720",
+    "tinta": "#fbede2",
+    "tinta-2": "#dcc4b4",
+    "tinta-3": "#c4a796",
+    "naranja": "#ff8a5f",
+    "verde": "#6bd093",
+    "rojo": "#ff9a8a",
+    "azul": "#93bcf0",
+    "marca-acento": "#ff7a4f"
+  }
+}

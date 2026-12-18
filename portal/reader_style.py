@@ -242,7 +242,7 @@ def _initial_metas(content):
         def handle_starttag(self, tag, attrs):
             if tag == 'meta':
                 a = dict(attrs)
-                if a.get('name') in ('nota-modo-inicial', 'nota-tema-inicial', 'nota-estilo-inicial'):
+                if a.get('name') in ('nota-modo-inicial', 'nota-tema-inicial', 'nota-estilo-inicial', 'margen-estilo'):
                     self.values.setdefault(a['name'], a.get('content') or '')
 
     parser = Metas()
@@ -260,31 +260,38 @@ REGISTRY = '/* REGISTRO TEMAS */ const themeRegistry = '
 
 
 def with_initial_theme(content):
-    """Paint a declared light or dark palette from the first frame.
+    """Paint a declared light or dark palette, and the declared starting style, from the first frame.
 
-    The value comes from the document's own embedded theme registry, the same one reader.js
-    applies at the end of the body; system mode, unknown families and existing data-theme stay as they are.
+    The values come from the document's own embedded theme registry, the same one reader.js
+    applies at the end of the body; system mode, unknown families or styles and existing data-theme stay as they are.
     """
     metas = _initial_metas(content)
-    mode, family = metas.get('nota-modo-inicial'), metas.get('nota-tema-inicial')
+    mode, family, estilo = metas.get('nota-modo-inicial'), metas.get('nota-tema-inicial'), metas.get('margen-estilo')
     at = content.find(REGISTRY)
-    if mode not in ('light', 'dark') or not family or at < 0:
+    if at < 0 or not (mode in ('light', 'dark') and family or estilo):
         return content
     try:
         registry = json.JSONDecoder().raw_decode(content, at + len(REGISTRY))[0]
-        palette = next(f for f in registry['familias'] if f.get('id') == family)[mode]
-    except (ValueError, KeyError, TypeError, StopIteration):
+    except ValueError:
         return content
-    if not isinstance(palette, str) or not re.fullmatch(r'[a-z0-9-]{1,40}', palette):
-        return content
+    attrs = ''
+    if mode in ('light', 'dark') and family:
+        try:
+            palette = next(f for f in registry['familias'] if f.get('id') == family)[mode]
+        except (KeyError, TypeError, StopIteration):
+            palette = None
+        if isinstance(palette, str) and re.fullmatch(r'[a-z0-9-]{1,40}', palette):
+            attrs += ' data-theme="' + palette + '"'
+    if isinstance(registry, dict) and estilo in (registry.get('estilos') or []) and re.fullmatch(r'[a-z]{1,20}', estilo):
+        attrs += ' data-margen-estilo="' + estilo + '"'
     root = _root_markup(content)
-    if root['themed']:
+    if not attrs or root['themed']:
         return content
     if root['html'] is not None:
         position = root['html'] + 5
-        return content[:position] + ' data-theme="' + palette + '"' + content[position:]
+        return content[:position] + attrs + content[position:]
     position = root['doctype'] if root['doctype'] is not None else root['bom']
-    return content[:position] + '<html data-theme="' + palette + '">' + content[position:]
+    return content[:position] + '<html' + attrs + '>' + content[position:]
 
 
 LITERAL = {'script', 'style', 'textarea', 'title', 'xmp', 'iframe', 'noembed', 'noframes', 'plaintext'}

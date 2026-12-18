@@ -10,6 +10,11 @@ FAMILIES=tuple(f['id'] for f in DATA['familias'])
 MODES=tuple(DATA['modos'])
 ALIASES=DATA['alias_anteriores']
 THEMES=tuple(dict.fromkeys([*FAMILIES,*ALIASES]))
+# Starting styles (docs/estilos.md): a palette family, a typography and shape rules scoped by data-margen-estilo.
+ESTILOS_DATA=json.loads((ROOT/'packages/core/themes/estilos.json').read_text())
+ESTILOS={e['id']:e for e in ESTILOS_DATA['estilos']}
+DEFAULT_ESTILO=ESTILOS_DATA['predeterminado']
+assert DEFAULT_ESTILO in ESTILOS and all(e['tema'] in FAMILIES and e['modo'] in (None,*MODES) for e in ESTILOS.values())
 MARK='/* GENERATED THEMES — scripts/themes.py; edit packages/core/themes/families/. */'
 def normalize(theme=None,mode=None):
  if theme is not None and theme not in THEMES:raise ValueError('Tema desconocido: '+str(theme))
@@ -51,7 +56,7 @@ def original(css,id):
 def generate():
  (ROOT/'packages/core/themes/themes.json').write_text(json.dumps(DATA,ensure_ascii=False,indent=2)+'\n')
  css=(ROOT/'packages/core/styles/artifact.css').read_text().split(MARK)[0].rstrip()+'\n'
- out=[MARK];runtime={'familias':[],'aliases':ALIASES}
+ out=[MARK];runtime={'familias':[],'aliases':ALIASES,'estilos':list(ESTILOS)}
  for f in DATA['familias']:
   item={k:f[k] for k in ['id','nombre','grupo','descripcion']}
   for mode in ['light','dark']:

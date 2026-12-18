@@ -29,6 +29,36 @@ class ProjectTests(unittest.TestCase):
                 (root/'logo.svg').write_text(svg)
                 with self.assertRaises(ValueError):company_logo(company,root)
             with self.assertRaises(ValueError):company_logo({'name':'No','logo':{'light':'../outside.svg'}},root)
+    def test_starting_style_default_profile_and_kept_look(self):
+        """Producto by default; .margen.json "estilo"; a regenerated older artifact keeps the editorial base."""
+        def meta(html,name):
+            import re
+            found=re.search(r'<meta name="'+name+r'" content="([^"]*)">',html);return found[1] if found else None
+        def run(root,*extra,out='out.html'):
+            subprocess.run(['python3',str(ROOT/'scripts/create_artifact.py'),'--content',str(root/'c.html'),'--title','Informe','--output',str(root/out),*extra],check=True,capture_output=True,text=True)
+            html=(root/out).read_text();self.assertEqual(validate(html),[]);return html
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);(root/'.git').mkdir();(root/'c.html').write_text('<h2 id="a">Uno</h2><p>Texto.</p>')
+            html=run(root)
+            self.assertEqual([meta(html,n) for n in ('margen-estilo','nota-tema-inicial','nota-estilo-inicial')],['producto','producto','sobrio'])
+            html=run(root,'--estilo','tecnica','--theme','linear',out='t.html')
+            self.assertEqual([meta(html,n) for n in ('margen-estilo','nota-tema-inicial','nota-modo-inicial','margen-theme-policy')],['tecnica','linear','dark','project'])
+            html=run(root,'--estilo','tecnico',out='legacy.html')
+            self.assertEqual([meta(html,n) for n in ('margen-estilo','nota-estilo-inicial')],['producto','tecnico'])
+            (root/'.margen.json').write_text(json.dumps({'version':1,'estilo':'calida'}))
+            self.assertEqual(meta(run(root,out='p.html'),'margen-estilo'),'calida')
+            (root/'.margen.json').unlink()
+            old=build('Informe',[{'id':'contenido','titulo':'Informe','html':'<h2 id="a">Uno</h2>'}])
+            self.assertIsNone(meta(old,'margen-estilo'))
+            (root/'old.html').write_text(old)
+            self.assertIsNone(meta(run(root,out='old.html'),'margen-estilo'))
+            (root/'kept.html').write_text(build('Informe',[{'id':'contenido','titulo':'Informe','html':'<h2 id="a">Uno</h2>'}],estilo='tecnica'))
+            self.assertEqual(meta(run(root,out='kept.html'),'margen-estilo'),'tecnica')
+            self.assertEqual(meta(run(root,'--estilo','producto',out='old.html'),'margen-estilo'),'producto')
+        with self.assertRaises(ValueError):validate_profile({'version':1,'estilo':'neon'})
+        bad=build('X',[{'id':'contenido','titulo':'X','html':'<p>x</p>'}],estilo='producto').replace('<meta name="margen-estilo" content="producto">','<meta name="margen-estilo" content="neon">')
+        self.assertNotEqual(validate(bad),[])
+        with self.assertRaises(ValueError):build('X',[{'id':'contenido','titulo':'X','html':'<p>x</p>'}],estilo='neon')
     def test_english_config_profile_precedence_and_identity(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp);(root/'intro.html').write_text('<section id="point"><h2>Evidence</h2><p>Pending decision.</p></section>')

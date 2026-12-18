@@ -13,6 +13,7 @@ Without a profile, an exact GitHub `origin` organization can identify an existin
   "version": 1,
   "project": {"id": "delivery-experience", "name": "Delivery experience"},
   "company": {"brand": "liftit"},
+  "estilo": "producto",
   "preferences": {
     "theme": "liftit",
     "mode": "system",
@@ -23,7 +24,7 @@ Without a profile, an exact GitHub `origin` organization can identify an existin
 }
 ```
 
-Explicit CLI appearance/format flags take precedence over document configuration, then profile preferences, then defaults. Registered companies default to their corporate family, system mode and `sobrio` typography. `--brand margen` keeps the compact Margen identity even when using a corporate palette; `--brand bottifact` remains a compatibility alias.
+`estilo` is the project's [starting style](estilos.md) (`producto`, `tecnica`, `calida` or `editorial`; default `producto`). Its theme and typography are only defaults: `preferences` and explicit flags override them. Explicit CLI appearance/format flags take precedence over document configuration, then profile preferences, then defaults. Registered companies default to their corporate family, system mode and `sobrio` typography. `--brand margen` keeps the compact Margen identity even when using a corporate palette; `--brand bottifact` remains a compatibility alias.
 
 Reader preferences belong to the reader, not to a document. In the portal they are saved in the reader's account (`GET`/`PUT /api/me/preferences`) and apply to every artifact on every device; guests keep them in their browser. A standalone HTML file keeps them in that browser's local storage under global keys, so they also carry across documents. Only what the reader changes is saved: the author's starting theme is never recorded as a reader choice.
 
