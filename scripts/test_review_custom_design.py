@@ -35,6 +35,10 @@ class ReviewCustomDesign(unittest.TestCase):
         publish = lambda title, html: cls.owner.post('/api/artifacts', json={'title': title, 'html': html}).json()['id']
         cls.margen = publish('Informe', build('Informe', PAGES, mode='light'))
         cls.dark = publish('Colmena', DARK)
+        store = app.state.store
+        cls.reader_cookie = store.session(store.user('lectora@example.com', 'Lectora')['id'])
+        for aid in (cls.margen, cls.dark):
+            cls.owner.put('/api/artifacts/' + aid + '/access', json={'visibility': 'invited', 'grants': [{'email': 'lectora@example.com', 'role': 'viewer'}]})
         def proxy(route, *_):
             req = route.request
             headers = {k: v for k, v in req.headers.items() if k not in {'host', 'cookie', 'accept-encoding'}}
@@ -134,6 +138,92 @@ class ReviewCustomDesign(unittest.TestCase):
             page.wait_for_timeout(300)
             self.assertTrue(doc.evaluate('document.documentElement.hasAttribute("data-revisando")'), 'una sola C no dejó el modo activo')
             page.close()
+        context.close()
+
+    def reader_context(self):
+        context = self.browser.new_context(viewport={'width': 1280, 'height': 860})
+        def as_reader(route, *_):
+            req = route.request
+            headers = {k: v for k, v in req.headers.items() if k not in {'host', 'cookie', 'accept-encoding'}}
+            client = TestClient(self.owner.app, base_url=ORIGIN, headers={'Origin': ORIGIN})
+            client.cookies.set(COOKIE, self.reader_cookie)
+            r = client.request(req.method, req.url, headers=headers, content=req.post_data_buffer, follow_redirects=False)
+            route.fulfill(status=r.status_code, headers={k: v for k, v in r.headers.items() if k not in {'content-encoding', 'content-length'}}, body=r.content)
+        context.route(ORIGIN + '/**', as_reader)
+        context.route('https://fonts.googleapis.com/**', lambda r: r.abort())
+        return context
+
+    def test_owner_pencil_sits_beside_share_in_the_margen_bar_and_opens_the_editor(self):
+        page, frame, doc, errors = self.open(self.margen)
+        pencil = frame.locator('header.bf-topbar .bottifact-toolbar>button.bf-edit')
+        pencil.wait_for(state='visible', timeout=5000)
+        self.assertEqual(pencil.get_attribute('aria-label'), 'Editar')
+        self.assertEqual(pencil.get_attribute('data-tooltip'), 'Editar')
+        share = frame.locator('header.bf-topbar details.bf-share>summary')
+        p, s = pencil.bounding_box(), share.bounding_box()
+        self.assertLess(p['x'], s['x']); self.assertLess(s['x'] - (p['x'] + p['width']), 16, (p, s))
+        share.click()
+        labels = frame.locator('details.bf-share .bf-menu button:visible').all_inner_texts()
+        self.assertFalse([l for l in labels if 'Editar' in l or 'Historial' in l], labels)
+        frame.locator('details.bf-more>summary').click()
+        self.assertIn('Historial de cambios', ' '.join(frame.locator('details.bf-more .bf-menu button:visible').all_inner_texts()))
+        page.keyboard.press('Escape')
+        pencil.click()
+        page.locator('dialog.block-editor[open]').wait_for(timeout=5000)
+        self.assertEqual(errors, []); page.close()
+
+    def test_owner_pencil_lives_in_the_portal_strip_for_custom_designs(self):
+        page, frame, doc, errors = self.open(self.dark)
+        pencil = page.locator('#reader-strip .reader-strip-edit')
+        pencil.wait_for(state='visible', timeout=5000)
+        self.assertEqual(pencil.get_attribute('aria-label'), 'Editar')
+        share = page.locator('#reader-strip [data-strip-menu=share]')
+        self.assertLess(pencil.bounding_box()['x'], share.bounding_box()['x'])
+        share.click()
+        labels = page.locator('.reader-strip-menu .reader-strip-item').all_inner_texts()
+        self.assertFalse([l for l in labels if 'Editar' in l or 'Historial' in l], labels)
+        page.keyboard.press('Escape')
+        page.locator('#reader-strip [data-strip-menu=more]').click()
+        self.assertIn('Historial de cambios', page.locator('.reader-strip-menu .reader-strip-item').all_inner_texts())
+        page.keyboard.press('Escape')
+        pencil.click()
+        page.locator('dialog.block-editor[open]').wait_for(timeout=5000)
+        self.assertEqual(errors, []); page.close()
+
+    def test_pencil_fits_the_one_row_bars_at_390(self):
+        context = self.browser.new_context(viewport={'width': 390, 'height': 800}, has_touch=True)
+        context.route(ORIGIN + '/**', self.proxy)
+        page = context.new_page(); page.goto(ORIGIN + '/a/' + self.margen)
+        frame = page.frame_locator('#artifact-frame')
+        bar = frame.locator('header.bf-topbar')
+        pencil = frame.locator('header.bf-topbar button.bf-edit'); pencil.wait_for(state='visible', timeout=5000)
+        share = frame.locator('header.bf-topbar details.bf-share>summary')
+        bar_box, p, s = bar.bounding_box(), pencil.bounding_box(), share.bounding_box()
+        self.assertEqual(round(p['y']), round(s['y'])); self.assertLessEqual(s['x'] + s['width'], 390)
+        self.assertLessEqual(bar_box['height'], 52, bar_box)
+        page.goto(ORIGIN + '/a/' + self.dark)
+        pencil = page.locator('#reader-strip .reader-strip-edit'); pencil.wait_for(state='visible', timeout=5000)
+        self.assertEqual(page.locator('#reader-strip').bounding_box()['height'], 44)
+        share = page.locator('#reader-strip [data-strip-menu=share]')
+        self.assertEqual(pencil.bounding_box()['y'], share.bounding_box()['y'])
+        self.assertLessEqual(share.bounding_box()['x'] + share.bounding_box()['width'], 390)
+        context.close()
+
+    def test_a_reader_never_sees_the_pencil_or_the_history(self):
+        context = self.reader_context()
+        page = context.new_page(); page.goto(ORIGIN + '/a/' + self.margen)
+        frame = page.frame_locator('#artifact-frame'); frame.locator('#p1').wait_for()
+        frame.locator('header.bf-topbar details.bf-share>summary').wait_for()
+        page.wait_for_timeout(800)
+        self.assertEqual(frame.locator('button.bf-edit:visible').count(), 0)
+        frame.locator('details.bf-more>summary').click()
+        self.assertNotIn('Historial de cambios', ' '.join(frame.locator('details.bf-more .bf-menu button:visible').all_inner_texts()))
+        page.goto(ORIGIN + '/a/' + self.dark)
+        page.locator('#reader-strip:not([hidden])').wait_for()
+        page.wait_for_timeout(800)
+        self.assertTrue(page.locator('#reader-strip .reader-strip-edit').is_hidden())
+        page.locator('#reader-strip [data-strip-menu=more]').click()
+        self.assertNotIn('Historial de cambios', page.locator('.reader-strip-menu .reader-strip-item').all_inner_texts())
         context.close()
 
     def test_without_saved_preferences_documents_follow_the_dark_system(self):

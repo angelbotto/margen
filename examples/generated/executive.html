@@ -6374,6 +6374,10 @@ main.hoja[data-presentation]{margin-top:22px}
     .bf-topbar .bottifact-toolbar>details+details{border:0;padding:0;margin:0}
     .bf-topbar .bottifact-toolbar>details>summary,.bf-topbar .bottifact-toolbar .apariencia-menu>summary{position:relative;display:grid;place-items:center;width:28px;min-width:28px;height:28px;min-height:28px;padding:0;gap:0;flex-direction:row;border-radius:6px;color:var(--tinta-2, GrayText);background:transparent;box-shadow:none}
     .bf-topbar .bottifact-toolbar svg{width:16px;height:16px;stroke-width:1.5}
+    /* Chapter bars style every nav button as a tab; the pencil keeps the 28 px icon of its neighbours. */
+    html:root .bf-topbar nav.bottifact-toolbar>button.bf-edit{display:grid;place-items:center;align-self:center;width:28px;min-width:28px;height:28px;min-height:28px;padding:0;border:0;border-radius:6px;color:var(--tinta-2, GrayText);background:transparent;box-shadow:none}
+    html:root .bf-topbar nav.bottifact-toolbar>button.bf-edit[hidden]{display:none}
+    .bf-topbar-con-titulo .bottifact-toolbar>button.bf-edit:not([hidden]){margin-left:auto}.bf-topbar-con-titulo .bottifact-toolbar>button.bf-edit:not([hidden])+details.bf-share{margin-left:0}
     .bf-topbar .bottifact-toolbar>.bf-share>summary{display:inline-flex;align-items:center;justify-content:center;gap:6px;width:auto;height:32px;min-height:32px;padding:0 10px;font:500 13px/1 var(--sans,system-ui)}
     .bf-topbar .bf-tool-label{display:none}.bf-topbar .bf-share .bf-tool-label{display:inline;font:inherit}
     @media(hover:hover){.bf-topbar .bottifact-toolbar>details>summary:hover{background:var(--panel, Canvas);color:var(--tinta, CanvasText)}}
@@ -6390,7 +6394,7 @@ main.hoja[data-presentation]{margin-top:22px}
     .bf-topbar nav.bottifact-toolbar .bf-menu button:hover:not(:disabled){background:var(--panel, Canvas);color:var(--tinta, CanvasText)}
     .bf-topbar nav.bottifact-toolbar .bf-menu button svg{width:16px;height:16px;color:var(--tinta-2, GrayText)}
     .bf-menu-sep{height:1px;margin:5px 4px;background:var(--linea, GrayText)}
-    @media(max-width:600px){.barra.capitulos.navegacion-editorial.bf-topbar-con-titulo{gap:2px;padding-inline:max(8px,env(safe-area-inset-left)) max(8px,env(safe-area-inset-right))}.bf-topbar .bottifact-toolbar>details>summary,.bf-topbar .bottifact-toolbar>.bf-share>summary{width:40px;min-width:40px;height:40px;min-height:40px;padding:0}.bf-topbar .bf-share .bf-tool-label{display:none}.bf-topbar .bottifact-toolbar .bf-menu,.bf-topbar-con-titulo .bf-more>.bf-menu{position:fixed;top:52px;left:8px;right:8px;width:auto}.bf-topbar nav.bottifact-toolbar .bf-menu button{min-height:44px}.bf-topbar-flotante .bottifact-toolbar .bf-menu{top:calc(env(safe-area-inset-top) + 64px)}}
+    @media(max-width:600px){.barra.capitulos.navegacion-editorial.bf-topbar-con-titulo{gap:2px;padding-inline:max(8px,env(safe-area-inset-left)) max(8px,env(safe-area-inset-right))}.bf-topbar .bottifact-toolbar>details>summary,.bf-topbar .bottifact-toolbar>.bf-share>summary,html:root .bf-topbar nav.bottifact-toolbar>button.bf-edit{width:40px;min-width:40px;height:40px;min-height:40px;padding:0}.bf-topbar .bf-share .bf-tool-label{display:none}.bf-topbar .bottifact-toolbar .bf-menu,.bf-topbar-con-titulo .bf-more>.bf-menu{position:fixed;top:52px;left:8px;right:8px;width:auto}.bf-topbar nav.bottifact-toolbar .bf-menu button{min-height:44px}.bf-topbar-flotante .bottifact-toolbar .bf-menu{top:calc(env(safe-area-inset-top) + 64px)}}
     @media(max-width:700px){.barra.navegacion-editorial.bf-topbar .procedencia{display:none}}
     /* Chapters stay in the same 44 px row on phones: mark, scrolling chapter tabs, then the tools. */
     @media(max-width:700px){.barra.capitulos.navegacion-editorial.bf-topbar{gap:0 8px;padding-inline:max(12px,env(safe-area-inset-left)) max(8px,env(safe-area-inset-right))}.barra.navegacion-editorial.bf-topbar>.navegacion-scroll{grid-row:1;grid-column:2;align-self:stretch;display:flex;align-items:center;min-width:0}.barra.navegacion-editorial.bf-topbar>.navegacion-scroll nav{flex-wrap:nowrap}}
@@ -6492,7 +6496,6 @@ main.hoja[data-presentation]{margin-top:22px}
         "Imprimir o guardar PDF": "print",
         "Enlace y acceso": "link",
         "Actividad del artefacto": "chart",
-        "Editar contenido": "edit",
         "Historial de cambios": "clock",
       };
       window.BottifactUI?.decorate(b, actionIcons[label] || "arrow");
@@ -6599,6 +6602,19 @@ main.hoja[data-presentation]{margin-top:22px}
       review?.querySelector("button:last-child")?.click();
       say("Selecciona los hilos y usa Copiar contexto en la revisión local.");
     });
+    const history = action(reviewMenu, "Historial de cambios", () => bridge?.action("history"));
+    history.hidden = true;
+    // The owner's pencil sits beside Compartir, in plain sight; only a portal can edit, so a bare file has none.
+    const edit = bridge ? make("button", null, "bf-edit") : null;
+    if (edit) {
+      edit.type = "button";
+      edit.hidden = true;
+      edit.dataset.tooltip = "Editar";
+      edit.setAttribute("aria-label", "Editar");
+      edit.append(svg("edit"));
+      edit.addEventListener("click", run(() => bridge.action("edit")));
+      bar.append(edit);
+    }
     const shareMenu = menu("Compartir", "share");
     action(shareMenu, "Enlace y acceso", async () => {
       if (bridge) return bridge.action("share");
@@ -6637,9 +6653,6 @@ main.hoja[data-presentation]{margin-top:22px}
       bridge?.action("manage"),
     );
     manage.hidden = true;
-    const edit = action(shareMenu, "Editar contenido", () => bridge?.action("edit"));
-    const history = action(shareMenu, "Historial de cambios", () => bridge?.action("history"));
-    edit.hidden = history.hidden = true;
     if (bridge) {
       action(shareMenu, "Referencias y conexiones", () =>
         bridge.action("related"),
@@ -11583,4 +11596,4 @@ globalThis.BottifactTableModel=TableModel;
 })();
 
 </script>
-<script type="application/json" data-nota-manifiesto>{"version": "4", "paginas": ["memo", "perfil", "fuentes"], "modulos": ["packages/core/components/interface.js", "packages/core/components/reader-controls.js", "packages/core/components/audio.js", "packages/core/components/controls.js", "packages/core/components/editorial-pieces.js", "packages/core/components/reader.js", "packages/core/components/chapters.js", "packages/core/components/geography.js", "packages/core/components/chart-core.js", "packages/core/components/charts.js", "packages/core/components/analytics.js", "packages/core/components/handwriting.js", "packages/core/components/code.js", "packages/core/components/table-model.js", "packages/core/components/data-explorer.js", "packages/core/components/review.js"], "fuentes": {"packages/core/styles/fonts.css": "bffbc7a35f2bd409f0938757c3edfd20c7ef627d2f2f11af741fdd3d5f2eee76", "packages/core/styles/artifact.css": "42955048665b87c9b88ec1813dcd26c69730749da5367c49b7f82721aa49073f", "packages/core/components/interface.js": "50f76d5de2f440c011c7d633e32f02cf6c9ead3c94c5176a6fa2e7833f418196", "packages/core/components/reader-controls.js": "67f2343ef22d9fedaabbe485c267f2c6995183c9ab655d3c7f27aae5503c4fe2", "packages/core/components/audio.js": "db6014d04e8710e87912c453eedbe9c24b7feb8bfb02934f5c0cca26da682232", "packages/core/components/controls.js": "b3881b4411e12ae56a1859a56dd14c2fb073712fa732874fce50e9c2061d0aa5", "packages/core/components/editorial-pieces.js": "5bbb64a1e6d54b0f990ff721be87655eb043d6cf2a701d546e9eabcc457958cd", "packages/core/components/reader.js": "bf2a33d375df8fd39fcc59beee94115871f90006739d89b68ce79de532773441", "packages/core/components/chapters.js": "25130370466f64999a8fa35abaad00a62cf0c9e435a520d98949238eaf159fda", "packages/core/components/geography.js": "ab22b9e5a09917e034cb58fd089b2ea2fce01976d5c41d4090bfe8eb75ba4dea", "packages/core/components/chart-core.js": "87e968e0719e71fd654d6811c61e55011f6253496490327b76774a2b30dadb4c", "packages/core/components/charts.js": "3e6d22d57b514536769ec0534c440c1710be11ab889ae7162185eff55a42306b", "packages/core/components/analytics.js": "da4b6067d3d730ed190c2930bd55a0d0b18197583559f9344144a351f3fc19ed", "packages/core/components/handwriting.js": "7acebd9e2de58ae8daa141d47a3fe23d33d257fd30fd707268b83d3f1a88140e", "packages/core/components/code.js": "b1e2a988188911b1c88e471bc0887d1340c43d0682af7a4ffc8d20cee5efc7fd", "packages/core/components/table-model.js": "efcfff7d7240cf9355d3809df35c9e0b35fe8903e4164cfbb316e2e4e64f6fff", "packages/core/components/data-explorer.js": "da8a86cee698a19b32cc87bb80681413ac1c370521245a68ba00a3006086b1f3", "packages/core/components/review.js": "7af561112696782ed19b66e0ec4759cba84ee0324063fbb2726624740db17c2c"}}</script>
+<script type="application/json" data-nota-manifiesto>{"version": "4", "paginas": ["memo", "perfil", "fuentes"], "modulos": ["packages/core/components/interface.js", "packages/core/components/reader-controls.js", "packages/core/components/audio.js", "packages/core/components/controls.js", "packages/core/components/editorial-pieces.js", "packages/core/components/reader.js", "packages/core/components/chapters.js", "packages/core/components/geography.js", "packages/core/components/chart-core.js", "packages/core/components/charts.js", "packages/core/components/analytics.js", "packages/core/components/handwriting.js", "packages/core/components/code.js", "packages/core/components/table-model.js", "packages/core/components/data-explorer.js", "packages/core/components/review.js"], "fuentes": {"packages/core/styles/fonts.css": "bffbc7a35f2bd409f0938757c3edfd20c7ef627d2f2f11af741fdd3d5f2eee76", "packages/core/styles/artifact.css": "42955048665b87c9b88ec1813dcd26c69730749da5367c49b7f82721aa49073f", "packages/core/components/interface.js": "50f76d5de2f440c011c7d633e32f02cf6c9ead3c94c5176a6fa2e7833f418196", "packages/core/components/reader-controls.js": "ad527508114c3f2fdf986dff009432a4fc7e37e251a966e76de52296130b3c0d", "packages/core/components/audio.js": "db6014d04e8710e87912c453eedbe9c24b7feb8bfb02934f5c0cca26da682232", "packages/core/components/controls.js": "b3881b4411e12ae56a1859a56dd14c2fb073712fa732874fce50e9c2061d0aa5", "packages/core/components/editorial-pieces.js": "5bbb64a1e6d54b0f990ff721be87655eb043d6cf2a701d546e9eabcc457958cd", "packages/core/components/reader.js": "bf2a33d375df8fd39fcc59beee94115871f90006739d89b68ce79de532773441", "packages/core/components/chapters.js": "25130370466f64999a8fa35abaad00a62cf0c9e435a520d98949238eaf159fda", "packages/core/components/geography.js": "ab22b9e5a09917e034cb58fd089b2ea2fce01976d5c41d4090bfe8eb75ba4dea", "packages/core/components/chart-core.js": "87e968e0719e71fd654d6811c61e55011f6253496490327b76774a2b30dadb4c", "packages/core/components/charts.js": "3e6d22d57b514536769ec0534c440c1710be11ab889ae7162185eff55a42306b", "packages/core/components/analytics.js": "da4b6067d3d730ed190c2930bd55a0d0b18197583559f9344144a351f3fc19ed", "packages/core/components/handwriting.js": "7acebd9e2de58ae8daa141d47a3fe23d33d257fd30fd707268b83d3f1a88140e", "packages/core/components/code.js": "b1e2a988188911b1c88e471bc0887d1340c43d0682af7a4ffc8d20cee5efc7fd", "packages/core/components/table-model.js": "efcfff7d7240cf9355d3809df35c9e0b35fe8903e4164cfbb316e2e4e64f6fff", "packages/core/components/data-explorer.js": "da8a86cee698a19b32cc87bb80681413ac1c370521245a68ba00a3006086b1f3", "packages/core/components/review.js": "7af561112696782ed19b66e0ec4759cba84ee0324063fbb2726624740db17c2c"}}</script>

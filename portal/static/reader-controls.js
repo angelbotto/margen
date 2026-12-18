@@ -96,6 +96,10 @@
     .bf-topbar .bottifact-toolbar>details+details{border:0;padding:0;margin:0}
     .bf-topbar .bottifact-toolbar>details>summary,.bf-topbar .bottifact-toolbar .apariencia-menu>summary{position:relative;display:grid;place-items:center;width:28px;min-width:28px;height:28px;min-height:28px;padding:0;gap:0;flex-direction:row;border-radius:6px;color:var(--tinta-2, GrayText);background:transparent;box-shadow:none}
     .bf-topbar .bottifact-toolbar svg{width:16px;height:16px;stroke-width:1.5}
+    /* Chapter bars style every nav button as a tab; the pencil keeps the 28 px icon of its neighbours. */
+    html:root .bf-topbar nav.bottifact-toolbar>button.bf-edit{display:grid;place-items:center;align-self:center;width:28px;min-width:28px;height:28px;min-height:28px;padding:0;border:0;border-radius:6px;color:var(--tinta-2, GrayText);background:transparent;box-shadow:none}
+    html:root .bf-topbar nav.bottifact-toolbar>button.bf-edit[hidden]{display:none}
+    .bf-topbar-con-titulo .bottifact-toolbar>button.bf-edit:not([hidden]){margin-left:auto}.bf-topbar-con-titulo .bottifact-toolbar>button.bf-edit:not([hidden])+details.bf-share{margin-left:0}
     .bf-topbar .bottifact-toolbar>.bf-share>summary{display:inline-flex;align-items:center;justify-content:center;gap:6px;width:auto;height:32px;min-height:32px;padding:0 10px;font:500 13px/1 var(--sans,system-ui)}
     .bf-topbar .bf-tool-label{display:none}.bf-topbar .bf-share .bf-tool-label{display:inline;font:inherit}
     @media(hover:hover){.bf-topbar .bottifact-toolbar>details>summary:hover{background:var(--panel, Canvas);color:var(--tinta, CanvasText)}}
@@ -112,7 +116,7 @@
     .bf-topbar nav.bottifact-toolbar .bf-menu button:hover:not(:disabled){background:var(--panel, Canvas);color:var(--tinta, CanvasText)}
     .bf-topbar nav.bottifact-toolbar .bf-menu button svg{width:16px;height:16px;color:var(--tinta-2, GrayText)}
     .bf-menu-sep{height:1px;margin:5px 4px;background:var(--linea, GrayText)}
-    @media(max-width:600px){.barra.capitulos.navegacion-editorial.bf-topbar-con-titulo{gap:2px;padding-inline:max(8px,env(safe-area-inset-left)) max(8px,env(safe-area-inset-right))}.bf-topbar .bottifact-toolbar>details>summary,.bf-topbar .bottifact-toolbar>.bf-share>summary{width:40px;min-width:40px;height:40px;min-height:40px;padding:0}.bf-topbar .bf-share .bf-tool-label{display:none}.bf-topbar .bottifact-toolbar .bf-menu,.bf-topbar-con-titulo .bf-more>.bf-menu{position:fixed;top:52px;left:8px;right:8px;width:auto}.bf-topbar nav.bottifact-toolbar .bf-menu button{min-height:44px}.bf-topbar-flotante .bottifact-toolbar .bf-menu{top:calc(env(safe-area-inset-top) + 64px)}}
+    @media(max-width:600px){.barra.capitulos.navegacion-editorial.bf-topbar-con-titulo{gap:2px;padding-inline:max(8px,env(safe-area-inset-left)) max(8px,env(safe-area-inset-right))}.bf-topbar .bottifact-toolbar>details>summary,.bf-topbar .bottifact-toolbar>.bf-share>summary,html:root .bf-topbar nav.bottifact-toolbar>button.bf-edit{width:40px;min-width:40px;height:40px;min-height:40px;padding:0}.bf-topbar .bf-share .bf-tool-label{display:none}.bf-topbar .bottifact-toolbar .bf-menu,.bf-topbar-con-titulo .bf-more>.bf-menu{position:fixed;top:52px;left:8px;right:8px;width:auto}.bf-topbar nav.bottifact-toolbar .bf-menu button{min-height:44px}.bf-topbar-flotante .bottifact-toolbar .bf-menu{top:calc(env(safe-area-inset-top) + 64px)}}
     @media(max-width:700px){.barra.navegacion-editorial.bf-topbar .procedencia{display:none}}
     /* Chapters stay in the same 44 px row on phones: mark, scrolling chapter tabs, then the tools. */
     @media(max-width:700px){.barra.capitulos.navegacion-editorial.bf-topbar{gap:0 8px;padding-inline:max(12px,env(safe-area-inset-left)) max(8px,env(safe-area-inset-right))}.barra.navegacion-editorial.bf-topbar>.navegacion-scroll{grid-row:1;grid-column:2;align-self:stretch;display:flex;align-items:center;min-width:0}.barra.navegacion-editorial.bf-topbar>.navegacion-scroll nav{flex-wrap:nowrap}}
@@ -214,7 +218,6 @@
         "Imprimir o guardar PDF": "print",
         "Enlace y acceso": "link",
         "Actividad del artefacto": "chart",
-        "Editar contenido": "edit",
         "Historial de cambios": "clock",
       };
       window.BottifactUI?.decorate(b, actionIcons[label] || "arrow");
@@ -321,6 +324,19 @@
       review?.querySelector("button:last-child")?.click();
       say("Selecciona los hilos y usa Copiar contexto en la revisión local.");
     });
+    const history = action(reviewMenu, "Historial de cambios", () => bridge?.action("history"));
+    history.hidden = true;
+    // The owner's pencil sits beside Compartir, in plain sight; only a portal can edit, so a bare file has none.
+    const edit = bridge ? make("button", null, "bf-edit") : null;
+    if (edit) {
+      edit.type = "button";
+      edit.hidden = true;
+      edit.dataset.tooltip = "Editar";
+      edit.setAttribute("aria-label", "Editar");
+      edit.append(svg("edit"));
+      edit.addEventListener("click", run(() => bridge.action("edit")));
+      bar.append(edit);
+    }
     const shareMenu = menu("Compartir", "share");
     action(shareMenu, "Enlace y acceso", async () => {
       if (bridge) return bridge.action("share");
@@ -359,9 +375,6 @@
       bridge?.action("manage"),
     );
     manage.hidden = true;
-    const edit = action(shareMenu, "Editar contenido", () => bridge?.action("edit"));
-    const history = action(shareMenu, "Historial de cambios", () => bridge?.action("history"));
-    edit.hidden = history.hidden = true;
     if (bridge) {
       action(shareMenu, "Referencias y conexiones", () =>
         bridge.action("related"),

@@ -4,7 +4,7 @@ Implementation: owner editing for editorial documents, with eight insertable blo
 
 ## Edit and publish
 
-As the document owner, choose **Editar contenido** in the artifact's sharing menu or owner controls. Change the document title or content directly. In an empty text block, type `/`, search for Texto, Título, Lista, Checklist, Tabla, Cita, Código or Separador, and press Enter. The `+` beside a block opens the same menu. Block actions let you move, duplicate or remove a block; Deshacer/Rehacer also work with the keyboard.
+As the document owner, choose the pencil (**Editar**) beside Compartir in the artifact's top bar, or **Editar contenido** in the owner controls. Change the document title or content directly. In an empty text block, type `/`, search for Texto, Título, Lista, Checklist, Tabla, Cita, Código or Separador, and press Enter. The `+` beside a block opens the same menu. Block actions let you move, duplicate or remove a block; Deshacer/Rehacer also work with the keyboard.
 
 Tables support cell editing, a caption, adding rows/columns and removing the last row/column. The initial limit is 100 rows and 12 columns. Wide tables scroll within the editor. Lists support numbered or bulleted items; checklists retain their checked state.
 
@@ -12,7 +12,7 @@ Tables support cell editing, a caption, adding rows/columns and removing the las
 
 ## History and recovery
 
-**Historial de cambios** lists the version author, date, publication state and before/after block content. You can open each immutable version. **Restaurar como borrador** explicitly replaces the working draft; it does not rewrite history or change the shared URL. Publish that draft to make the restored content the new current version.
+**Historial de cambios**, in the artifact's ⋯ menu, lists the version author, date, publication state and before/after block content. You can open each immutable version. **Restaurar como borrador** explicitly replaces the working draft; it does not rewrite history or change the shared URL. Publish that draft to make the restored content the new current version.
 
 If another tab or agent changes the draft or published version, the editor rejects the stale save and keeps your local text. **Descargar mis cambios** exports a readable Markdown copy. After preserving any desired changes, **Continuar desde la versión publicada** asks you to confirm replacement of the shared working draft. You can then apply the changes you want to keep. Automatic conflict merging is not implemented.
 
