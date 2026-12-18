@@ -9,6 +9,7 @@ muestran como visitantes sin cuenta en lo que ya habían leído: suman a los ún
 import re
 import secrets
 import time
+from datetime import date, timedelta
 
 from fastapi import APIRouter, HTTPException, Request
 
@@ -77,6 +78,46 @@ def since(days):
     return '' if days is None else time.strftime('%Y-%m-%d', time.gmtime(time.time() - (days - 1) * 86400))
 
 
+def today():
+    return time.strftime('%Y-%m-%d', time.gmtime())
+
+
+def totals(db, start):
+    # Per-viewer first: the account join runs once per person, not once per row.
+    row = db.execute(f'''SELECT count(*) AS visitors,coalesce(sum(v.views),0) AS views,
+      coalesce(sum({NAMED}),0) AS accounts,coalesce(sum(NOT ({NAMED})),0) AS anonymous_visitors,
+      coalesce(sum(CASE WHEN NOT ({NAMED}) THEN v.views END),0) AS anonymous_views
+      FROM (SELECT viewer,sum(views) AS views FROM artifact_views WHERE day>=? GROUP BY viewer) v {JOINS}''', (start,)).fetchone()
+    documents = db.execute('SELECT count(DISTINCT artifact) FROM artifact_views WHERE day>=?', (start,)).fetchone()[0]
+    return {**dict(row), 'documents': documents}
+
+
+def series(db, start):
+    """Una fila por día del período: lectores únicos y vistas (artifact_views) y aperturas (artifact_visits)."""
+    end = today()
+    reads = {r['day']: r for r in db.execute('''SELECT day,count(DISTINCT viewer) AS visitors,sum(views) AS views
+      FROM artifact_views WHERE day>=? AND day<=? GROUP BY day''', (start, end))}
+    opens = dict(db.execute('SELECT day,sum(views) FROM artifact_visits WHERE day>=? AND day<=? GROUP BY day', (start, end)).fetchall())
+    day = date.fromisoformat(start or min([*reads, *opens, end]))
+    out = []
+    while (label := day.isoformat()) <= end:
+        r = reads.get(label)
+        out.append({'day': label, 'visitors': r['visitors'] if r else 0, 'views': r['views'] if r else 0, 'opens': opens.get(label, 0)})
+        day += timedelta(days=1)
+    return out
+
+
+def hidden_accounts(db):
+    return db.execute('SELECT count(*) FROM reader_privacy WHERE hide_reads=1').fetchone()[0]
+
+
+def top_documents(db, start, limit=TOP):
+    return [dict(r) for r in db.execute('''SELECT v.artifact AS id,a.title,a.space,a.visibility,o.name AS owner,
+      count(DISTINCT v.viewer) AS visitors,count(*) AS visits,sum(v.views) AS views,max(v.last_seen) AS last_seen
+      FROM artifact_views v JOIN artifacts a ON a.id=v.artifact JOIN users o ON o.id=a.owner
+      WHERE v.day>=? GROUP BY v.artifact ORDER BY visitors DESC,views DESC,a.title LIMIT ?''', (start, limit))]
+
+
 def readers(db, aid, start, limit):
     """Quién leyó un documento: cuentas con nombre y un grupo de visitantes sin cuenta."""
     rows = db.execute(f'''SELECT v.viewer,{NAMED} AS named,u.name,u.email,u.verified,count(*) AS days,sum(v.views) AS views,
@@ -86,7 +127,9 @@ def readers(db, aid, start, limit):
     anonymous = [r for r in rows if not r['named']]
     return {
         'visitors': len(rows),
+        'visits': sum(r['days'] for r in rows),
         'views': sum(r['views'] for r in rows),
+        'last_seen': max((r['last_seen'] for r in rows), default=None),
         'reader_count': len(named),
         'readers': [{'id': r['viewer'], 'name': r['name'], 'email': r['email'], 'verified': bool(r['verified']),
                      'views': r['views'], 'days': r['days'], 'first_seen': r['first_seen'], 'last_seen': r['last_seen']} for r in named[:limit]],
@@ -129,24 +172,19 @@ def router(ctx):
     def overview(request: Request):
         days, start = admin(request)
         with store.db(read=True) as db:
-            documents = [dict(r) for r in db.execute(f'''SELECT v.artifact AS id,a.title,a.space,o.name AS owner,
-              count(DISTINCT v.viewer) AS visitors,count(*) AS visits,sum(v.views) AS views,max(v.last_seen) AS last_seen
-              FROM artifact_views v JOIN artifacts a ON a.id=v.artifact JOIN users o ON o.id=a.owner
-              WHERE v.day>=? GROUP BY v.artifact ORDER BY visitors DESC,views DESC,a.title LIMIT {TOP}''', (start,))]
+            documents = top_documents(db, start)
             people = [dict(r) for r in db.execute(f'''SELECT v.viewer AS id,u.name,u.email,u.verified,
               count(DISTINCT v.artifact) AS documents,sum(v.views) AS views,max(v.last_seen) AS last_seen
               FROM artifact_views v {JOINS} WHERE v.day>=? AND {NAMED}
               GROUP BY v.viewer ORDER BY documents DESC,views DESC,last_seen DESC LIMIT {TOP}''', (start,))]
-            # Per-viewer first: the account join runs once per person, not once per row.
-            totals = db.execute(f'''SELECT count(*) AS visitors,coalesce(sum(v.views),0) AS views,
-              coalesce(sum({NAMED}),0) AS accounts,coalesce(sum(NOT ({NAMED})),0) AS anonymous_visitors,
-              coalesce(sum(CASE WHEN NOT ({NAMED}) THEN v.views END),0) AS anonymous_views
-              FROM (SELECT viewer,sum(views) AS views FROM artifact_views WHERE day>=? GROUP BY viewer) v {JOINS}''', (start,)).fetchone()
-            documents_read = db.execute('SELECT count(DISTINCT artifact) FROM artifact_views WHERE day>=?', (start,)).fetchone()[0]
+            summary = totals(db, start)
+            daily = series(db, start)
+            hidden = hidden_accounts(db)
         for p in people:
             p['verified'] = bool(p['verified'])
-        return {'days': days, 'since': start or None, 'until': time.strftime('%Y-%m-%d', time.gmtime()), 'timezone': 'UTC',
-                'documents': documents, 'users': people, 'limit': TOP, 'totals': {**dict(totals), 'documents': documents_read}, 'retention_days': RETENTION_DAYS}
+        return {'days': days, 'since': start or None, 'until': today(), 'timezone': 'UTC',
+                'documents': documents, 'users': people, 'limit': TOP, 'totals': summary, 'series': daily,
+                'hidden_accounts': hidden, 'retention_days': RETENTION_DAYS}
 
     @router.get('/api/admin/readership/users/{uid}')
     def person(uid: str, request: Request):
@@ -165,7 +203,7 @@ def router(ctx):
     def document(aid: str, request: Request):
         days, start = admin(request)
         with store.db(read=True) as db:
-            a = db.execute('SELECT a.id,a.title,a.space,o.name AS owner FROM artifacts a JOIN users o ON o.id=a.owner WHERE a.id=?', (aid,)).fetchone()
+            a = db.execute('SELECT a.id,a.title,a.space,a.visibility,o.name AS owner FROM artifacts a JOIN users o ON o.id=a.owner WHERE a.id=?', (aid,)).fetchone()
             if not a:
                 raise HTTPException(404, 'Documento no disponible.')
             return {'days': days, 'artifact': dict(a), **readers(db, aid, start, DETAIL_LIMIT)}
