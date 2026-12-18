@@ -54,7 +54,7 @@ class ActivityTests(PortalTests):
             self.assertEqual(data['days'],7)
         with patch.object(self.app.state.umami_reports, 'stats', return_value=None):
             data=self.guest.get(self.path+'/activity').json()
-            self.assertEqual(data['views'],1); self.assertIsNone(data['visitors'])
+            self.assertEqual(data['views'],1); self.assertEqual(data['visitors'],1)
         self.assertEqual(self.guest.get(self.path+'/activity?days=0').status_code,422)
 
 

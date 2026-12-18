@@ -18,7 +18,7 @@ from portal.observability import init as init_observability
 from portal.settings import validate_origin
 from portal.telemetry import Metrics
 from portal import (analytics, auth, context_graph, creator, developers, editor, middleware, reader_actions,
-                    reader_preferences, uploads, workspace)
+                    reader_preferences, readership, uploads, workspace)
 from portal.routes import accounts, admin, artifacts, library, pages, render, review
 
 # Scripts, tests and the worker import these from portal.app.
@@ -49,7 +49,7 @@ def create_app(data=None, origin=None, issuer=None, audience=None):
     middleware.install(app, ctx)
 
     # Registration order matters: earlier paths win, so keep the routers in this sequence.
-    for domain in (analytics, auth, accounts, admin, library, artifacts, review, workspace, reader_actions,
+    for domain in (analytics, readership, auth, accounts, admin, library, artifacts, review, workspace, reader_actions,
                    reader_preferences, developers, context_graph, creator, editor, uploads, render, pages):
         app.include_router(domain.router(ctx))
     app.state.umami_reports = ctx.umami_reports

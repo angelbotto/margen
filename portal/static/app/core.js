@@ -105,6 +105,7 @@ export async function identity() {
     : "Sin sesión";
   window.MargenPortalShell.updateIdentity(user);
   $("#logout").hidden = !user;
+  $("#hide-reads").hidden = !user?.verified;
   $("#login").hidden = !!user?.verified;
   $("#publish").hidden = !user?.verified;
   if ($("#context-tools")) $("#context-tools").hidden = !user?.verified;

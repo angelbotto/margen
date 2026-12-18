@@ -19,6 +19,14 @@ Own visits, agent requests, draft/history previews, embedded library thumbnails 
 
 Margen also stores aggregate daily page-open counts, without IP addresses or visitor IDs, for up to 365 days. Counts represent opens, not distinct people. APIs require the same artifact access as the reader; only the owner can read the aggregate dashboard. The dashboard returns at most 2,000 daily rows and states that scope. Direct repeated authorized requests can inflate the aggregate; these are product analytics, not a fraud-resistant billing counter.
 
+## Readers per person
+
+With collection enabled, each published-version open is also stored per reader in `artifact_views`: one row per artifact, reader and UTC day with first open, last open and count. A signed-in reader is stored by account id. A reader without a session gets a random first-party id in the `__Host-margen-lector` cookie (HttpOnly, Secure, SameSite=Lax, 400 days); no IP address or browser fingerprint is stored. Owners, agents and Do Not Track / Global Privacy Control readers are excluded, as above. Rows older than 365 days are deleted.
+
+- The owner sees who read each of their artifacts (name, email, opens, last open) under **Compartir → Actividad del artefacto**. Readers to whom the owner shares activity see counts only.
+- Portal administrators (`BOTTIFACT_ADMIN_EMAILS`) see **Ajustes → Administración → Lectura**: top 10 artifacts by unique readers and top 10 most active accounts for 7 days, 30 days or all retained history, with per-reader and per-artifact detail.
+- A reader can turn on **Ocultar mis lecturas** in the account menu. New opens are then stored under the anonymous cookie id, and earlier opens are shown as anonymous while the setting is on. Hidden and cookie readers count toward unique readers but are grouped as «Visitantes sin cuenta».
+
 Collection begins when enabled; previous visits cannot be recovered. Verification should use a clearly named integration event in Umami or a synthetic test document, never a fabricated claim of real readership. Metrics retention in Umami is configured in that independent service.
 
 Official contracts: [tracker configuration](https://docs.umami.is/docs/tracker-configuration), [custom pageviews](https://docs.umami.is/docs/tracker-functions), [collection API](https://docs.umami.is/docs/api/sending-stats). The integration uses functions available in Umami 3.0.3; newer automatic performance/replay features are deliberately not assumed.

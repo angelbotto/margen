@@ -1,5 +1,5 @@
 /* Biblioteca: tarjetas, tabla, grafo, vista previa, facetas y carga paginada. */
-import { $, K, api, empty, labels, make, portal, safe, state, toast } from "./core.js?v=590ea2f2114c";
+import { $, K, api, empty, labels, make, portal, safe, state, toast } from "./core.js?v=6ef2b07000cf";
 
 try {
   const saved = localStorage.getItem("bottifact-library-layout");

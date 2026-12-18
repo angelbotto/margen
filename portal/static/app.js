@@ -1,15 +1,15 @@
 /* Portal de revisión: ningún HTML de un artefacto se inserta en el DOM de la cuenta. */
 // Cada área vive en portal/static/app/. Los import llevan el hash de su archivo:
 // tras editar un módulo, corre `node scripts/version_portal_modules.mjs`.
-import { state } from "./app/core.js?v=590ea2f2114c";
-import * as library from "./app/library.js?v=c1508db3ebcc";
-import * as router from "./app/router.js?v=febcf9ff0ca7";
-import * as artifact from "./app/artifact.js?v=4b1b542ba80c";
-import * as share from "./app/share.js?v=c2f6f4178724";
-import * as comments from "./app/comments.js?v=4c10d1b7c7be";
-import * as workbench from "./app/workbench.js?v=bf2497c0ec94";
-import * as reader from "./app/reader.js?v=0bea1447995e";
-import "./app/admin.js?v=5a882b560efc";
+import { state } from "./app/core.js?v=6ef2b07000cf";
+import * as library from "./app/library.js?v=5e3835baa74b";
+import * as router from "./app/router.js?v=13cfbb5ff06f";
+import * as artifact from "./app/artifact.js?v=6f66ca3daa35";
+import * as share from "./app/share.js?v=d8aa7ad56387";
+import * as comments from "./app/comments.js?v=3f5cc7cd4ac7";
+import * as workbench from "./app/workbench.js?v=276fbb6c5285";
+import * as reader from "./app/reader.js?v=bed96b1c2e0c";
+import "./app/admin.js?v=2f936c614220";
 
 // Mismo orden de arranque que el script único anterior: escuchas y nodos se crean en esta secuencia.
 library.init();

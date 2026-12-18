@@ -1,5 +1,5 @@
 /* Gestión del artefacto: subir versiones, renombrar, organizar, editar, comparar y publicar borradores. */
-import { $, anchorLabels, api, labels, make, portal, safe, state, toast } from "./core.js?v=590ea2f2114c";
+import { $, anchorLabels, api, labels, make, portal, safe, state, toast } from "./core.js?v=6ef2b07000cf";
 
 let uploader,
   editing = null,

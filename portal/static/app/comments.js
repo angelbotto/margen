@@ -1,5 +1,5 @@
 /* Comentarios: bandeja de hilos, invitados, atajos C/J/K y el diálogo de comentario del documento. */
-import { $, anchorLabels, api, copy, identity, loginURL, make, portal, safe, state, toast } from "./core.js?v=590ea2f2114c";
+import { $, anchorLabels, api, copy, identity, loginURL, make, portal, safe, state, toast } from "./core.js?v=6ef2b07000cf";
 function identify() {
   if (state.user?.verified) return;
   if (state.current.guests && state.current.comments === "readers") {
