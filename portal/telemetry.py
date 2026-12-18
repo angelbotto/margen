@@ -46,6 +46,19 @@ class Metrics:
                 self.pending = (rows + self.pending)[-50000:]
                 raise
 
+    def route(self, route):
+        """Typical and p95 time of one route, reading only that route's samples."""
+        try:
+            self.flush()
+        except sqlite3.Error:
+            pass
+        with self.lock, closing(sqlite3.connect(self.path)) as db:
+            times = [r[0] for r in db.execute("SELECT ms FROM requests WHERE route=? ORDER BY ms", (route,))]
+        if not times:
+            return None
+        return dict(route=route, samples=len(times), p50_ms=times[max(0, math.ceil(len(times) * 0.5) - 1)],
+                    p95_ms=times[max(0, math.ceil(len(times) * 0.95) - 1)])
+
     def report(self):
         try:
             self.flush()
