@@ -25,7 +25,8 @@ export function init() {
                     encodeURIComponent(
                       new URLSearchParams(location.search).get("section"),
                     )
-                  : "") + (["themes", "components", "developers"].includes(state.view) && new URLSearchParams(location.search).has("item") ? "&item=" + encodeURIComponent(new URLSearchParams(location.search).get("item")) : ""),
+                  : "") + (["themes", "components", "developers"].includes(state.view) && new URLSearchParams(location.search).has("item") ? "&item=" + encodeURIComponent(new URLSearchParams(location.search).get("item")) : "")
+                + (state.view === "admin" ? ["section", "days"].filter((k) => new URLSearchParams(location.search).has(k)).map((k) => "&" + k + "=" + encodeURIComponent(new URLSearchParams(location.search).get(k))).join("") : ""),
         );
         $("#library .heading .eyebrow").textContent = state.view === "admin" ? "Operación del portal" : "Tu archivo de trabajo";
         $("#library-title").textContent = {

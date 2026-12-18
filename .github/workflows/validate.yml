@@ -97,6 +97,7 @@ jobs:
               python scripts/test_community_marketplace.py
               python scripts/test_portal_shell.py
               python scripts/test_readership_browser.py
+              python scripts/test_admin_browser.py
               python scripts/test_developers_runtime_browser.py
               python scripts/test_upload_browser.py
               python scripts/test_reader_actions_runtime.py
