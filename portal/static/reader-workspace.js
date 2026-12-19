@@ -116,7 +116,7 @@ window.BottifactReaderWorkspace = {
     }
     function settings() {
       load();
-      return { manage: user()?.id === current().owner, editing: user()?.id === current().owner && typeof edit === "function", preferences: saved.value };
+      return { manage: user()?.id === current().owner, editing: user()?.id === current().owner && typeof edit === "function", account: !!user()?.verified, preferences: saved.value };
     }
     let timer = null,
       waiting = [];
@@ -515,6 +515,12 @@ window.BottifactReaderWorkspace = {
           break;
         case "activity":
           await activity();
+          break;
+        case "menu":
+          window.MargenPortalShell?.openMenu();
+          break;
+        case "login":
+          location.assign("/login?next=" + encodeURIComponent(location.pathname + location.search));
           break;
         case "manage":
           if (user()?.id !== current().owner)

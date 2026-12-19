@@ -22,8 +22,10 @@ class UploadBrowser(unittest.TestCase):
     def choose(self, name, data):
         page = self.page(self.fixture.owner)
         page.goto('https://portal.test/')
-        page.locator('#publish').click()
-        page.locator('input[name=file]').set_input_files({'name': name, 'mimeType': 'application/octet-stream', 'buffer': data})
+        # «Nuevo» opens with three paths; uploading hands the file to the review dialog.
+        page.locator('#nav-new').click()
+        page.locator('#new-dialog [data-path=upload]').click()
+        page.locator('#new-dialog input[type=file]').set_input_files({'name': name, 'mimeType': 'application/octet-stream', 'buffer': data})
         page.get_by_text('Archivo revisado. Aún no se ha creado ningún artefacto.').wait_for()
         return page
 

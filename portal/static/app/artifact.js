@@ -1,10 +1,10 @@
 /* Gestión del artefacto: subir versiones, renombrar, organizar, editar, comparar y publicar borradores. */
-import { $, anchorLabels, api, labels, make, portal, safe, state, toast } from "./core.js?v=6ef2b07000cf";
+import { $, anchorLabels, api, labels, make, portal, safe, state, toast } from "./core.js?v=869e9463bb0d";
 
 let uploader,
   editing = null,
   organizing = null;
-function upload(revision = false) { uploader.open(revision ? state.current : null); }
+function upload(revision = false, files = null) { uploader.open(revision ? state.current : null, files); }
 function rename(a) {
   editing = a;
   const form = $("#rename-form");
@@ -151,7 +151,8 @@ export function init() {
       button.disabled = false;
     }
   });
-  $("#publish").addEventListener("click", () => upload());
+  // «Nuevo» abre el selector de tres caminos (app/user.js); subir un archivo llega aquí.
+  portal.openUpload = (files) => upload(false, files);
   $("#new-version").addEventListener("click", () => upload(true));
 }
 export function initVersions() {

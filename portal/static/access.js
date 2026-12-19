@@ -84,7 +84,7 @@
       denied
         ? user?.verified
           ? "Esta cuenta no tiene acceso."
-          : "Un espacio compartido contigo."
+          : "Este documento es privado"
         : "No pudimos abrir el documento.",
     );
     title.id = "access-gate-title";
@@ -102,7 +102,7 @@
         denied
           ? user?.verified
             ? "Usa un correo invitado o del dominio autorizado. Si es esta cuenta, pide al creador que revise tu acceso y el enlace."
-            : "Entra con una cuenta que tenga acceso al documento. Al entrar, volverás a este enlace."
+            : "Si te lo compartieron, entra con el correo al que te dieron acceso. Al entrar, volverás a este enlace."
           : "Comprueba tu conexión y vuelve a intentarlo en un momento.",
         "muted",
       ),
@@ -144,7 +144,7 @@
       }
       const email = el(
         "a",
-        options.email ? "Continuar con correo" : "Ver opciones de acceso",
+        options.email ? "Entrar con un código" : "Ver opciones de acceso",
         "button" + (options.google ? "" : " primary"),
       );
       email.prepend(icon("mail"));
@@ -163,7 +163,7 @@
       card,
       el(
         "p",
-        "Margen · Ideas y conversaciones, en el mismo lugar.",
+        denied && !user?.verified ? "¿Sin acceso? Pídeselo a quien te envió el enlace." : "Margen · Ideas y conversaciones, en el mismo lugar.",
         "access-gate-footer",
       ),
     );

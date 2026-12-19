@@ -1,5 +1,5 @@
 /* Mesa de trabajo: conecta los componentes de contexto, creador, espacio de trabajo, lector, medios y acciones. */
-import { $, $$, api, copy, make, portal, safe, state, toast } from "./core.js?v=6ef2b07000cf";
+import { $, $$, api, copy, make, portal, safe, state, toast } from "./core.js?v=869e9463bb0d";
 export function init() {
   const prepareContext = make("button", "Preparar contexto");
   prepareContext.addEventListener(

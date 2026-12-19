@@ -1,7 +1,27 @@
 /* Pestañas del menú, búsqueda, marco del portal (sesión, tema, diálogos) y arranque. */
-import { $, $$, K, api, copy, empty, identity, portal, safe, state, toast } from "./core.js?v=6ef2b07000cf";
+import { $, $$, K, api, copy, empty, identity, portal, safe, state, toast } from "./core.js?v=869e9463bb0d";
 
 let searchTimer = null;
+// Cada vista con su nombre de siempre; las que viven dentro de otra llevan el nombre de esa otra.
+const TITLES = {
+  mine: "Mis documentos",
+  archived: "Mis documentos",
+  shared: "Compartidos conmigo",
+  saved: "Guardados",
+  inbox: "Comentarios",
+  notifications: "Comentarios",
+  public: "Explorar",
+  themes: "Explorar",
+  components: "Explorar",
+  work: "Mi trabajo",
+  brain: "Grafo de ideas",
+  insights: "Lecturas",
+  settings: "Ajustes",
+  connections: "Ajustes",
+  developers: "Desarrolladores",
+  admin: "Administración",
+  all: "Todos los documentos",
+};
 export function init() {
   $$("[data-view]").forEach((button) =>
     button.addEventListener(
@@ -26,41 +46,31 @@ export function init() {
                       new URLSearchParams(location.search).get("section"),
                     )
                   : "") + (["themes", "components", "developers"].includes(state.view) && new URLSearchParams(location.search).has("item") ? "&item=" + encodeURIComponent(new URLSearchParams(location.search).get("item")) : "")
+                + (state.view === "settings" && state.settingsSection && state.settingsSection !== "cuenta" ? "&section=" + encodeURIComponent(state.settingsSection) : "")
                 + (state.view === "admin" ? ["section", "days"].filter((k) => new URLSearchParams(location.search).has(k)).map((k) => "&" + k + "=" + encodeURIComponent(new URLSearchParams(location.search).get(k))).join("") : ""),
         );
         $("#library .heading .eyebrow").textContent = state.view === "admin" ? "Operación del portal" : "Tu archivo de trabajo";
-        $("#library-title").textContent = {
-          themes: "Temas",
-          components: "Componentes",
-          developers: "Developers",
-          brain: "Grafo de conocimiento",
-          insights: "Visitas",
-          work: "Mi trabajo",
-          mine: "Mis artefactos",
-          saved: "Guardados",
-          all: "Todos los artefactos",
-          shared: "Compartidos",
-          inbox: "Conversaciones en contexto.",
-          notifications: "Lo que necesita tu atención.",
-          admin: "Administración",
-          archived: "Archivo de artefactos.",
-          public: "Biblioteca pública.",
-          connections: "La misma cuenta, cualquier agente.",
-        }[state.view];
+        $("#library-title").textContent = TITLES[state.view] || "Margen";
         $("#library-description").textContent =
           {
-            saved: "Tu lista privada para volver a leer. Cada documento conserva sus permisos.",
-            mine: "Solo documentos de tu cuenta. Los de otras personas están en Compartidos.",
+            saved: "Tu lista privada para volver a leer. Nadie más la ve y cada documento conserva sus permisos.",
+            mine: "Solo documentos de tu cuenta. Los de otras personas están en Compartidos conmigo.",
+            archived: "Los archivados no aparecen en tu biblioteca ni en búsquedas, pero conservan enlace, permisos y comentarios.",
             all: "Vista de administración. Cada documento conserva su propietario y sus permisos.",
-            shared: "Documentos que otras personas comparten contigo o con los dominios de tu cuenta.",
+            shared: "Documentos que otras personas comparten contigo o con tu dominio. Cada uno conserva sus permisos.",
+            public: "Documentos que sus autores publicaron para cualquiera.",
             themes: "Una voz visual para cada documento.",
-            components: "Piezas listas para construir tu próximo artefacto.",
+            components: "Piezas listas para tu próximo documento. Tu agente también las usa.",
             developers: "Herramientas, documentación y una comunidad que construye contigo.",
             admin: "Publicaciones, identidades y continuidad del servicio.",
-            brain: "Una memoria de ideas, fuentes y decisiones.",
-            insights: "Entiende qué se lee cuando compartes tu trabajo.",
-            work: "Revisa evidencia, retoma sesiones y decide el siguiente paso.",
-          }[state.view] ||
+            brain: "Cómo se conectan tus documentos, ideas y decisiones.",
+            insights: "Qué se lee cuando compartes tu trabajo.",
+            work: "Encargos a tus agentes y decisiones que llegaron a su fecha de revisión.",
+            inbox: "Todos los hilos de tus documentos y de los que te compartieron, con su contexto.",
+            notifications: "Menciones, respuestas en tus hilos, comentarios asignados y comentarios nuevos en tus documentos.",
+            connections: "Claude, Codex o Hermes publican en tu cuenta. Todo llega privado a Mis documentos.",
+            settings: "",
+          }[state.view] ??
           "Documentos, decisiones y conversaciones en un mismo lugar.";
         clearTimeout(searchTimer);
         $$("[data-view]").forEach(
@@ -79,6 +89,7 @@ export function init() {
           "connections",
           "notifications",
           "admin",
+          "settings",
         ].includes(state.view);
         $("#review-filters").hidden = state.view !== "inbox";
         $("#library-filters").hidden = true;
@@ -87,10 +98,11 @@ export function init() {
           "connections",
           "notifications",
           "admin",
+          "settings",
         ].includes(state.view);
         $("#browse-bar").hidden = $("#toggle-filters").hidden;
         $("#toggle-filters").setAttribute("aria-expanded", "false");
-        $("#overview").hidden = state.view !== "mine";
+        $("#overview").hidden = true;
         $("#legacy-note").hidden = true;
         $("#space-filter").value = "";
         $("#access-filter").value = "";
@@ -99,6 +111,13 @@ export function init() {
         $("#category-filter").value = "";
         $("#agent-filter").value = "";
         $("#pending-filter").value = "";
+        // Un espacio elegido desde el menú abre Mis documentos ya filtrado.
+        if (state.pendingSpace != null) {
+          $("#space-filter").append(new Option(state.pendingSpace, state.pendingSpace));
+          $("#space-filter").value = state.pendingSpace;
+          state.pendingSpace = null;
+        }
+        portal.viewChanged?.();
         portal.closePeek();
         await portal.load();
       }),
@@ -152,9 +171,10 @@ export function init() {
     work: "note",
     mine: "folder",
     saved: "bookmark",
-    shared: "share",
+    shared: "user",
     inbox: "comment",
     public: "globe",
+    settings: "settings",
     notifications: "bell",
     archived: "archive",
     admin: "key",
@@ -251,6 +271,7 @@ export function boot() {
         return;
       }
       portal.restoreBrowse();
+      portal.viewChanged?.();
       return portal.load();
     })
     .catch((error) => {

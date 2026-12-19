@@ -1,5 +1,5 @@
 /* Lector del artefacto: montaje por versión, superficie del marco, sincronía de la revisión y canal con el documento. */
-import { $, api, copy, labels, loginURL, make, portal, state, toast } from "./core.js?v=6ef2b07000cf";
+import { $, api, copy, labels, loginURL, make, portal, state, toast } from "./core.js?v=869e9463bb0d";
 let activityPreview = null;
 // Documents with their own design keep their whole viewport: their tools live in this strip above the frame,
 // like the header of Claude's artifacts, so nothing of Margen ever covers their navigation or content.
@@ -20,32 +20,29 @@ function stripReview() {
   const live = [...threads.values()].filter((t) => !t.deleted);
   return { open: live.filter((t) => !t.resolved).length, resolved: live.filter((t) => t.resolved).length };
 }
-function stripItems(name) {
+// The ⋯ menu gathers what «Gestionar artefacto» and the comment menu held; Compartir and Comentarios are buttons of their own.
+function stripItems() {
   const review = state.review, reader = review?.reader || {}, counts = stripReview();
   const frame = () => $("#artifact-frame").contentWindow;
   const inDocument = (action) => () => frame()?.postMessage({ bottifact: 1, op: "review-action", name: action }, "*");
   const host = (action) => () => portal.readerWorkspace.handle("action", { name: action });
   const pins = !!state.pins;
-  if (name === "more")
-    return [
-      { label: "Añadir comentario", icon: "comment", title: "Tecla C · selecciona texto o señala un punto",
-        disabled: !!review && !review.permissions?.comment && !!review.author, run: pins ? inDocument("comment") : host("comment") },
-      { label: "Añadir nota personal", icon: "note", title: "Privada, sólo para ti", disabled: !!review && !review.verified,
-        run: pins ? inDocument("note") : host("note") },
-      { label: "Ver comentarios y notas", icon: "review", title: "Hilos, respuestas y pendientes", run: pins ? inDocument("list") : host("review") },
-      pins && { label: "Siguiente comentario", icon: "arrow", title: "Tecla J · K vuelve al anterior", run: inDocument("next") },
-      pins && counts.resolved && { label: "Mostrar u ocultar resueltos", icon: "review", run: inDocument("resolved") },
-      pins && counts.open && { label: "Enviar pendientes al agente", icon: "copy", title: "Copia los pendientes para Claude, Codex o Hermes", run: inDocument("agent") },
-      "separator",
-      { label: "Preparar contexto para IA", icon: "copy", title: "Selecciona hilos y copia un prompt con sus fuentes",
-        disabled: !!review && !review.verified, run: host("bundle") },
-      reader.editing && { label: "Historial de cambios", icon: "clock", run: host("history") },
-    ].filter(Boolean);
   const stats = reader.activity;
   return [
-    { label: "Enlace y acceso", icon: "link", title: "Copia el enlace o elige quién puede entrar", run: host("share") },
-    (reader.manage || stats?.visible) && { label: Number.isSafeInteger(stats?.views) ? `Actividad · ${stats.views.toLocaleString("es")} visitas` : "Actividad del artefacto", icon: "chart", run: host("activity") },
-    reader.manage && { label: "Gestionar artefacto", icon: "settings", title: "Versiones y datos del documento", run: host("manage") },
+    { label: "Añadir comentario", icon: "comment", title: "Tecla C · selecciona texto o señala un punto",
+      disabled: !!review && !review.permissions?.comment && !!review.author, run: pins ? inDocument("comment") : host("comment") },
+    { label: "Añadir nota personal", icon: "note", title: "Privada, sólo para ti", disabled: !!review && !review.verified,
+      run: pins ? inDocument("note") : host("note") },
+    pins && { label: "Siguiente comentario", icon: "arrow", title: "Tecla J · K vuelve al anterior", run: inDocument("next") },
+    pins && counts.resolved && { label: "Mostrar u ocultar resueltos", icon: "review", run: inDocument("resolved") },
+    pins && counts.open && { label: "Enviar pendientes a tu agente", icon: "copy", title: "Copia los pendientes para Claude, Codex o Hermes", run: inDocument("agent") },
+    "separator",
+    reader.manage && { label: "Versiones y datos del documento", icon: "clock", title: "Versiones, comparar, publicar, nombre, organizar y subir una revisión", run: host("manage") },
+    reader.editing && { label: "Historial de cambios", icon: "clock", run: host("history") },
+    !reader.manage && stats?.visible && { label: Number.isSafeInteger(stats?.views) ? `Actividad · ${stats.views.toLocaleString("es")} visitas` : "Actividad del documento", icon: "chart", run: host("activity") },
+    { label: "Copiar contexto para tu agente", icon: "copy", title: "Selecciona hilos y copia un prompt con sus fuentes",
+      disabled: !!review && !review.verified, run: host("bundle") },
+    { label: "Copiar enlace", icon: "link", run: () => copy(location.origin + "/a/" + state.current.id) },
     { label: "Referencias y conexiones", icon: "graph", run: host("related") },
   ].filter(Boolean);
 }
@@ -64,8 +61,8 @@ function openStripMenu(button) {
   closeStripMenu();
   menu.replaceChildren();
   menu.dataset.menu = name;
-  menu.setAttribute("aria-label", name === "more" ? "Más opciones" : "Compartir");
-  for (const item of stripItems(name)) {
+  menu.setAttribute("aria-label", "Más opciones");
+  for (const item of stripItems()) {
     if (item === "separator") {
       const line = make("div", undefined, "reader-strip-sep");
       line.setAttribute("role", "separator");
@@ -87,7 +84,7 @@ function openStripMenu(button) {
   const box = button.getBoundingClientRect();
   menu.hidden = false;
   const width = menu.offsetWidth;
-  menu.style.left = Math.max(8, Math.min(innerWidth - width - 8, name === "more" ? box.left - 4 : box.right - width)) + "px";
+  menu.style.left = Math.max(8, Math.min(innerWidth - width - 8, box.right - width)) + "px";
   button.setAttribute("aria-expanded", "true");
   menu.querySelector(".reader-strip-item:not(:disabled)")?.focus();
 }
@@ -97,8 +94,14 @@ function setupStrip() {
   root.addEventListener("click", (event) => {
     const button = event.target.closest("[data-strip-menu]");
     if (button) openStripMenu(button);
-    if (event.target.closest(".reader-strip-edit"))
-      portal.readerWorkspace.handle("action", { name: "edit" }).catch((error) => toast(error.message || "No se completó la acción."));
+    const direct = event.target.closest(".reader-strip-edit,.reader-strip-share,.reader-strip-comments");
+    if (!direct) return;
+    closeStripMenu();
+    const name = direct.matches(".reader-strip-edit") ? "edit" : direct.matches(".reader-strip-share") ? "share" : "comments";
+    const run = name === "comments" && state.pins
+      ? Promise.resolve($("#artifact-frame").contentWindow?.postMessage({ bottifact: 1, op: "review-action", name: "list" }, "*"))
+      : portal.readerWorkspace.handle("action", { name: name === "comments" ? "review" : name });
+    run.catch((error) => toast(error.message || "No se completó la acción."));
   });
   root.addEventListener("keydown", (event) => {
     const menu = root.querySelector(".reader-strip-menu");
@@ -128,12 +131,22 @@ function paintStrip() {
   if (!strip || strip.hidden) return;
   const { open } = stripReview();
   const count = strip.querySelector(".reader-strip-count"),
-    more = strip.querySelector("[data-strip-menu=more]");
+    comments = strip.querySelector(".reader-strip-comments");
   count.hidden = !open;
+  count.textContent = open || "";
   strip.querySelector(".reader-strip-edit").hidden = !state.review?.reader?.editing;
-  const label = open ? "Más opciones · " + open + (open === 1 ? " comentario abierto" : " comentarios abiertos") : "Más opciones";
-  more.setAttribute("aria-label", label);
-  more.title = label;
+  const label = open ? "Comentarios · " + open + (open === 1 ? " abierto" : " abiertos") : "Comentarios";
+  comments.setAttribute("aria-label", label);
+  comments.title = label;
+  // Sin cuenta: se lee y se comenta; «Entrar» reemplaza a Compartir y el menú, que es de quien tiene cuenta.
+  const account = !!state.user?.verified;
+  strip.querySelector("[data-open-menu]").hidden = !account;
+  strip.querySelector(".reader-strip-mark").hidden = account;
+  strip.querySelector(".reader-strip-guest").hidden = !!state.user || state.current?.permissions?.manage;
+  strip.querySelector(".reader-strip-share").hidden = !account;
+  const login = strip.querySelector(".reader-strip-login");
+  login.hidden = account;
+  login.href = loginURL();
 }
 function hostChrome(on) {
   setupStrip();

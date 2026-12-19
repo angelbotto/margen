@@ -1,5 +1,5 @@
 /* Biblioteca: tarjetas, tabla, grafo, vista previa, facetas y carga paginada. */
-import { $, K, api, empty, labels, make, portal, safe, state, toast } from "./core.js?v=6ef2b07000cf";
+import { $, K, api, empty, labels, make, portal, safe, state, toast } from "./core.js?v=869e9463bb0d";
 
 try {
   const saved = localStorage.getItem("bottifact-library-layout");
@@ -658,6 +658,16 @@ async function load(append = false) {
     $("#results").removeAttribute("aria-busy");
     return window.MargenReaderActions.renderSaved(panel);
   }
+  if (["settings", "connections"].includes(state.view)) {
+    listController?.abort(); graphController?.abort(); graphInstance?.destroy();
+    requestNumber++; nextCursor = null;
+    previews.disconnect(); covers.disconnect(); portal.workspace.destroy();
+    for (const id of ["feed-end", "table-preferences", "context-tools", "browse-bar", "library-filters", "overview"])
+      $("#" + id).hidden = true;
+    $(".tools").hidden = true;
+    $("#results").removeAttribute("aria-busy");
+    return portal.renderSettings(state.view === "connections" ? "agentes" : null);
+  }
   if (["themes", "components", "developers"].includes(state.view)) {
     listController?.abort(); graphController?.abort(); graphInstance?.destroy();
     previews.disconnect(); covers.disconnect(); portal.workspace.destroy();
@@ -738,7 +748,7 @@ async function load(append = false) {
     items = append ? [...items, ...added] : added;
     nextCursor = data.next_cursor;
     total = data.total;
-    $("#overview").hidden = state.view !== "mine" || !state.user?.verified;
+    $("#overview").hidden = true;
     $("#legacy-note").hidden = true;
     if (state.view === "mine") {
       const summary = data.summary;
@@ -746,6 +756,7 @@ async function load(append = false) {
       $("#total-pending").textContent = summary.open_comments;
       $("#inbox-count").textContent = summary.open_comments || "";
       $("#total-shared").textContent = summary.shared;
+      if (!append) portal.attention?.(summary);
       if (!append)
         api("/api/creator/analytics/summary?days=30")
           .then((d) => {
@@ -813,12 +824,21 @@ function sidebarFacet(id, label, values, filter, open = false) {
   window.MargenSidebar.facets($(".tabs"), {
     id, label, values, selected: $(filter).value, open,
     onSelect(value) {
+      // Los espacios son de Mis documentos: desde otra vista, abren Mis documentos ya filtrado.
+      if (id === "company-nav" && !["mine", "archived"].includes(state.view)) {
+        if (!value) return;
+        state.pendingSpace = value;
+        $('[data-view="mine"]').click();
+        return;
+      }
       $(filter).value = value;
       $(filter).dispatchEvent(new Event("change", { bubbles: true }));
     },
   });
 }
 function updateCompanies(spaces) {
+  // Los espacios del menú son los de Mis documentos; las demás vistas no los cambian.
+  if (!["mine", "archived"].includes(state.view) && $("#company-nav")) return;
   sidebarFacet("company-nav", "Espacios", spaces, "#space-filter", true);
 }
 function updateCategories(categories) {

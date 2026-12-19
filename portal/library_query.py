@@ -128,13 +128,16 @@ def query(db, u, params, is_admin):
         p[key] = value
         return ":" + key
 
+    # «Compartidos por mí»: cualquier acceso distinto de privado.
+    if params.get("access") == "shared":
+        conditions.append("visibility NOT IN ('private','external')")
     for param, column in [
         ("space", "space"),
         ("access", "visibility"),
         ("category", "category"),
         ("document_id", "document_id"),
     ]:
-        if params.get(param):
+        if params.get(param) and not (param == "access" and params[param] == "shared"):
             conditions.append(column + "=" + bind(params[param]))
     for param, col in [("collection", "collections"), ("tag", "tags")]:
         if params.get(param):
@@ -158,6 +161,8 @@ def query(db, u, params, is_admin):
         conditions.append(
             "norm(json_extract(source,'$.agent'))=" + bind(normalized(params["agent"]))
         )
+    if params.get("review") == "drafts":
+        conditions.append("drafts>0")
     if params.get("review") in ("pending", "clear"):
         conditions.append(
             "open_comments" + (">0" if params["review"] == "pending" else "=0")

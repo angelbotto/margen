@@ -1,5 +1,5 @@
 /* Compartir y acceso: visibilidad, personas, dominios y enlace del artefacto. */
-import { $, api, copy, labels, make, portal, safe, state, toast } from "./core.js?v=6ef2b07000cf";
+import { $, api, avatar, copy, h, icon, labels, make, num, portal, safe, state, toast, when } from "./core.js?v=869e9463bb0d";
 
 let sharing = null,
   grants = [],
@@ -52,8 +52,62 @@ function showGrants() {
     root.append(row);
   });
 }
-async function openShare(id) {
+// Compartir tiene dos pestañas: Acceso (quién puede entrar) y Actividad (quién lo leyó).
+let tabs = null, activityBox = null, activityTicket = 0;
+function setTab(tab) {
+  $("#share-dialog").dataset.tab = tab;
+  for (const b of tabs.querySelectorAll("button")) b.setAttribute("aria-pressed", String(b.dataset.tab === tab));
+  if (tab === "activity") drawActivity();
+}
+async function drawActivity() {
+  const turn = ++activityTicket;
+  activityBox.replaceChildren(h("p", null, "Consultando quién lo leyó…"));
+  try {
+    const data = await api("/api/artifacts/" + sharing.id + "/activity?days=30");
+    if (turn !== activityTicket) return;
+    const readers = data.readers || [], anon = data.anonymous || { visitors: 0, views: 0 };
+    const opened = readers.reduce((sum, r) => sum + (r.views || 0), 0) + (anon.views || 0);
+    const rows = readers.map((r) => h("tr", null,
+      h("td", null, h("span", { class: "who" }, avatar(r.name, r.email || r.name), h("span", null, h("b", null, r.name), h("small", null, r.email || "Invitado")))),
+      h("td", { class: "n" }, num(r.views)), h("td", { class: "n" }, when(r.last_seen, false))));
+    if (anon.visitors)
+      rows.push(h("tr", null, h("td", null, h("span", { class: "who" }, h("span", { class: "ui-av anon", "aria-hidden": "true" }, "?"),
+        h("span", null, h("b", null, "Visitantes sin cuenta"), h("small", null, anon.visitors === 1 ? "1 navegador" : num(anon.visitors) + " navegadores")))),
+        h("td", { class: "n" }, num(anon.views)), h("td", { class: "n" }, "—")));
+    activityBox.replaceChildren(
+      h("div", { class: "share-kpis" },
+        h("div", null, h("b", null, num(data.reader_count ?? readers.length)), h("span", null, "lectores con cuenta")),
+        h("div", null, h("b", null, num(opened)), h("span", null, "aperturas")),
+        h("div", null, h("b", null, num(anon.visitors)), h("span", null, "sin cuenta"))),
+      rows.length
+        ? h("div", { class: "ui-tbx", tabindex: "0", "aria-label": "Quién lo leyó" }, h("table", { class: "ui-t" },
+            h("thead", null, h("tr", null, h("th", null, "Lector"), h("th", { class: "n" }, "Aperturas"), h("th", { class: "n" }, "Última vez"))),
+            h("tbody", null, rows)))
+        : h("p", null, "Todavía no hay lecturas en los últimos 30 días."),
+      h("p", null, data.owner
+        ? "Últimos 30 días. Sólo tú ves esta lista. Quien activa «Ocultar mis lecturas» aparece como visitante sin cuenta; tus propias lecturas no cuentan."
+        : "Sólo quien creó el documento ve quién lo leyó."),
+      data.owner ? shareToggle(data.shared) : null);
+  } catch (error) {
+    if (turn === activityTicket) activityBox.replaceChildren(h("p", null, error.message));
+  }
+}
+function shareToggle(on) {
+  const input = h("input", { type: "checkbox" });
+  input.checked = on;
+  input.addEventListener("change", safe(async () => {
+    input.disabled = true;
+    try {
+      await api("/api/artifacts/" + sharing.id + "/activity", { method: "PUT", body: JSON.stringify({ shared: input.checked }) });
+      toast(input.checked ? "Los lectores autorizados ven los totales de actividad." : "La actividad queda visible sólo para ti.");
+    } catch (error) { input.checked = !input.checked; throw error; }
+    finally { input.disabled = false; }
+  }));
+  return h("label", { class: "check" }, input, "Mostrar los totales de actividad a quienes pueden leer el documento");
+}
+async function openShare(id, tab = "access") {
   sharing = await api("/api/artifacts/" + id);
+  $("#share-form h2").textContent = "Compartir «" + sharing.title + "»";
   const form = $("#share-form");
   form.elements.visibility.value = sharing.visibility;
   form.elements.comments.value = sharing.comments;
@@ -63,9 +117,15 @@ async function openShare(id) {
   domainSharing.set(sharing.domain_grants);
   showGrants();
   shareSummary();
+  setTab(tab);
   $("#share-dialog").showModal();
 }
 export function init() {
+  tabs = h("div", { class: "ui-seg share-tabs", role: "group", "aria-label": "Compartir" },
+    h("button", { type: "button", "data-tab": "access", onclick: () => setTab("access") }, icon("team"), "Acceso"),
+    h("button", { type: "button", "data-tab": "activity", onclick: () => setTab("activity") }, icon("eye"), "Actividad"));
+  activityBox = h("div", { class: "share-activity", "aria-live": "polite" });
+  $("#share-form .dialog-head").after(tabs, activityBox);
   domainSharing = window.MargenDomainSharing.create($("#domain-sharing"), () => {
     const visibility = $("#share-form").elements.visibility;
     if (domainSharing.get().length && visibility.value === "private") visibility.value = "invited";

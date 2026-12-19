@@ -7,51 +7,47 @@ window.MargenSidebar = (() => {
     return node;
   };
   const normalized = (value) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  const icon = (name) => window.BottifactUI ? [window.BottifactUI.icon(name)] : [];
-  // Five entries: Biblioteca (its other views fold under it), Compartidos, Comentarios, Archivo and Ajustes.
-  const LIBRARY_MORE = ['saved', 'public', 'work', 'brain', 'insights'];
-  const SETTINGS = ['notifications', 'themes', 'components', 'developers', 'connections', 'all', 'admin'];
+  // Menú por lo que la persona hace: cinco entradas fijas, espacios a la vista y un grupo «Herramientas» plegable.
+  const MAIN = ['mine', 'shared', 'saved', 'inbox', 'public'];
+  const TOOLS = ['work', 'brain', 'insights'];
+  const ADMIN = ['admin', 'all'];
+  // Estas vistas conservan su ruta, pero viven dentro de otra: un filtro, una pestaña o una sección de Ajustes.
+  const INSIDE = {archived: 'mine', notifications: 'inbox', themes: 'public', components: 'public'};
+  const TOOLS_KEY = 'margen-nav-herramientas';
   function init(nav) {
     if (nav.dataset.organized) return;
     nav.dataset.organized = 'true';
     const pick = (view) => nav.querySelector('[data-view="' + view + '"]');
-    const library = el('section', null, 'nav-group nav-library');
-    library.setAttribute('aria-label', 'Biblioteca');
-    const more = el('div', null, 'nav-sub');
-    more.id = 'nav-library-more';
-    more.hidden = true;
-    more.append(...LIBRARY_MORE.map(pick).filter(Boolean));
-    const toggle = el('button', null, 'nav-toggle');
-    toggle.type = 'button';
-    toggle.setAttribute('aria-controls', more.id);
-    toggle.setAttribute('aria-expanded', 'false');
-    toggle.setAttribute('aria-label', 'Más vistas de la biblioteca');
-    toggle.title = 'Más vistas de la biblioteca';
-    toggle.append(...icon('chevron-down'));
-    const expand = (open) => {
-      more.hidden = !open;
-      toggle.setAttribute('aria-expanded', String(open));
-    };
-    toggle.addEventListener('click', () => expand(more.hidden));
-    const home = el('div', null, 'nav-parent');
-    home.append(...[pick('mine'), toggle].filter(Boolean));
-    library.append(home, more, ...['shared', 'inbox', 'archived'].map(pick).filter(Boolean));
-    const settings = el('details', null, 'nav-group nav-account nav-settings');
-    settings.setAttribute('aria-label', 'Ajustes');
+    const main = el('section', null, 'nav-group nav-main');
+    main.setAttribute('aria-label', 'Biblioteca');
+    main.append(...MAIN.map(pick).filter(Boolean));
+    const tools = el('details', null, 'nav-group nav-tools');
+    tools.setAttribute('aria-label', 'Herramientas');
     const summary = el('summary');
-    const dot = el('span', null, 'nav-dot');
-    dot.hidden = true;
-    summary.append(...icon('settings'), el('span', 'Ajustes', 'bf-control-label'), dot);
-    settings.append(summary, ...SETTINGS.map(pick).filter(Boolean));
-    nav.append(library, settings);
-    // The active view and pending notices stay visible even inside a folded group.
+    summary.append(el('span', 'Herramientas', 'nav-tools-label'), ...(window.BottifactUI ? [window.BottifactUI.icon('chevron-down')] : []));
+    tools.append(summary, ...TOOLS.map(pick).filter(Boolean));
+    try { tools.open = localStorage.getItem(TOOLS_KEY) !== 'false'; } catch { tools.open = true; }
+    tools.addEventListener('toggle', () => { try { localStorage.setItem(TOOLS_KEY, String(tools.open)); } catch { /* preferencia opcional */ } });
+    const admin = el('section', null, 'nav-group nav-admin');
+    admin.setAttribute('aria-label', 'Administración');
+    admin.append(...ADMIN.map(pick).filter(Boolean));
+    const inside = el('div', null, 'nav-inside');
+    inside.hidden = true;
+    inside.append(...[...nav.querySelectorAll('[data-view]')].filter((b) => !main.contains(b) && !tools.contains(b) && !admin.contains(b)));
+    nav.append(main, tools, admin, inside);
+    // The active view lights its entry even when it lives inside another one; a folded group opens for it.
     const reveal = () => {
       const active = nav.querySelector('[data-view].active');
-      if (active && more.contains(active)) expand(true);
-      if (active && settings.contains(active)) settings.open = true;
-      dot.hidden = !pick('notifications')?.textContent.match(/\d/);
+      const view = active?.dataset.view;
+      for (const button of main.querySelectorAll('[data-view]')) {
+        const within = !!view && INSIDE[view] === button.dataset.view;
+        if (button.classList.contains('within') !== within) button.classList.toggle('within', within);
+      }
+      if (active && tools.contains(active)) tools.open = true;
+      const none = ![...admin.children].some((b) => !b.hidden);
+      if (admin.hidden !== none) admin.hidden = none;
     };
-    new MutationObserver(reveal).observe(nav, {subtree: true, attributes: true, attributeFilter: ['class'], childList: true, characterData: true});
+    new MutationObserver(reveal).observe(nav, {subtree: true, attributes: true, attributeFilter: ['class', 'hidden'], childList: true, characterData: true});
     reveal();
   }
   function facets(nav, {id, label, values, selected, onSelect, open = false}) {
@@ -79,7 +75,7 @@ window.MargenSidebar = (() => {
         }
         empty.hidden = count > 0;
       });
-      nav.insertBefore(group, nav.querySelector('.nav-account'));
+      nav.insertBefore(group, nav.querySelector('.nav-tools') || nav.querySelector('.nav-account'));
     }
     group.hidden = !values.length;
     group.querySelector('.nav-count').textContent = String(values.length);
@@ -95,7 +91,7 @@ window.MargenSidebar = (() => {
         button.dataset.value = value;
         button.title = value;
         if (id === 'company-nav') {
-          const initial = el('span', value.slice(0, 2), 'company-initial');
+          const initial = el('span', value.slice(0, 1).toUpperCase(), 'company-initial');
           initial.setAttribute('aria-hidden', 'true');
           button.append(initial);
         }
@@ -113,5 +109,5 @@ window.MargenSidebar = (() => {
     }
     if (selected) group.open = true;
   }
-  return {init, facets};
+  return {init, facets, INSIDE};
 })();
