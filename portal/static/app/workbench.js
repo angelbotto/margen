@@ -102,7 +102,6 @@ export function init() {
     search: contextWorkbench.search,
     share: portal.openShare,
     manage: () => $("#owner-panel").showPopover(),
-    edit: () => $("#edit-document").click(),
     history: () => $("#history-document").click(),
     comment: (kind) => {
       state.requestedEntryType = kind;

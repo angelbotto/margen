@@ -36,10 +36,11 @@ function showGrants() {
       grants.splice(index, 1);
       showGrants();
     });
+    // La edición está apagada: «Editar» solo aparece para conservar un acceso que ya lo tenía.
     for (const [value, title] of [
       ["viewer", "Ver"],
       ["commenter", "Comentar"],
-      ["editor", "Editar"],
+      ...(g.role === "editor" ? [["editor", "Editar"]] : []),
     ]) {
       const option = make("option", title);
       option.value = value;
