@@ -7,6 +7,13 @@
 
 # Changelog
 
+## Unreleased — Starting styles, Producto by default
+
+- Add four starting styles for documents Margen composes: Producto (default), Técnica oscura, Cálida de marca and Editorial refinada (`--estilo`, `"estilo"` in `.margen.json` or the document config). New palette families `producto` and `calida`, AA in light and dark.
+- Style rules hang from `data-margen-estilo` (`estilos.css`); documents without the `margen-estilo` meta, including every published one, keep the editorial look. Regenerating over an existing artifact keeps its style.
+- The upload dialog offers a gallery of the four styles plus «Usar mi propio diseño»; styles apply to PDFs and to Margen documents only.
+- `--estilo` still accepts the old typography names and sets typography only; `--typography`/`--tipografia` is the explicit flag.
+
 ## Unreleased — Editorial rhythm, author voice and composition checks
 
 - Give the move between text and figures, tables or code inside prose more room than a paragraph gap (`--prosa-figura`, 28px × `--densidad`). A heading stays bound to the figure it introduces; consecutive evidence keeps the paragraph gap.

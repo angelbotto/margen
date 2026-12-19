@@ -64,3 +64,33 @@ it('rejects a file and original whose encoded body exceeds the portal limit befo
   submit(); await new Promise(resolve => setTimeout(resolve,20));
   expect(api).toHaveBeenCalledOnce(); expect(document.querySelector('.form-error')!.textContent).toContain('Quita el original');
 });
+const checkedStyle = () => (document.querySelector('input[name=estilo]:checked') as HTMLInputElement | null)?.value;
+const styleInput = (value:string) => document.querySelector(`input[name=estilo][value=${value}]`) as HTMLInputElement;
+it('offers the four starting styles and «own design», and keeps own HTML untouched',async () => {
+  const {api}=setup(); api.mockResolvedValueOnce({kind:'html',title:'Own',files:[],warnings:[],estilo:{applicable:false,current:'propio',reason:'propio'}}); select();
+  await vi.waitFor(() => expect((document.querySelector('[type=submit]') as HTMLButtonElement).disabled).toBe(false));
+  expect([...document.querySelectorAll('input[name=estilo]')].map(i => (i as HTMLInputElement).value)).toEqual(['producto','tecnica','calida','editorial','propio']);
+  expect(document.querySelector('[data-upload-estilos]')!.hasAttribute('hidden')).toBe(false);
+  expect(checkedStyle()).toBe('propio'); expect(styleInput('producto').disabled).toBe(true);
+  api.mockResolvedValueOnce({id:'a',version:'v',state:'published'}); submit();
+  await vi.waitFor(() => expect(api).toHaveBeenCalledTimes(2));
+  expect(JSON.parse(api.mock.calls[1][1].body).estilo).toBeUndefined();
+});
+it('keeps the style of a Margen document unless the person picks another, and remembers the choice',async () => {
+  localStorage.removeItem('margen-estilo-preferido');
+  const {api}=setup(); api.mockResolvedValueOnce({kind:'html',title:'Doc',files:[],warnings:[],estilo:{applicable:true,current:'tecnica',reason:'margen'}}); select();
+  await vi.waitFor(() => expect((document.querySelector('[type=submit]') as HTMLButtonElement).disabled).toBe(false));
+  expect(checkedStyle()).toBe('tecnica'); expect(styleInput('propio').disabled).toBe(true);
+  expect(document.querySelector('[data-upload-estilo-nota]')!.textContent).toContain('Técnica oscura');
+  styleInput('calida').click();
+  api.mockResolvedValueOnce({id:'a',version:'v',state:'published'}); submit();
+  await vi.waitFor(() => expect(api).toHaveBeenCalledTimes(2));
+  expect(JSON.parse(api.mock.calls[1][1].body).estilo).toBe('calida');
+  expect(localStorage.getItem('margen-estilo-preferido')).toBe('calida');
+});
+it('starts a PDF with the saved preference, or Producto',async () => {
+  localStorage.removeItem('margen-estilo-preferido');
+  const {api}=setup(); api.mockResolvedValueOnce({kind:'pdf',title:'Deck',pages:3,files:[],warnings:[],estilo:{applicable:true,current:null,reason:'pdf'}}); select('deck.pdf','%PDF-1.4');
+  await vi.waitFor(() => expect((document.querySelector('[type=submit]') as HTMLButtonElement).disabled).toBe(false));
+  expect(checkedStyle()).toBe('producto');
+});

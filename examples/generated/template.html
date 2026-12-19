@@ -3988,9 +3988,390 @@ main.hoja[data-presentation]{margin-top:22px}
 }
 /* EMBEDS END */
 
+/* ESTILOS START */
+/* Estilos de partida (docs/estilos.md). reader.js copia la meta margen-estilo a
+   :root[data-margen-estilo]; sin esa meta no aplica nada y el documento conserva la base
+   editorial, así que los documentos ya publicados no cambian. Sólo forma y tipografía:
+   la paleta es una familia de temas y el lector puede cambiarla. Las reglas de letra
+   exigen además la tipografía del estilo (data-estilo="sobrio"): si el lector elige otra,
+   manda la suya. Los controles de Margen tienen paleta propia (--mg-ui-*) y no cambian. */
+
+/* Forma: :where() deja que el look de una marca (<style data-margen-marca>, posterior) gane. */
+:root:where([data-margen-estilo=producto]) { --radio: 1.5; }
+:root:where([data-margen-estilo=tecnica]) { --radio: .5; }
+:root:where([data-margen-estilo=calida]) { --radio: 2.2; --redonda: ui-rounded, 'SF Pro Rounded', 'Nunito', 'Varela Round', var(--sans); }
+
+/* Los tres estilos de producto: títulos y piezas con la sans; el menú de lectura conserva sus muestras. */
+:root:is([data-margen-estilo=producto],[data-margen-estilo=tecnica])[data-estilo=sobrio] { --serif: var(--sans); }
+:root[data-margen-estilo=calida][data-estilo=sobrio] { --serif: var(--redonda); }
+:root[data-margen-estilo][data-estilo=sobrio] .apariencia-menu { --serif: 'Instrument Serif', Georgia, serif; }
+:root:is([data-margen-estilo=producto],[data-margen-estilo=tecnica],[data-margen-estilo=calida])[data-estilo=sobrio] .hoja :is(h1,h2,h3,h4) { font-weight: 650; letter-spacing: -.025em; }
+:root:is([data-margen-estilo=producto],[data-margen-estilo=tecnica],[data-margen-estilo=calida]) .hoja:not([data-presentation]) h1:not([data-ritmo=propio] *) { font-size: 40px; line-height: 1.12; }
+:root:is([data-margen-estilo=producto],[data-margen-estilo=tecnica],[data-margen-estilo=calida]) .hoja:not([data-presentation]) h2:not([data-ritmo=propio] *) { font-size: 26px; line-height: 1.25; }
+:root:is([data-margen-estilo=producto],[data-margen-estilo=tecnica],[data-margen-estilo=calida]) .hoja:not([data-presentation]) h3:not([data-ritmo=propio] *) { font-size: 19px; line-height: 1.35; }
+@media (max-width: 639px) {
+  :root:is([data-margen-estilo=producto],[data-margen-estilo=tecnica],[data-margen-estilo=calida]) .hoja:not([data-presentation]) h1:not([data-ritmo=propio] *) { font-size: 32px; }
+  :root:is([data-margen-estilo=producto],[data-margen-estilo=tecnica],[data-margen-estilo=calida]) .hoja:not([data-presentation]) h2:not([data-ritmo=propio] *) { font-size: 23px; }
+}
+:root:is([data-margen-estilo=producto],[data-margen-estilo=tecnica],[data-margen-estilo=calida]) .card-editorial .card-valor { font-weight: 650; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+:root:is([data-margen-estilo=producto],[data-margen-estilo=tecnica],[data-margen-estilo=calida]) .card-editorial h4 { font-size: 21px; font-weight: 600; letter-spacing: -.015em; }
+
+/* 1 · Producto: sobria y neutra, como una herramienta. Etiquetas en sans, tablas en caja. */
+:root:is([data-margen-estilo=producto],[data-margen-estilo=calida]) .hoja :is(.ceja,figcaption,caption,th,.pildora,.cabecera-fecha,.procedencia,.tabla-caja .numero) { font-family: var(--sans); letter-spacing: 0; }
+:root[data-margen-estilo=producto] .hoja .ceja:not(.indice .ceja) { text-transform: none; font-size: 13px; font-weight: 550; color: var(--acento); }
+:root[data-margen-estilo=producto] .hoja .bajada { font-size: 17px; }
+:root[data-margen-estilo=producto] .tabla-caja { border: 1px solid var(--linea); border-radius: calc(8px * var(--radio, 1)); }
+:root[data-margen-estilo=producto] .tabla-caja th { font-size: 12.5px; font-weight: 600; }
+:root[data-margen-estilo=producto] .tabla-caja tbody tr:last-child > * { border-bottom: 0; }
+:root[data-margen-estilo=producto] .tabla-caja tfoot > tr > * { border-top: 1px solid var(--linea-fuerte); font-weight: 650; }
+:root[data-margen-estilo=producto] .aviso { border: 1px solid var(--linea); border-left: 3px solid var(--acento); border-radius: calc(6px * var(--radio, 1)); background: var(--panel); }
+
+/* 2 · Técnica oscura: Duotone Dark Sea, cifras y etiquetas en mono, líneas punteadas. */
+:root[data-margen-estilo=tecnica] .hoja .ceja:not(.indice .ceja)::before { content: '// '; color: var(--tinta-3); }
+:root[data-margen-estilo=tecnica] .hoja .ceja:not(.indice .ceja) { color: var(--azul); }
+:root[data-margen-estilo=tecnica] .card-editorial .card-valor { font-family: var(--mono); font-weight: 600; color: var(--acento); }
+:root[data-margen-estilo=tecnica] .card-editorial { position: relative; }
+:root[data-margen-estilo=tecnica] .card-editorial.card-dato::before { content: ''; position: absolute; left: -1px; top: 14px; bottom: 14px; width: 2px; background: var(--acento); }
+:root[data-margen-estilo=tecnica] .tabla-caja { border: 1px solid var(--linea); border-radius: calc(6px * var(--radio, 1)); }
+:root[data-margen-estilo=tecnica] .tabla-caja :is(td,tbody th) { border-bottom-style: dashed; }
+:root[data-margen-estilo=tecnica] .tabla-caja thead th { text-transform: uppercase; letter-spacing: .06em; font-size: 11.5px; }
+:root[data-margen-estilo=tecnica] .tabla-caja :is(tbody,tfoot) th { font: 14px/1.6 var(--sans); color: var(--tinta); }
+:root[data-margen-estilo=tecnica] .tabla-caja td { font-family: var(--mono); font-size: 13px; }
+:root[data-margen-estilo=tecnica] .tabla-caja tfoot > tr > * { color: var(--acento); border-bottom: 0; }
+:root[data-margen-estilo=tecnica] .aviso { border-radius: calc(6px * var(--radio, 1)); background: var(--panel); }
+
+/* 3 · Cálida de marca: letra redondeada, etiquetas en píldora, filas y piezas con superficie. */
+:root[data-margen-estilo=calida][data-estilo=sobrio] .hoja { font-family: var(--redonda); }
+:root[data-margen-estilo=calida][data-estilo=sobrio] .hoja :is(h1,h2,h3,h4) { font-weight: 760; letter-spacing: -.02em; }
+:root[data-margen-estilo=calida] .card-editorial .card-valor { font-weight: 800; }
+:root[data-margen-estilo=calida] .hoja .ceja:not(.indice .ceja) { width: fit-content; padding: 4px 11px; border-radius: 999px; background: var(--acento-suave); color: var(--acento); font-size: 12.5px; font-weight: 700; text-transform: none; }
+:root[data-margen-estilo=calida] .hoja .bajada { font-size: 18px; }
+:root[data-margen-estilo=calida] .card-editorial { border-color: transparent; background: var(--panel); }
+:root[data-margen-estilo=calida] .card-editorial.card-dato { background: var(--acento-suave); }
+:root[data-margen-estilo=calida] .card-editorial.card-dato .ceja { background: var(--panel); }
+:root[data-margen-estilo=calida] .ficha-decision { border-color: transparent; background: var(--panel); border-radius: calc(10px * var(--radio, 1)); }
+:root[data-margen-estilo=calida] .tabla-caja { border-block: 0; }
+:root[data-margen-estilo=calida] .tabla-caja table:not(.tabla-calor) { border-collapse: separate; border-spacing: 0 6px; }
+:root[data-margen-estilo=calida] .tabla-caja table:not(.tabla-calor) :is(td,th) { border-bottom: 0; }
+:root[data-margen-estilo=calida] .tabla-caja table:not(.tabla-calor) thead th { background: transparent; font-weight: 700; }
+:root[data-margen-estilo=calida] .tabla-caja table:not(.tabla-calor) tbody > tr > * { background: var(--panel); }
+:root[data-margen-estilo=calida] .tabla-caja table:not(.tabla-calor) tbody > tr > :first-child { border-radius: calc(6px * var(--radio, 1)) 0 0 calc(6px * var(--radio, 1)); font-weight: 700; }
+:root[data-margen-estilo=calida] .tabla-caja table:not(.tabla-calor) tbody > tr > :last-child { border-radius: 0 calc(6px * var(--radio, 1)) calc(6px * var(--radio, 1)) 0; }
+:root[data-margen-estilo=calida] .tabla-caja tfoot > tr > * { background: transparent; font-weight: 800; }
+:root[data-margen-estilo=calida] .aviso { border-left: 0; border-radius: calc(8px * var(--radio, 1)); background: var(--acento-suave); }
+
+/* 4 · Editorial refinada: la base editorial tal cual; no necesita reglas propias. */
+/* ESTILOS END */
+
 /* GENERATED THEMES — scripts/themes.py; edit packages/core/themes/families/. */
 :root[data-color-mode="light"] .paleta-mini[data-muestra-tema="editorial"] { --vista-papel:#fef8f2; --vista-tinta:#231e1a; --vista-acento:#a13f19; }
 :root[data-color-mode="dark"] .paleta-mini[data-muestra-tema="editorial"] { --vista-papel:#13110f; --vista-tinta:#e9dfd7; --vista-acento:#f1b798; }
+:root[data-theme="producto-light"] {
+  color-scheme:light;
+  --papel: #ffffff;
+  --panel: #f6f7f9;
+  --panel-2: #eceef2;
+  --tinta: #16181d;
+  --tinta-2: #4b5260;
+  --tinta-3: #5b6270;
+  --naranja: #4150dc;
+  --verde: #13774a;
+  --rojo: #b8342a;
+  --azul: #3a4bd0;
+  --linea: #d0d1d4;
+  --linea-fuerte: #8a8c8f;
+  --naranja-suave: #eceefc;
+  --verde-suave: #f6f7f9;
+  --rojo-suave: #f6f7f9;
+  --azul-suave: #f6f7f9;
+  --marcador: #4150dc;
+  --foco: #4150dc;
+  --globo-base: #eceef2;
+  --globo-arco: #5b6270;
+  --globo-punto: #4150dc;
+  --globo-glow: #eceef2;
+  --globo-dark: 0;
+  --globo-brillo: 2.4;
+  --grafica-1: #4150dc;
+  --grafica-2: #13774a;
+  --grafica-3: #b8342a;
+  --grafica-4: #3a4bd0;
+  --grafica-papel: #ffffff;
+  --grafica-tinta: #4b5260;
+  --calor-tinta: #16181d;
+  --calor-ausente: #eceef2;
+  --tabla-total: #f6f7f9;
+  --escena-1: #4150dc;
+  --escena-2: #13774a;
+  --escena-3: #b8342a;
+  --escena-tinta: #4b5260;
+  --sonido-papel: #f6f7f9;
+  --sonido-activo: #13774a;
+  --sonido-tinta: #16181d;
+  --escritura-trazo: #4150dc;
+  --escritura-papel: #f6f7f9;
+  --grafica-linea: var(--linea);
+  --tabla-elegida: var(--naranja-suave);
+  --escena-linea: var(--linea-fuerte);
+  --pieza-papel: var(--panel);
+  --pieza-tinta: var(--tinta);
+  --pieza-secundaria: var(--tinta-2);
+  --pieza-linea: var(--linea-fuerte);
+  --pieza-acento: var(--naranja);
+  --pieza-suave: var(--naranja-suave);
+  --pieza-sube: var(--verde);
+  --pieza-baja: var(--azul);
+  --apariencia-papel: var(--papel);
+  --apariencia-tinta: var(--tinta);
+  --apariencia-secundaria: var(--tinta-2);
+  --apariencia-linea: var(--linea-fuerte);
+  --apariencia-suave: var(--panel);
+  --papel-trama: var(--linea);
+  --sintaxis-numero: var(--azul);
+  --sintaxis-funcion: var(--naranja);
+  --calor-0: #fbfcfe;
+  --calor-1: #eeeffc;
+  --calor-2: #dfe1f9;
+  --calor-3: #d0d3f6;
+  --calor-4: #c0c5f3;
+  --plano-rejilla: #1853a00b;
+  --plano-rejilla-mayor: #1853a016;
+  --foto-fondo: #101114;
+  --foto-tinta: #f4f9ff;
+  --foto-borde: #ffffff20;
+  --foto-sombra: #00000033;
+}
+:root[data-color-mode="light"] .paleta-mini[data-muestra-tema="producto"] { --vista-papel:#ffffff; --vista-tinta:#16181d; --vista-acento:#4150dc; }
+:root[data-theme="producto-dark"] {
+  color-scheme:dark;
+  --papel: #121418;
+  --panel: #191c21;
+  --panel-2: #22262d;
+  --tinta: #eceef2;
+  --tinta-2: #b4bac5;
+  --tinta-3: #9aa1ad;
+  --naranja: #9aa4ff;
+  --verde: #4cc787;
+  --rojo: #f58a80;
+  --azul: #93b6ff;
+  --linea: #3d4045;
+  --linea-fuerte: #7e8185;
+  --naranja-suave: #20222f;
+  --verde-suave: #191c21;
+  --rojo-suave: #191c21;
+  --azul-suave: #191c21;
+  --marcador: #9aa4ff;
+  --foco: #9aa4ff;
+  --globo-base: #22262d;
+  --globo-arco: #9aa1ad;
+  --globo-punto: #9aa4ff;
+  --globo-glow: #22262d;
+  --globo-dark: .6;
+  --globo-brillo: 10;
+  --grafica-1: #9aa4ff;
+  --grafica-2: #4cc787;
+  --grafica-3: #f58a80;
+  --grafica-4: #93b6ff;
+  --grafica-papel: #121418;
+  --grafica-tinta: #b4bac5;
+  --calor-tinta: #eceef2;
+  --calor-ausente: #22262d;
+  --tabla-total: #191c21;
+  --escena-1: #9aa4ff;
+  --escena-2: #4cc787;
+  --escena-3: #f58a80;
+  --escena-tinta: #b4bac5;
+  --sonido-papel: #191c21;
+  --sonido-activo: #4cc787;
+  --sonido-tinta: #eceef2;
+  --escritura-trazo: #9aa4ff;
+  --escritura-papel: #191c21;
+  --grafica-linea: var(--linea);
+  --tabla-elegida: var(--naranja-suave);
+  --escena-linea: var(--linea-fuerte);
+  --pieza-papel: var(--panel);
+  --pieza-tinta: var(--tinta);
+  --pieza-secundaria: var(--tinta-2);
+  --pieza-linea: var(--linea-fuerte);
+  --pieza-acento: var(--naranja);
+  --pieza-suave: var(--naranja-suave);
+  --pieza-sube: var(--verde);
+  --pieza-baja: var(--azul);
+  --apariencia-papel: var(--papel);
+  --apariencia-tinta: var(--tinta);
+  --apariencia-secundaria: var(--tinta-2);
+  --apariencia-linea: var(--linea-fuerte);
+  --apariencia-suave: var(--panel);
+  --papel-trama: var(--linea);
+  --sintaxis-numero: var(--azul);
+  --sintaxis-funcion: var(--naranja);
+  --calor-0: #15171d;
+  --calor-1: #1e212d;
+  --calor-2: #292c3f;
+  --calor-3: #343852;
+  --calor-4: #3f4464;
+  --plano-rejilla: #ffffff0c;
+  --plano-rejilla-mayor: #ffffff18;
+  --foto-fondo: #101114;
+  --foto-tinta: #f4f9ff;
+  --foto-borde: #ffffff20;
+  --foto-sombra: #00000033;
+}
+:root[data-color-mode="dark"] .paleta-mini[data-muestra-tema="producto"] { --vista-papel:#121418; --vista-tinta:#eceef2; --vista-acento:#9aa4ff; }
+:root[data-theme="calida-light"] {
+  color-scheme:light;
+  --papel: #fff7ef;
+  --panel: #fdeee2;
+  --panel-2: #f8e3d2;
+  --tinta: #2b1d16;
+  --tinta-2: #5e4639;
+  --tinta-3: #6c5345;
+  --naranja: #b13d18;
+  --verde: #2b7444;
+  --rojo: #a32a2a;
+  --azul: #2f5c98;
+  --marca-acento: #e2542c;
+  --linea: #d9cabf;
+  --linea-fuerte: #988a80;
+  --naranja-suave: #f7e4da;
+  --verde-suave: #fdeee2;
+  --rojo-suave: #fdeee2;
+  --azul-suave: #fdeee2;
+  --marcador: #b13d18;
+  --foco: #b13d18;
+  --globo-base: #f8e3d2;
+  --globo-arco: #6c5345;
+  --globo-punto: #b13d18;
+  --globo-glow: #f8e3d2;
+  --globo-dark: 0;
+  --globo-brillo: 2.4;
+  --grafica-1: #b13d18;
+  --grafica-2: #2b7444;
+  --grafica-3: #a32a2a;
+  --grafica-4: #2f5c98;
+  --grafica-papel: #fff7ef;
+  --grafica-tinta: #5e4639;
+  --calor-tinta: #2b1d16;
+  --calor-ausente: #f8e3d2;
+  --tabla-total: #fdeee2;
+  --escena-1: #b13d18;
+  --escena-2: #2b7444;
+  --escena-3: #a32a2a;
+  --escena-tinta: #5e4639;
+  --sonido-papel: #fdeee2;
+  --sonido-activo: #2b7444;
+  --sonido-tinta: #2b1d16;
+  --escritura-trazo: #b13d18;
+  --escritura-papel: #fdeee2;
+  --grafica-linea: var(--linea);
+  --tabla-elegida: var(--naranja-suave);
+  --escena-linea: var(--linea-fuerte);
+  --pieza-papel: var(--panel);
+  --pieza-tinta: var(--tinta);
+  --pieza-secundaria: var(--tinta-2);
+  --pieza-linea: var(--linea-fuerte);
+  --pieza-acento: var(--naranja);
+  --pieza-suave: var(--naranja-suave);
+  --pieza-sube: var(--verde);
+  --pieza-baja: var(--azul);
+  --apariencia-papel: var(--papel);
+  --apariencia-tinta: var(--tinta);
+  --apariencia-secundaria: var(--tinta-2);
+  --apariencia-linea: var(--linea-fuerte);
+  --apariencia-suave: var(--panel);
+  --papel-trama: var(--linea);
+  --sintaxis-numero: var(--azul);
+  --sintaxis-funcion: var(--naranja);
+  --calor-0: #fdf3eb;
+  --calor-1: #f8e6dc;
+  --calor-2: #f2d7ca;
+  --calor-3: #ecc8b9;
+  --calor-4: #e5baa8;
+  --plano-rejilla: #1853a00b;
+  --plano-rejilla-mayor: #1853a016;
+  --foto-fondo: #101114;
+  --foto-tinta: #f4f9ff;
+  --foto-borde: #ffffff20;
+  --foto-sombra: #00000033;
+}
+:root[data-color-mode="light"] .paleta-mini[data-muestra-tema="calida"] { --vista-papel:#fff7ef; --vista-tinta:#2b1d16; --vista-acento:#b13d18; }
+:root[data-theme="calida-dark"] {
+  color-scheme:dark;
+  --papel: #211814;
+  --panel: #2a1f1a;
+  --panel-2: #342720;
+  --tinta: #fbede2;
+  --tinta-2: #dcc4b4;
+  --tinta-3: #c4a796;
+  --naranja: #ff8a5f;
+  --verde: #6bd093;
+  --rojo: #ff9a8a;
+  --azul: #93bcf0;
+  --marca-acento: #ff7a4f;
+  --linea: #4e423c;
+  --linea-fuerte: #8e827a;
+  --naranja-suave: #37231c;
+  --verde-suave: #2a1f1a;
+  --rojo-suave: #2a1f1a;
+  --azul-suave: #2a1f1a;
+  --marcador: #ff8a5f;
+  --foco: #ff8a5f;
+  --globo-base: #342720;
+  --globo-arco: #c4a796;
+  --globo-punto: #ff8a5f;
+  --globo-glow: #342720;
+  --globo-dark: .6;
+  --globo-brillo: 10;
+  --grafica-1: #ff8a5f;
+  --grafica-2: #6bd093;
+  --grafica-3: #ff9a8a;
+  --grafica-4: #93bcf0;
+  --grafica-papel: #211814;
+  --grafica-tinta: #dcc4b4;
+  --calor-tinta: #fbede2;
+  --calor-ausente: #342720;
+  --tabla-total: #2a1f1a;
+  --escena-1: #ff8a5f;
+  --escena-2: #6bd093;
+  --escena-3: #ff9a8a;
+  --escena-tinta: #dcc4b4;
+  --sonido-papel: #2a1f1a;
+  --sonido-activo: #6bd093;
+  --sonido-tinta: #fbede2;
+  --escritura-trazo: #ff8a5f;
+  --escritura-papel: #2a1f1a;
+  --grafica-linea: var(--linea);
+  --tabla-elegida: var(--naranja-suave);
+  --escena-linea: var(--linea-fuerte);
+  --pieza-papel: var(--panel);
+  --pieza-tinta: var(--tinta);
+  --pieza-secundaria: var(--tinta-2);
+  --pieza-linea: var(--linea-fuerte);
+  --pieza-acento: var(--naranja);
+  --pieza-suave: var(--naranja-suave);
+  --pieza-sube: var(--verde);
+  --pieza-baja: var(--azul);
+  --apariencia-papel: var(--papel);
+  --apariencia-tinta: var(--tinta);
+  --apariencia-secundaria: var(--tinta-2);
+  --apariencia-linea: var(--linea-fuerte);
+  --apariencia-suave: var(--panel);
+  --papel-trama: var(--linea);
+  --sintaxis-numero: var(--azul);
+  --sintaxis-funcion: var(--naranja);
+  --calor-0: #251a16;
+  --calor-1: #35221b;
+  --calor-2: #472b21;
+  --calor-3: #583427;
+  --calor-4: #6a3e2d;
+  --plano-rejilla: #ffffff0c;
+  --plano-rejilla-mayor: #ffffff18;
+  --foto-fondo: #101114;
+  --foto-tinta: #f4f9ff;
+  --foto-borde: #ffffff20;
+  --foto-sombra: #00000033;
+}
+:root[data-color-mode="dark"] .paleta-mini[data-muestra-tema="calida"] { --vista-papel:#211814; --vista-tinta:#fbede2; --vista-acento:#ff8a5f; }
 :root[data-theme="sea-light"] {
   color-scheme:light;
   --papel: #f1f7fa;
@@ -5697,6 +6078,8 @@ main.hoja[data-presentation]{margin-top:22px}
   <div class="apariencia-panel apariencia-explorador" id="panel-apariencia-principal" tabindex="0" role="region" aria-label="Opciones de apariencia, desplazables">
     <div class="apariencia-encabezado"><p class="apariencia-titulo">Apariencia</p><span data-tema-actual>Sistema</span></div>
 <div class="apariencia-pestanas" role="tablist" aria-label="Preferencias del documento"><button type="button" role="tab" id="preferencia-apariencia-principal-temas" aria-controls="preferencia-panel-apariencia-principal-temas" aria-selected="true" tabindex="0" data-preferencia-tab="temas">Temas</button><button type="button" role="tab" id="preferencia-apariencia-principal-letras" aria-controls="preferencia-panel-apariencia-principal-letras" aria-selected="false" tabindex="-1" data-preferencia-tab="letras">Letras</button><button type="button" role="tab" id="preferencia-apariencia-principal-sonido" aria-controls="preferencia-panel-apariencia-principal-sonido" aria-selected="false" tabindex="-1" data-preferencia-tab="sonido">Sonido</button></div><section role="tabpanel" tabindex="0" id="preferencia-panel-apariencia-principal-temas" aria-labelledby="preferencia-apariencia-principal-temas" data-preferencia-panel="temas"><fieldset class="apariencia-modos"><legend>Modo</legend><div><label><input type="radio" name="modo-apariencia-principal" value="light" data-elegir-modo><span>Claro</span></label><label><input type="radio" name="modo-apariencia-principal" value="dark" data-elegir-modo><span>Oscuro</span></label><label><input type="radio" name="modo-apariencia-principal" value="system" data-elegir-modo checked><span>Sistema</span></label></div><p data-modo-estado>Se adapta a la apariencia del dispositivo.</p></fieldset><div class="apariencia-filtros"><label>Buscar tema<input type="search" data-buscar-tema placeholder="Nombre o color" autocomplete="off"></label><label>Categoría<select data-familia-tema><option value="">Todas</option><option value="editorial">Editoriales</option><option value="marca">Marcas</option><option value="tecnico">Técnicos</option><option value="producto">Producto</option><option value="editor">Editores</option></select></label></div><fieldset class="apariencia"><legend class="sr-only">Paleta del documento</legend><div class="apariencia-colores" tabindex="0" role="region" aria-label="Temas disponibles, desplazables"><label data-tema-familia="editorial"><input type="radio" name="color-apariencia-principal" value="editorial" data-elegir-tema checked><span class="paleta-mini" data-muestra-tema="editorial" aria-hidden="true"><i></i><b></b></span><span>Editorial<small>Papel cálido · cobre</small></span></label>
+<label data-tema-familia="producto"><input type="radio" name="color-apariencia-principal" value="producto" data-elegir-tema><span class="paleta-mini" data-muestra-tema="producto" aria-hidden="true"><i></i><b></b></span><span>Producto<small>Blanco neutro · índigo</small></span></label>
+<label data-tema-familia="producto"><input type="radio" name="color-apariencia-principal" value="calida" data-elegir-tema><span class="paleta-mini" data-muestra-tema="calida" aria-hidden="true"><i></i><b></b></span><span>Cálida<small>Crema · coral</small></span></label>
 <label data-tema-familia="editorial"><input type="radio" name="color-apariencia-principal" value="sea" data-elegir-tema><span class="paleta-mini" data-muestra-tema="sea" aria-hidden="true"><i></i><b></b></span><span>Sea<small>Azul oceánico · menta</small></span></label>
 <label data-tema-familia="editorial"><input type="radio" name="color-apariencia-principal" value="oliva" data-elegir-tema><span class="paleta-mini" data-muestra-tema="oliva" aria-hidden="true"><i></i><b></b></span><span>Oliva<small>Botánico · verde</small></span></label>
 <label data-tema-familia="editorial"><input type="radio" name="color-apariencia-principal" value="arcilla" data-elegir-tema><span class="paleta-mini" data-muestra-tema="arcilla" aria-hidden="true"><i></i><b></b></span><span>Arcilla<small>Terracota · arena</small></span></label>
@@ -5711,7 +6094,7 @@ main.hoja[data-presentation]{margin-top:22px}
 <label data-tema-familia="editor"><input type="radio" name="color-apariencia-principal" value="modern" data-elegir-tema><span class="paleta-mini" data-muestra-tema="modern" aria-hidden="true"><i></i><b></b></span><span>Modern<small>VS Code · azul</small></span></label>
 <label data-tema-familia="editor"><input type="radio" name="color-apariencia-principal" value="github" data-elegir-tema><span class="paleta-mini" data-muestra-tema="github" aria-hidden="true"><i></i><b></b></span><span>GitHub<small>Neutros · azul</small></span></label>
 <label data-tema-familia="editor"><input type="radio" name="color-apariencia-principal" value="catppuccin" data-elegir-tema><span class="paleta-mini" data-muestra-tema="catppuccin" aria-hidden="true"><i></i><b></b></span><span>Catppuccin<small>Latte / Mocha · pastel</small></span></label>
-<label data-tema-familia="editor"><input type="radio" name="color-apariencia-principal" value="solarized" data-elegir-tema><span class="paleta-mini" data-muestra-tema="solarized" aria-hidden="true"><i></i><b></b></span><span>Solarized<small>Marfil / petróleo · cian</small></span></label></div></fieldset><p class="apariencia-resultados" data-temas-resultados role="status">16 temas · claro y oscuro</p><button type="button" data-limpiar-temas hidden>Limpiar búsqueda y filtros</button></section><section role="tabpanel" tabindex="0" id="preferencia-panel-apariencia-principal-letras" aria-labelledby="preferencia-apariencia-principal-letras" data-preferencia-panel="letras" hidden><fieldset class="apariencia"><legend>Combinaciones de lectura</legend><div class="apariencia-estilos" tabindex="0" role="region" aria-label="Combinaciones tipográficas, desplazables">
+<label data-tema-familia="editor"><input type="radio" name="color-apariencia-principal" value="solarized" data-elegir-tema><span class="paleta-mini" data-muestra-tema="solarized" aria-hidden="true"><i></i><b></b></span><span>Solarized<small>Marfil / petróleo · cian</small></span></label></div></fieldset><p class="apariencia-resultados" data-temas-resultados role="status">18 temas · claro y oscuro</p><button type="button" data-limpiar-temas hidden>Limpiar búsqueda y filtros</button></section><section role="tabpanel" tabindex="0" id="preferencia-panel-apariencia-principal-letras" aria-labelledby="preferencia-apariencia-principal-letras" data-preferencia-panel="letras" hidden><fieldset class="apariencia"><legend>Combinaciones de lectura</legend><div class="apariencia-estilos" tabindex="0" role="region" aria-label="Combinaciones tipográficas, desplazables">
       <label><input type="radio" name="estilo-apariencia-principal" value="editorial" data-elegir-estilo checked><span class="muestra-letra editorial" aria-hidden="true">Aa</span><span>Editorial<small>Instrument · Geist</small></span></label>
       <label><input type="radio" name="estilo-apariencia-principal" value="sobrio" data-elegir-estilo><span class="muestra-letra sobrio" aria-hidden="true">Aa</span><span>Sobrio<small>Geist · Geist</small></span></label>
       <label><input type="radio" name="estilo-apariencia-principal" value="tecnico" data-elegir-estilo><span class="muestra-letra tecnico" aria-hidden="true">Aa</span><span>Técnico<small>Mono · Geist</small></span></label>
@@ -6304,6 +6687,8 @@ main.hoja[data-presentation]{margin-top:22px}
   <div class="apariencia-panel apariencia-explorador" id="panel-apariencia-orbita" tabindex="0" role="region" aria-label="Opciones de apariencia, desplazables">
     <div class="apariencia-encabezado"><p class="apariencia-titulo">Apariencia</p><span data-tema-actual>Sistema</span></div>
 <div class="apariencia-pestanas" role="tablist" aria-label="Preferencias del documento"><button type="button" role="tab" id="preferencia-apariencia-orbita-temas" aria-controls="preferencia-panel-apariencia-orbita-temas" aria-selected="true" tabindex="0" data-preferencia-tab="temas">Temas</button><button type="button" role="tab" id="preferencia-apariencia-orbita-letras" aria-controls="preferencia-panel-apariencia-orbita-letras" aria-selected="false" tabindex="-1" data-preferencia-tab="letras">Letras</button><button type="button" role="tab" id="preferencia-apariencia-orbita-sonido" aria-controls="preferencia-panel-apariencia-orbita-sonido" aria-selected="false" tabindex="-1" data-preferencia-tab="sonido">Sonido</button></div><section role="tabpanel" tabindex="0" id="preferencia-panel-apariencia-orbita-temas" aria-labelledby="preferencia-apariencia-orbita-temas" data-preferencia-panel="temas"><fieldset class="apariencia-modos"><legend>Modo</legend><div><label><input type="radio" name="modo-apariencia-orbita" value="light" data-elegir-modo><span>Claro</span></label><label><input type="radio" name="modo-apariencia-orbita" value="dark" data-elegir-modo><span>Oscuro</span></label><label><input type="radio" name="modo-apariencia-orbita" value="system" data-elegir-modo checked><span>Sistema</span></label></div><p data-modo-estado>Se adapta a la apariencia del dispositivo.</p></fieldset><div class="apariencia-filtros"><label>Buscar tema<input type="search" data-buscar-tema placeholder="Nombre o color" autocomplete="off"></label><label>Categoría<select data-familia-tema><option value="">Todas</option><option value="editorial">Editoriales</option><option value="marca">Marcas</option><option value="tecnico">Técnicos</option><option value="producto">Producto</option><option value="editor">Editores</option></select></label></div><fieldset class="apariencia"><legend class="sr-only">Paleta del documento</legend><div class="apariencia-colores" tabindex="0" role="region" aria-label="Temas disponibles, desplazables"><label data-tema-familia="editorial"><input type="radio" name="color-apariencia-orbita" value="editorial" data-elegir-tema checked><span class="paleta-mini" data-muestra-tema="editorial" aria-hidden="true"><i></i><b></b></span><span>Editorial<small>Papel cálido · cobre</small></span></label>
+<label data-tema-familia="producto"><input type="radio" name="color-apariencia-orbita" value="producto" data-elegir-tema><span class="paleta-mini" data-muestra-tema="producto" aria-hidden="true"><i></i><b></b></span><span>Producto<small>Blanco neutro · índigo</small></span></label>
+<label data-tema-familia="producto"><input type="radio" name="color-apariencia-orbita" value="calida" data-elegir-tema><span class="paleta-mini" data-muestra-tema="calida" aria-hidden="true"><i></i><b></b></span><span>Cálida<small>Crema · coral</small></span></label>
 <label data-tema-familia="editorial"><input type="radio" name="color-apariencia-orbita" value="sea" data-elegir-tema><span class="paleta-mini" data-muestra-tema="sea" aria-hidden="true"><i></i><b></b></span><span>Sea<small>Azul oceánico · menta</small></span></label>
 <label data-tema-familia="editorial"><input type="radio" name="color-apariencia-orbita" value="oliva" data-elegir-tema><span class="paleta-mini" data-muestra-tema="oliva" aria-hidden="true"><i></i><b></b></span><span>Oliva<small>Botánico · verde</small></span></label>
 <label data-tema-familia="editorial"><input type="radio" name="color-apariencia-orbita" value="arcilla" data-elegir-tema><span class="paleta-mini" data-muestra-tema="arcilla" aria-hidden="true"><i></i><b></b></span><span>Arcilla<small>Terracota · arena</small></span></label>
@@ -6318,7 +6703,7 @@ main.hoja[data-presentation]{margin-top:22px}
 <label data-tema-familia="editor"><input type="radio" name="color-apariencia-orbita" value="modern" data-elegir-tema><span class="paleta-mini" data-muestra-tema="modern" aria-hidden="true"><i></i><b></b></span><span>Modern<small>VS Code · azul</small></span></label>
 <label data-tema-familia="editor"><input type="radio" name="color-apariencia-orbita" value="github" data-elegir-tema><span class="paleta-mini" data-muestra-tema="github" aria-hidden="true"><i></i><b></b></span><span>GitHub<small>Neutros · azul</small></span></label>
 <label data-tema-familia="editor"><input type="radio" name="color-apariencia-orbita" value="catppuccin" data-elegir-tema><span class="paleta-mini" data-muestra-tema="catppuccin" aria-hidden="true"><i></i><b></b></span><span>Catppuccin<small>Latte / Mocha · pastel</small></span></label>
-<label data-tema-familia="editor"><input type="radio" name="color-apariencia-orbita" value="solarized" data-elegir-tema><span class="paleta-mini" data-muestra-tema="solarized" aria-hidden="true"><i></i><b></b></span><span>Solarized<small>Marfil / petróleo · cian</small></span></label></div></fieldset><p class="apariencia-resultados" data-temas-resultados role="status">16 temas · claro y oscuro</p><button type="button" data-limpiar-temas hidden>Limpiar búsqueda y filtros</button></section><section role="tabpanel" tabindex="0" id="preferencia-panel-apariencia-orbita-letras" aria-labelledby="preferencia-apariencia-orbita-letras" data-preferencia-panel="letras" hidden><fieldset class="apariencia"><legend>Combinaciones de lectura</legend><div class="apariencia-estilos" tabindex="0" role="region" aria-label="Combinaciones tipográficas, desplazables">
+<label data-tema-familia="editor"><input type="radio" name="color-apariencia-orbita" value="solarized" data-elegir-tema><span class="paleta-mini" data-muestra-tema="solarized" aria-hidden="true"><i></i><b></b></span><span>Solarized<small>Marfil / petróleo · cian</small></span></label></div></fieldset><p class="apariencia-resultados" data-temas-resultados role="status">18 temas · claro y oscuro</p><button type="button" data-limpiar-temas hidden>Limpiar búsqueda y filtros</button></section><section role="tabpanel" tabindex="0" id="preferencia-panel-apariencia-orbita-letras" aria-labelledby="preferencia-apariencia-orbita-letras" data-preferencia-panel="letras" hidden><fieldset class="apariencia"><legend>Combinaciones de lectura</legend><div class="apariencia-estilos" tabindex="0" role="region" aria-label="Combinaciones tipográficas, desplazables">
       <label><input type="radio" name="estilo-apariencia-orbita" value="editorial" data-elegir-estilo checked><span class="muestra-letra editorial" aria-hidden="true">Aa</span><span>Editorial<small>Instrument · Geist</small></span></label>
       <label><input type="radio" name="estilo-apariencia-orbita" value="sobrio" data-elegir-estilo><span class="muestra-letra sobrio" aria-hidden="true">Aa</span><span>Sobrio<small>Geist · Geist</small></span></label>
       <label><input type="radio" name="estilo-apariencia-orbita" value="tecnico" data-elegir-estilo><span class="muestra-letra tecnico" aria-hidden="true">Aa</span><span>Técnico<small>Mono · Geist</small></span></label>
@@ -6344,6 +6729,8 @@ main.hoja[data-presentation]{margin-top:22px}
   <div class="apariencia-panel apariencia-explorador" id="panel-apariencia-etiqueta" tabindex="0" role="region" aria-label="Opciones de apariencia, desplazables">
     <div class="apariencia-encabezado"><p class="apariencia-titulo">Apariencia</p><span data-tema-actual>Sistema</span></div>
 <div class="apariencia-pestanas" role="tablist" aria-label="Preferencias del documento"><button type="button" role="tab" id="preferencia-apariencia-etiqueta-temas" aria-controls="preferencia-panel-apariencia-etiqueta-temas" aria-selected="true" tabindex="0" data-preferencia-tab="temas">Temas</button><button type="button" role="tab" id="preferencia-apariencia-etiqueta-letras" aria-controls="preferencia-panel-apariencia-etiqueta-letras" aria-selected="false" tabindex="-1" data-preferencia-tab="letras">Letras</button><button type="button" role="tab" id="preferencia-apariencia-etiqueta-sonido" aria-controls="preferencia-panel-apariencia-etiqueta-sonido" aria-selected="false" tabindex="-1" data-preferencia-tab="sonido">Sonido</button></div><section role="tabpanel" tabindex="0" id="preferencia-panel-apariencia-etiqueta-temas" aria-labelledby="preferencia-apariencia-etiqueta-temas" data-preferencia-panel="temas"><fieldset class="apariencia-modos"><legend>Modo</legend><div><label><input type="radio" name="modo-apariencia-etiqueta" value="light" data-elegir-modo><span>Claro</span></label><label><input type="radio" name="modo-apariencia-etiqueta" value="dark" data-elegir-modo><span>Oscuro</span></label><label><input type="radio" name="modo-apariencia-etiqueta" value="system" data-elegir-modo checked><span>Sistema</span></label></div><p data-modo-estado>Se adapta a la apariencia del dispositivo.</p></fieldset><div class="apariencia-filtros"><label>Buscar tema<input type="search" data-buscar-tema placeholder="Nombre o color" autocomplete="off"></label><label>Categoría<select data-familia-tema><option value="">Todas</option><option value="editorial">Editoriales</option><option value="marca">Marcas</option><option value="tecnico">Técnicos</option><option value="producto">Producto</option><option value="editor">Editores</option></select></label></div><fieldset class="apariencia"><legend class="sr-only">Paleta del documento</legend><div class="apariencia-colores" tabindex="0" role="region" aria-label="Temas disponibles, desplazables"><label data-tema-familia="editorial"><input type="radio" name="color-apariencia-etiqueta" value="editorial" data-elegir-tema checked><span class="paleta-mini" data-muestra-tema="editorial" aria-hidden="true"><i></i><b></b></span><span>Editorial<small>Papel cálido · cobre</small></span></label>
+<label data-tema-familia="producto"><input type="radio" name="color-apariencia-etiqueta" value="producto" data-elegir-tema><span class="paleta-mini" data-muestra-tema="producto" aria-hidden="true"><i></i><b></b></span><span>Producto<small>Blanco neutro · índigo</small></span></label>
+<label data-tema-familia="producto"><input type="radio" name="color-apariencia-etiqueta" value="calida" data-elegir-tema><span class="paleta-mini" data-muestra-tema="calida" aria-hidden="true"><i></i><b></b></span><span>Cálida<small>Crema · coral</small></span></label>
 <label data-tema-familia="editorial"><input type="radio" name="color-apariencia-etiqueta" value="sea" data-elegir-tema><span class="paleta-mini" data-muestra-tema="sea" aria-hidden="true"><i></i><b></b></span><span>Sea<small>Azul oceánico · menta</small></span></label>
 <label data-tema-familia="editorial"><input type="radio" name="color-apariencia-etiqueta" value="oliva" data-elegir-tema><span class="paleta-mini" data-muestra-tema="oliva" aria-hidden="true"><i></i><b></b></span><span>Oliva<small>Botánico · verde</small></span></label>
 <label data-tema-familia="editorial"><input type="radio" name="color-apariencia-etiqueta" value="arcilla" data-elegir-tema><span class="paleta-mini" data-muestra-tema="arcilla" aria-hidden="true"><i></i><b></b></span><span>Arcilla<small>Terracota · arena</small></span></label>
@@ -6358,7 +6745,7 @@ main.hoja[data-presentation]{margin-top:22px}
 <label data-tema-familia="editor"><input type="radio" name="color-apariencia-etiqueta" value="modern" data-elegir-tema><span class="paleta-mini" data-muestra-tema="modern" aria-hidden="true"><i></i><b></b></span><span>Modern<small>VS Code · azul</small></span></label>
 <label data-tema-familia="editor"><input type="radio" name="color-apariencia-etiqueta" value="github" data-elegir-tema><span class="paleta-mini" data-muestra-tema="github" aria-hidden="true"><i></i><b></b></span><span>GitHub<small>Neutros · azul</small></span></label>
 <label data-tema-familia="editor"><input type="radio" name="color-apariencia-etiqueta" value="catppuccin" data-elegir-tema><span class="paleta-mini" data-muestra-tema="catppuccin" aria-hidden="true"><i></i><b></b></span><span>Catppuccin<small>Latte / Mocha · pastel</small></span></label>
-<label data-tema-familia="editor"><input type="radio" name="color-apariencia-etiqueta" value="solarized" data-elegir-tema><span class="paleta-mini" data-muestra-tema="solarized" aria-hidden="true"><i></i><b></b></span><span>Solarized<small>Marfil / petróleo · cian</small></span></label></div></fieldset><p class="apariencia-resultados" data-temas-resultados role="status">16 temas · claro y oscuro</p><button type="button" data-limpiar-temas hidden>Limpiar búsqueda y filtros</button></section><section role="tabpanel" tabindex="0" id="preferencia-panel-apariencia-etiqueta-letras" aria-labelledby="preferencia-apariencia-etiqueta-letras" data-preferencia-panel="letras" hidden><fieldset class="apariencia"><legend>Combinaciones de lectura</legend><div class="apariencia-estilos" tabindex="0" role="region" aria-label="Combinaciones tipográficas, desplazables">
+<label data-tema-familia="editor"><input type="radio" name="color-apariencia-etiqueta" value="solarized" data-elegir-tema><span class="paleta-mini" data-muestra-tema="solarized" aria-hidden="true"><i></i><b></b></span><span>Solarized<small>Marfil / petróleo · cian</small></span></label></div></fieldset><p class="apariencia-resultados" data-temas-resultados role="status">18 temas · claro y oscuro</p><button type="button" data-limpiar-temas hidden>Limpiar búsqueda y filtros</button></section><section role="tabpanel" tabindex="0" id="preferencia-panel-apariencia-etiqueta-letras" aria-labelledby="preferencia-apariencia-etiqueta-letras" data-preferencia-panel="letras" hidden><fieldset class="apariencia"><legend>Combinaciones de lectura</legend><div class="apariencia-estilos" tabindex="0" role="region" aria-label="Combinaciones tipográficas, desplazables">
       <label><input type="radio" name="estilo-apariencia-etiqueta" value="editorial" data-elegir-estilo checked><span class="muestra-letra editorial" aria-hidden="true">Aa</span><span>Editorial<small>Instrument · Geist</small></span></label>
       <label><input type="radio" name="estilo-apariencia-etiqueta" value="sobrio" data-elegir-estilo><span class="muestra-letra sobrio" aria-hidden="true">Aa</span><span>Sobrio<small>Geist · Geist</small></span></label>
       <label><input type="radio" name="estilo-apariencia-etiqueta" value="tecnico" data-elegir-estilo><span class="muestra-letra tecnico" aria-hidden="true">Aa</span><span>Técnico<small>Mono · Geist</small></span></label>
@@ -6384,6 +6771,8 @@ main.hoja[data-presentation]{margin-top:22px}
   <div class="apariencia-panel apariencia-explorador" id="panel-apariencia-capsula" tabindex="0" role="region" aria-label="Opciones de apariencia, desplazables">
     <div class="apariencia-encabezado"><p class="apariencia-titulo">Apariencia</p><span data-tema-actual>Sistema</span></div>
 <div class="apariencia-pestanas" role="tablist" aria-label="Preferencias del documento"><button type="button" role="tab" id="preferencia-apariencia-capsula-temas" aria-controls="preferencia-panel-apariencia-capsula-temas" aria-selected="true" tabindex="0" data-preferencia-tab="temas">Temas</button><button type="button" role="tab" id="preferencia-apariencia-capsula-letras" aria-controls="preferencia-panel-apariencia-capsula-letras" aria-selected="false" tabindex="-1" data-preferencia-tab="letras">Letras</button><button type="button" role="tab" id="preferencia-apariencia-capsula-sonido" aria-controls="preferencia-panel-apariencia-capsula-sonido" aria-selected="false" tabindex="-1" data-preferencia-tab="sonido">Sonido</button></div><section role="tabpanel" tabindex="0" id="preferencia-panel-apariencia-capsula-temas" aria-labelledby="preferencia-apariencia-capsula-temas" data-preferencia-panel="temas"><fieldset class="apariencia-modos"><legend>Modo</legend><div><label><input type="radio" name="modo-apariencia-capsula" value="light" data-elegir-modo><span>Claro</span></label><label><input type="radio" name="modo-apariencia-capsula" value="dark" data-elegir-modo><span>Oscuro</span></label><label><input type="radio" name="modo-apariencia-capsula" value="system" data-elegir-modo checked><span>Sistema</span></label></div><p data-modo-estado>Se adapta a la apariencia del dispositivo.</p></fieldset><div class="apariencia-filtros"><label>Buscar tema<input type="search" data-buscar-tema placeholder="Nombre o color" autocomplete="off"></label><label>Categoría<select data-familia-tema><option value="">Todas</option><option value="editorial">Editoriales</option><option value="marca">Marcas</option><option value="tecnico">Técnicos</option><option value="producto">Producto</option><option value="editor">Editores</option></select></label></div><fieldset class="apariencia"><legend class="sr-only">Paleta del documento</legend><div class="apariencia-colores" tabindex="0" role="region" aria-label="Temas disponibles, desplazables"><label data-tema-familia="editorial"><input type="radio" name="color-apariencia-capsula" value="editorial" data-elegir-tema checked><span class="paleta-mini" data-muestra-tema="editorial" aria-hidden="true"><i></i><b></b></span><span>Editorial<small>Papel cálido · cobre</small></span></label>
+<label data-tema-familia="producto"><input type="radio" name="color-apariencia-capsula" value="producto" data-elegir-tema><span class="paleta-mini" data-muestra-tema="producto" aria-hidden="true"><i></i><b></b></span><span>Producto<small>Blanco neutro · índigo</small></span></label>
+<label data-tema-familia="producto"><input type="radio" name="color-apariencia-capsula" value="calida" data-elegir-tema><span class="paleta-mini" data-muestra-tema="calida" aria-hidden="true"><i></i><b></b></span><span>Cálida<small>Crema · coral</small></span></label>
 <label data-tema-familia="editorial"><input type="radio" name="color-apariencia-capsula" value="sea" data-elegir-tema><span class="paleta-mini" data-muestra-tema="sea" aria-hidden="true"><i></i><b></b></span><span>Sea<small>Azul oceánico · menta</small></span></label>
 <label data-tema-familia="editorial"><input type="radio" name="color-apariencia-capsula" value="oliva" data-elegir-tema><span class="paleta-mini" data-muestra-tema="oliva" aria-hidden="true"><i></i><b></b></span><span>Oliva<small>Botánico · verde</small></span></label>
 <label data-tema-familia="editorial"><input type="radio" name="color-apariencia-capsula" value="arcilla" data-elegir-tema><span class="paleta-mini" data-muestra-tema="arcilla" aria-hidden="true"><i></i><b></b></span><span>Arcilla<small>Terracota · arena</small></span></label>
@@ -6398,7 +6787,7 @@ main.hoja[data-presentation]{margin-top:22px}
 <label data-tema-familia="editor"><input type="radio" name="color-apariencia-capsula" value="modern" data-elegir-tema><span class="paleta-mini" data-muestra-tema="modern" aria-hidden="true"><i></i><b></b></span><span>Modern<small>VS Code · azul</small></span></label>
 <label data-tema-familia="editor"><input type="radio" name="color-apariencia-capsula" value="github" data-elegir-tema><span class="paleta-mini" data-muestra-tema="github" aria-hidden="true"><i></i><b></b></span><span>GitHub<small>Neutros · azul</small></span></label>
 <label data-tema-familia="editor"><input type="radio" name="color-apariencia-capsula" value="catppuccin" data-elegir-tema><span class="paleta-mini" data-muestra-tema="catppuccin" aria-hidden="true"><i></i><b></b></span><span>Catppuccin<small>Latte / Mocha · pastel</small></span></label>
-<label data-tema-familia="editor"><input type="radio" name="color-apariencia-capsula" value="solarized" data-elegir-tema><span class="paleta-mini" data-muestra-tema="solarized" aria-hidden="true"><i></i><b></b></span><span>Solarized<small>Marfil / petróleo · cian</small></span></label></div></fieldset><p class="apariencia-resultados" data-temas-resultados role="status">16 temas · claro y oscuro</p><button type="button" data-limpiar-temas hidden>Limpiar búsqueda y filtros</button></section><section role="tabpanel" tabindex="0" id="preferencia-panel-apariencia-capsula-letras" aria-labelledby="preferencia-apariencia-capsula-letras" data-preferencia-panel="letras" hidden><fieldset class="apariencia"><legend>Combinaciones de lectura</legend><div class="apariencia-estilos" tabindex="0" role="region" aria-label="Combinaciones tipográficas, desplazables">
+<label data-tema-familia="editor"><input type="radio" name="color-apariencia-capsula" value="solarized" data-elegir-tema><span class="paleta-mini" data-muestra-tema="solarized" aria-hidden="true"><i></i><b></b></span><span>Solarized<small>Marfil / petróleo · cian</small></span></label></div></fieldset><p class="apariencia-resultados" data-temas-resultados role="status">18 temas · claro y oscuro</p><button type="button" data-limpiar-temas hidden>Limpiar búsqueda y filtros</button></section><section role="tabpanel" tabindex="0" id="preferencia-panel-apariencia-capsula-letras" aria-labelledby="preferencia-apariencia-capsula-letras" data-preferencia-panel="letras" hidden><fieldset class="apariencia"><legend>Combinaciones de lectura</legend><div class="apariencia-estilos" tabindex="0" role="region" aria-label="Combinaciones tipográficas, desplazables">
       <label><input type="radio" name="estilo-apariencia-capsula" value="editorial" data-elegir-estilo checked><span class="muestra-letra editorial" aria-hidden="true">Aa</span><span>Editorial<small>Instrument · Geist</small></span></label>
       <label><input type="radio" name="estilo-apariencia-capsula" value="sobrio" data-elegir-estilo><span class="muestra-letra sobrio" aria-hidden="true">Aa</span><span>Sobrio<small>Geist · Geist</small></span></label>
       <label><input type="radio" name="estilo-apariencia-capsula" value="tecnico" data-elegir-estilo><span class="muestra-letra tecnico" aria-hidden="true">Aa</span><span>Técnico<small>Mono · Geist</small></span></label>
@@ -6431,6 +6820,8 @@ main.hoja[data-presentation]{margin-top:22px}
   &lt;div class=&quot;apariencia-panel apariencia-explorador&quot; id=&quot;panel-apariencia-orbita&quot; tabindex=&quot;0&quot; role=&quot;region&quot; aria-label=&quot;Opciones de apariencia, desplazables&quot;&gt;
     &lt;div class=&quot;apariencia-encabezado&quot;&gt;&lt;p class=&quot;apariencia-titulo&quot;&gt;Apariencia&lt;/p&gt;&lt;span data-tema-actual&gt;Sistema&lt;/span&gt;&lt;/div&gt;
 &lt;div class=&quot;apariencia-pestanas&quot; role=&quot;tablist&quot; aria-label=&quot;Preferencias del documento&quot;&gt;&lt;button type=&quot;button&quot; role=&quot;tab&quot; id=&quot;preferencia-apariencia-orbita-temas&quot; aria-controls=&quot;preferencia-panel-apariencia-orbita-temas&quot; aria-selected=&quot;true&quot; tabindex=&quot;0&quot; data-preferencia-tab=&quot;temas&quot;&gt;Temas&lt;/button&gt;&lt;button type=&quot;button&quot; role=&quot;tab&quot; id=&quot;preferencia-apariencia-orbita-letras&quot; aria-controls=&quot;preferencia-panel-apariencia-orbita-letras&quot; aria-selected=&quot;false&quot; tabindex=&quot;-1&quot; data-preferencia-tab=&quot;letras&quot;&gt;Letras&lt;/button&gt;&lt;button type=&quot;button&quot; role=&quot;tab&quot; id=&quot;preferencia-apariencia-orbita-sonido&quot; aria-controls=&quot;preferencia-panel-apariencia-orbita-sonido&quot; aria-selected=&quot;false&quot; tabindex=&quot;-1&quot; data-preferencia-tab=&quot;sonido&quot;&gt;Sonido&lt;/button&gt;&lt;/div&gt;&lt;section role=&quot;tabpanel&quot; tabindex=&quot;0&quot; id=&quot;preferencia-panel-apariencia-orbita-temas&quot; aria-labelledby=&quot;preferencia-apariencia-orbita-temas&quot; data-preferencia-panel=&quot;temas&quot;&gt;&lt;fieldset class=&quot;apariencia-modos&quot;&gt;&lt;legend&gt;Modo&lt;/legend&gt;&lt;div&gt;&lt;label&gt;&lt;input type=&quot;radio&quot; name=&quot;modo-apariencia-orbita&quot; value=&quot;light&quot; data-elegir-modo&gt;&lt;span&gt;Claro&lt;/span&gt;&lt;/label&gt;&lt;label&gt;&lt;input type=&quot;radio&quot; name=&quot;modo-apariencia-orbita&quot; value=&quot;dark&quot; data-elegir-modo&gt;&lt;span&gt;Oscuro&lt;/span&gt;&lt;/label&gt;&lt;label&gt;&lt;input type=&quot;radio&quot; name=&quot;modo-apariencia-orbita&quot; value=&quot;system&quot; data-elegir-modo checked&gt;&lt;span&gt;Sistema&lt;/span&gt;&lt;/label&gt;&lt;/div&gt;&lt;p data-modo-estado&gt;Se adapta a la apariencia del dispositivo.&lt;/p&gt;&lt;/fieldset&gt;&lt;div class=&quot;apariencia-filtros&quot;&gt;&lt;label&gt;Buscar tema&lt;input type=&quot;search&quot; data-buscar-tema placeholder=&quot;Nombre o color&quot; autocomplete=&quot;off&quot;&gt;&lt;/label&gt;&lt;label&gt;Categoría&lt;select data-familia-tema&gt;&lt;option value=&quot;&quot;&gt;Todas&lt;/option&gt;&lt;option value=&quot;editorial&quot;&gt;Editoriales&lt;/option&gt;&lt;option value=&quot;marca&quot;&gt;Marcas&lt;/option&gt;&lt;option value=&quot;tecnico&quot;&gt;Técnicos&lt;/option&gt;&lt;option value=&quot;producto&quot;&gt;Producto&lt;/option&gt;&lt;option value=&quot;editor&quot;&gt;Editores&lt;/option&gt;&lt;/select&gt;&lt;/label&gt;&lt;/div&gt;&lt;fieldset class=&quot;apariencia&quot;&gt;&lt;legend class=&quot;sr-only&quot;&gt;Paleta del documento&lt;/legend&gt;&lt;div class=&quot;apariencia-colores&quot; tabindex=&quot;0&quot; role=&quot;region&quot; aria-label=&quot;Temas disponibles, desplazables&quot;&gt;&lt;label data-tema-familia=&quot;editorial&quot;&gt;&lt;input type=&quot;radio&quot; name=&quot;color-apariencia-orbita&quot; value=&quot;editorial&quot; data-elegir-tema checked&gt;&lt;span class=&quot;paleta-mini&quot; data-muestra-tema=&quot;editorial&quot; aria-hidden=&quot;true&quot;&gt;&lt;i&gt;&lt;/i&gt;&lt;b&gt;&lt;/b&gt;&lt;/span&gt;&lt;span&gt;Editorial&lt;small&gt;Papel cálido · cobre&lt;/small&gt;&lt;/span&gt;&lt;/label&gt;
+&lt;label data-tema-familia=&quot;producto&quot;&gt;&lt;input type=&quot;radio&quot; name=&quot;color-apariencia-orbita&quot; value=&quot;producto&quot; data-elegir-tema&gt;&lt;span class=&quot;paleta-mini&quot; data-muestra-tema=&quot;producto&quot; aria-hidden=&quot;true&quot;&gt;&lt;i&gt;&lt;/i&gt;&lt;b&gt;&lt;/b&gt;&lt;/span&gt;&lt;span&gt;Producto&lt;small&gt;Blanco neutro · índigo&lt;/small&gt;&lt;/span&gt;&lt;/label&gt;
+&lt;label data-tema-familia=&quot;producto&quot;&gt;&lt;input type=&quot;radio&quot; name=&quot;color-apariencia-orbita&quot; value=&quot;calida&quot; data-elegir-tema&gt;&lt;span class=&quot;paleta-mini&quot; data-muestra-tema=&quot;calida&quot; aria-hidden=&quot;true&quot;&gt;&lt;i&gt;&lt;/i&gt;&lt;b&gt;&lt;/b&gt;&lt;/span&gt;&lt;span&gt;Cálida&lt;small&gt;Crema · coral&lt;/small&gt;&lt;/span&gt;&lt;/label&gt;
 &lt;label data-tema-familia=&quot;editorial&quot;&gt;&lt;input type=&quot;radio&quot; name=&quot;color-apariencia-orbita&quot; value=&quot;sea&quot; data-elegir-tema&gt;&lt;span class=&quot;paleta-mini&quot; data-muestra-tema=&quot;sea&quot; aria-hidden=&quot;true&quot;&gt;&lt;i&gt;&lt;/i&gt;&lt;b&gt;&lt;/b&gt;&lt;/span&gt;&lt;span&gt;Sea&lt;small&gt;Azul oceánico · menta&lt;/small&gt;&lt;/span&gt;&lt;/label&gt;
 &lt;label data-tema-familia=&quot;editorial&quot;&gt;&lt;input type=&quot;radio&quot; name=&quot;color-apariencia-orbita&quot; value=&quot;oliva&quot; data-elegir-tema&gt;&lt;span class=&quot;paleta-mini&quot; data-muestra-tema=&quot;oliva&quot; aria-hidden=&quot;true&quot;&gt;&lt;i&gt;&lt;/i&gt;&lt;b&gt;&lt;/b&gt;&lt;/span&gt;&lt;span&gt;Oliva&lt;small&gt;Botánico · verde&lt;/small&gt;&lt;/span&gt;&lt;/label&gt;
 &lt;label data-tema-familia=&quot;editorial&quot;&gt;&lt;input type=&quot;radio&quot; name=&quot;color-apariencia-orbita&quot; value=&quot;arcilla&quot; data-elegir-tema&gt;&lt;span class=&quot;paleta-mini&quot; data-muestra-tema=&quot;arcilla&quot; aria-hidden=&quot;true&quot;&gt;&lt;i&gt;&lt;/i&gt;&lt;b&gt;&lt;/b&gt;&lt;/span&gt;&lt;span&gt;Arcilla&lt;small&gt;Terracota · arena&lt;/small&gt;&lt;/span&gt;&lt;/label&gt;
@@ -6445,7 +6836,7 @@ main.hoja[data-presentation]{margin-top:22px}
 &lt;label data-tema-familia=&quot;editor&quot;&gt;&lt;input type=&quot;radio&quot; name=&quot;color-apariencia-orbita&quot; value=&quot;modern&quot; data-elegir-tema&gt;&lt;span class=&quot;paleta-mini&quot; data-muestra-tema=&quot;modern&quot; aria-hidden=&quot;true&quot;&gt;&lt;i&gt;&lt;/i&gt;&lt;b&gt;&lt;/b&gt;&lt;/span&gt;&lt;span&gt;Modern&lt;small&gt;VS Code · azul&lt;/small&gt;&lt;/span&gt;&lt;/label&gt;
 &lt;label data-tema-familia=&quot;editor&quot;&gt;&lt;input type=&quot;radio&quot; name=&quot;color-apariencia-orbita&quot; value=&quot;github&quot; data-elegir-tema&gt;&lt;span class=&quot;paleta-mini&quot; data-muestra-tema=&quot;github&quot; aria-hidden=&quot;true&quot;&gt;&lt;i&gt;&lt;/i&gt;&lt;b&gt;&lt;/b&gt;&lt;/span&gt;&lt;span&gt;GitHub&lt;small&gt;Neutros · azul&lt;/small&gt;&lt;/span&gt;&lt;/label&gt;
 &lt;label data-tema-familia=&quot;editor&quot;&gt;&lt;input type=&quot;radio&quot; name=&quot;color-apariencia-orbita&quot; value=&quot;catppuccin&quot; data-elegir-tema&gt;&lt;span class=&quot;paleta-mini&quot; data-muestra-tema=&quot;catppuccin&quot; aria-hidden=&quot;true&quot;&gt;&lt;i&gt;&lt;/i&gt;&lt;b&gt;&lt;/b&gt;&lt;/span&gt;&lt;span&gt;Catppuccin&lt;small&gt;Latte / Mocha · pastel&lt;/small&gt;&lt;/span&gt;&lt;/label&gt;
-&lt;label data-tema-familia=&quot;editor&quot;&gt;&lt;input type=&quot;radio&quot; name=&quot;color-apariencia-orbita&quot; value=&quot;solarized&quot; data-elegir-tema&gt;&lt;span class=&quot;paleta-mini&quot; data-muestra-tema=&quot;solarized&quot; aria-hidden=&quot;true&quot;&gt;&lt;i&gt;&lt;/i&gt;&lt;b&gt;&lt;/b&gt;&lt;/span&gt;&lt;span&gt;Solarized&lt;small&gt;Marfil / petróleo · cian&lt;/small&gt;&lt;/span&gt;&lt;/label&gt;&lt;/div&gt;&lt;/fieldset&gt;&lt;p class=&quot;apariencia-resultados&quot; data-temas-resultados role=&quot;status&quot;&gt;16 temas · claro y oscuro&lt;/p&gt;&lt;button type=&quot;button&quot; data-limpiar-temas hidden&gt;Limpiar búsqueda y filtros&lt;/button&gt;&lt;/section&gt;&lt;section role=&quot;tabpanel&quot; tabindex=&quot;0&quot; id=&quot;preferencia-panel-apariencia-orbita-letras&quot; aria-labelledby=&quot;preferencia-apariencia-orbita-letras&quot; data-preferencia-panel=&quot;letras&quot; hidden&gt;&lt;fieldset class=&quot;apariencia&quot;&gt;&lt;legend&gt;Combinaciones de lectura&lt;/legend&gt;&lt;div class=&quot;apariencia-estilos&quot; tabindex=&quot;0&quot; role=&quot;region&quot; aria-label=&quot;Combinaciones tipográficas, desplazables&quot;&gt;
+&lt;label data-tema-familia=&quot;editor&quot;&gt;&lt;input type=&quot;radio&quot; name=&quot;color-apariencia-orbita&quot; value=&quot;solarized&quot; data-elegir-tema&gt;&lt;span class=&quot;paleta-mini&quot; data-muestra-tema=&quot;solarized&quot; aria-hidden=&quot;true&quot;&gt;&lt;i&gt;&lt;/i&gt;&lt;b&gt;&lt;/b&gt;&lt;/span&gt;&lt;span&gt;Solarized&lt;small&gt;Marfil / petróleo · cian&lt;/small&gt;&lt;/span&gt;&lt;/label&gt;&lt;/div&gt;&lt;/fieldset&gt;&lt;p class=&quot;apariencia-resultados&quot; data-temas-resultados role=&quot;status&quot;&gt;18 temas · claro y oscuro&lt;/p&gt;&lt;button type=&quot;button&quot; data-limpiar-temas hidden&gt;Limpiar búsqueda y filtros&lt;/button&gt;&lt;/section&gt;&lt;section role=&quot;tabpanel&quot; tabindex=&quot;0&quot; id=&quot;preferencia-panel-apariencia-orbita-letras&quot; aria-labelledby=&quot;preferencia-apariencia-orbita-letras&quot; data-preferencia-panel=&quot;letras&quot; hidden&gt;&lt;fieldset class=&quot;apariencia&quot;&gt;&lt;legend&gt;Combinaciones de lectura&lt;/legend&gt;&lt;div class=&quot;apariencia-estilos&quot; tabindex=&quot;0&quot; role=&quot;region&quot; aria-label=&quot;Combinaciones tipográficas, desplazables&quot;&gt;
       &lt;label&gt;&lt;input type=&quot;radio&quot; name=&quot;estilo-apariencia-orbita&quot; value=&quot;editorial&quot; data-elegir-estilo checked&gt;&lt;span class=&quot;muestra-letra editorial&quot; aria-hidden=&quot;true&quot;&gt;Aa&lt;/span&gt;&lt;span&gt;Editorial&lt;small&gt;Instrument · Geist&lt;/small&gt;&lt;/span&gt;&lt;/label&gt;
       &lt;label&gt;&lt;input type=&quot;radio&quot; name=&quot;estilo-apariencia-orbita&quot; value=&quot;sobrio&quot; data-elegir-estilo&gt;&lt;span class=&quot;muestra-letra sobrio&quot; aria-hidden=&quot;true&quot;&gt;Aa&lt;/span&gt;&lt;span&gt;Sobrio&lt;small&gt;Geist · Geist&lt;/small&gt;&lt;/span&gt;&lt;/label&gt;
       &lt;label&gt;&lt;input type=&quot;radio&quot; name=&quot;estilo-apariencia-orbita&quot; value=&quot;tecnico&quot; data-elegir-estilo&gt;&lt;span class=&quot;muestra-letra tecnico&quot; aria-hidden=&quot;true&quot;&gt;Aa&lt;/span&gt;&lt;span&gt;Técnico&lt;small&gt;Mono · Geist&lt;/small&gt;&lt;/span&gt;&lt;/label&gt;
@@ -6471,6 +6862,8 @@ main.hoja[data-presentation]{margin-top:22px}
   &lt;div class=&quot;apariencia-panel apariencia-explorador&quot; id=&quot;panel-apariencia-etiqueta&quot; tabindex=&quot;0&quot; role=&quot;region&quot; aria-label=&quot;Opciones de apariencia, desplazables&quot;&gt;
     &lt;div class=&quot;apariencia-encabezado&quot;&gt;&lt;p class=&quot;apariencia-titulo&quot;&gt;Apariencia&lt;/p&gt;&lt;span data-tema-actual&gt;Sistema&lt;/span&gt;&lt;/div&gt;
 &lt;div class=&quot;apariencia-pestanas&quot; role=&quot;tablist&quot; aria-label=&quot;Preferencias del documento&quot;&gt;&lt;button type=&quot;button&quot; role=&quot;tab&quot; id=&quot;preferencia-apariencia-etiqueta-temas&quot; aria-controls=&quot;preferencia-panel-apariencia-etiqueta-temas&quot; aria-selected=&quot;true&quot; tabindex=&quot;0&quot; data-preferencia-tab=&quot;temas&quot;&gt;Temas&lt;/button&gt;&lt;button type=&quot;button&quot; role=&quot;tab&quot; id=&quot;preferencia-apariencia-etiqueta-letras&quot; aria-controls=&quot;preferencia-panel-apariencia-etiqueta-letras&quot; aria-selected=&quot;false&quot; tabindex=&quot;-1&quot; data-preferencia-tab=&quot;letras&quot;&gt;Letras&lt;/button&gt;&lt;button type=&quot;button&quot; role=&quot;tab&quot; id=&quot;preferencia-apariencia-etiqueta-sonido&quot; aria-controls=&quot;preferencia-panel-apariencia-etiqueta-sonido&quot; aria-selected=&quot;false&quot; tabindex=&quot;-1&quot; data-preferencia-tab=&quot;sonido&quot;&gt;Sonido&lt;/button&gt;&lt;/div&gt;&lt;section role=&quot;tabpanel&quot; tabindex=&quot;0&quot; id=&quot;preferencia-panel-apariencia-etiqueta-temas&quot; aria-labelledby=&quot;preferencia-apariencia-etiqueta-temas&quot; data-preferencia-panel=&quot;temas&quot;&gt;&lt;fieldset class=&quot;apariencia-modos&quot;&gt;&lt;legend&gt;Modo&lt;/legend&gt;&lt;div&gt;&lt;label&gt;&lt;input type=&quot;radio&quot; name=&quot;modo-apariencia-etiqueta&quot; value=&quot;light&quot; data-elegir-modo&gt;&lt;span&gt;Claro&lt;/span&gt;&lt;/label&gt;&lt;label&gt;&lt;input type=&quot;radio&quot; name=&quot;modo-apariencia-etiqueta&quot; value=&quot;dark&quot; data-elegir-modo&gt;&lt;span&gt;Oscuro&lt;/span&gt;&lt;/label&gt;&lt;label&gt;&lt;input type=&quot;radio&quot; name=&quot;modo-apariencia-etiqueta&quot; value=&quot;system&quot; data-elegir-modo checked&gt;&lt;span&gt;Sistema&lt;/span&gt;&lt;/label&gt;&lt;/div&gt;&lt;p data-modo-estado&gt;Se adapta a la apariencia del dispositivo.&lt;/p&gt;&lt;/fieldset&gt;&lt;div class=&quot;apariencia-filtros&quot;&gt;&lt;label&gt;Buscar tema&lt;input type=&quot;search&quot; data-buscar-tema placeholder=&quot;Nombre o color&quot; autocomplete=&quot;off&quot;&gt;&lt;/label&gt;&lt;label&gt;Categoría&lt;select data-familia-tema&gt;&lt;option value=&quot;&quot;&gt;Todas&lt;/option&gt;&lt;option value=&quot;editorial&quot;&gt;Editoriales&lt;/option&gt;&lt;option value=&quot;marca&quot;&gt;Marcas&lt;/option&gt;&lt;option value=&quot;tecnico&quot;&gt;Técnicos&lt;/option&gt;&lt;option value=&quot;producto&quot;&gt;Producto&lt;/option&gt;&lt;option value=&quot;editor&quot;&gt;Editores&lt;/option&gt;&lt;/select&gt;&lt;/label&gt;&lt;/div&gt;&lt;fieldset class=&quot;apariencia&quot;&gt;&lt;legend class=&quot;sr-only&quot;&gt;Paleta del documento&lt;/legend&gt;&lt;div class=&quot;apariencia-colores&quot; tabindex=&quot;0&quot; role=&quot;region&quot; aria-label=&quot;Temas disponibles, desplazables&quot;&gt;&lt;label data-tema-familia=&quot;editorial&quot;&gt;&lt;input type=&quot;radio&quot; name=&quot;color-apariencia-etiqueta&quot; value=&quot;editorial&quot; data-elegir-tema checked&gt;&lt;span class=&quot;paleta-mini&quot; data-muestra-tema=&quot;editorial&quot; aria-hidden=&quot;true&quot;&gt;&lt;i&gt;&lt;/i&gt;&lt;b&gt;&lt;/b&gt;&lt;/span&gt;&lt;span&gt;Editorial&lt;small&gt;Papel cálido · cobre&lt;/small&gt;&lt;/span&gt;&lt;/label&gt;
+&lt;label data-tema-familia=&quot;producto&quot;&gt;&lt;input type=&quot;radio&quot; name=&quot;color-apariencia-etiqueta&quot; value=&quot;producto&quot; data-elegir-tema&gt;&lt;span class=&quot;paleta-mini&quot; data-muestra-tema=&quot;producto&quot; aria-hidden=&quot;true&quot;&gt;&lt;i&gt;&lt;/i&gt;&lt;b&gt;&lt;/b&gt;&lt;/span&gt;&lt;span&gt;Producto&lt;small&gt;Blanco neutro · índigo&lt;/small&gt;&lt;/span&gt;&lt;/label&gt;
+&lt;label data-tema-familia=&quot;producto&quot;&gt;&lt;input type=&quot;radio&quot; name=&quot;color-apariencia-etiqueta&quot; value=&quot;calida&quot; data-elegir-tema&gt;&lt;span class=&quot;paleta-mini&quot; data-muestra-tema=&quot;calida&quot; aria-hidden=&quot;true&quot;&gt;&lt;i&gt;&lt;/i&gt;&lt;b&gt;&lt;/b&gt;&lt;/span&gt;&lt;span&gt;Cálida&lt;small&gt;Crema · coral&lt;/small&gt;&lt;/span&gt;&lt;/label&gt;
 &lt;label data-tema-familia=&quot;editorial&quot;&gt;&lt;input type=&quot;radio&quot; name=&quot;color-apariencia-etiqueta&quot; value=&quot;sea&quot; data-elegir-tema&gt;&lt;span class=&quot;paleta-mini&quot; data-muestra-tema=&quot;sea&quot; aria-hidden=&quot;true&quot;&gt;&lt;i&gt;&lt;/i&gt;&lt;b&gt;&lt;/b&gt;&lt;/span&gt;&lt;span&gt;Sea&lt;small&gt;Azul oceánico · menta&lt;/small&gt;&lt;/span&gt;&lt;/label&gt;
 &lt;label data-tema-familia=&quot;editorial&quot;&gt;&lt;input type=&quot;radio&quot; name=&quot;color-apariencia-etiqueta&quot; value=&quot;oliva&quot; data-elegir-tema&gt;&lt;span class=&quot;paleta-mini&quot; data-muestra-tema=&quot;oliva&quot; aria-hidden=&quot;true&quot;&gt;&lt;i&gt;&lt;/i&gt;&lt;b&gt;&lt;/b&gt;&lt;/span&gt;&lt;span&gt;Oliva&lt;small&gt;Botánico · verde&lt;/small&gt;&lt;/span&gt;&lt;/label&gt;
 &lt;label data-tema-familia=&quot;editorial&quot;&gt;&lt;input type=&quot;radio&quot; name=&quot;color-apariencia-etiqueta&quot; value=&quot;arcilla&quot; data-elegir-tema&gt;&lt;span class=&quot;paleta-mini&quot; data-muestra-tema=&quot;arcilla&quot; aria-hidden=&quot;true&quot;&gt;&lt;i&gt;&lt;/i&gt;&lt;b&gt;&lt;/b&gt;&lt;/span&gt;&lt;span&gt;Arcilla&lt;small&gt;Terracota · arena&lt;/small&gt;&lt;/span&gt;&lt;/label&gt;
@@ -6485,7 +6878,7 @@ main.hoja[data-presentation]{margin-top:22px}
 &lt;label data-tema-familia=&quot;editor&quot;&gt;&lt;input type=&quot;radio&quot; name=&quot;color-apariencia-etiqueta&quot; value=&quot;modern&quot; data-elegir-tema&gt;&lt;span class=&quot;paleta-mini&quot; data-muestra-tema=&quot;modern&quot; aria-hidden=&quot;true&quot;&gt;&lt;i&gt;&lt;/i&gt;&lt;b&gt;&lt;/b&gt;&lt;/span&gt;&lt;span&gt;Modern&lt;small&gt;VS Code · azul&lt;/small&gt;&lt;/span&gt;&lt;/label&gt;
 &lt;label data-tema-familia=&quot;editor&quot;&gt;&lt;input type=&quot;radio&quot; name=&quot;color-apariencia-etiqueta&quot; value=&quot;github&quot; data-elegir-tema&gt;&lt;span class=&quot;paleta-mini&quot; data-muestra-tema=&quot;github&quot; aria-hidden=&quot;true&quot;&gt;&lt;i&gt;&lt;/i&gt;&lt;b&gt;&lt;/b&gt;&lt;/span&gt;&lt;span&gt;GitHub&lt;small&gt;Neutros · azul&lt;/small&gt;&lt;/span&gt;&lt;/label&gt;
 &lt;label data-tema-familia=&quot;editor&quot;&gt;&lt;input type=&quot;radio&quot; name=&quot;color-apariencia-etiqueta&quot; value=&quot;catppuccin&quot; data-elegir-tema&gt;&lt;span class=&quot;paleta-mini&quot; data-muestra-tema=&quot;catppuccin&quot; aria-hidden=&quot;true&quot;&gt;&lt;i&gt;&lt;/i&gt;&lt;b&gt;&lt;/b&gt;&lt;/span&gt;&lt;span&gt;Catppuccin&lt;small&gt;Latte / Mocha · pastel&lt;/small&gt;&lt;/span&gt;&lt;/label&gt;
-&lt;label data-tema-familia=&quot;editor&quot;&gt;&lt;input type=&quot;radio&quot; name=&quot;color-apariencia-etiqueta&quot; value=&quot;solarized&quot; data-elegir-tema&gt;&lt;span class=&quot;paleta-mini&quot; data-muestra-tema=&quot;solarized&quot; aria-hidden=&quot;true&quot;&gt;&lt;i&gt;&lt;/i&gt;&lt;b&gt;&lt;/b&gt;&lt;/span&gt;&lt;span&gt;Solarized&lt;small&gt;Marfil / petróleo · cian&lt;/small&gt;&lt;/span&gt;&lt;/label&gt;&lt;/div&gt;&lt;/fieldset&gt;&lt;p class=&quot;apariencia-resultados&quot; data-temas-resultados role=&quot;status&quot;&gt;16 temas · claro y oscuro&lt;/p&gt;&lt;button type=&quot;button&quot; data-limpiar-temas hidden&gt;Limpiar búsqueda y filtros&lt;/button&gt;&lt;/section&gt;&lt;section role=&quot;tabpanel&quot; tabindex=&quot;0&quot; id=&quot;preferencia-panel-apariencia-etiqueta-letras&quot; aria-labelledby=&quot;preferencia-apariencia-etiqueta-letras&quot; data-preferencia-panel=&quot;letras&quot; hidden&gt;&lt;fieldset class=&quot;apariencia&quot;&gt;&lt;legend&gt;Combinaciones de lectura&lt;/legend&gt;&lt;div class=&quot;apariencia-estilos&quot; tabindex=&quot;0&quot; role=&quot;region&quot; aria-label=&quot;Combinaciones tipográficas, desplazables&quot;&gt;
+&lt;label data-tema-familia=&quot;editor&quot;&gt;&lt;input type=&quot;radio&quot; name=&quot;color-apariencia-etiqueta&quot; value=&quot;solarized&quot; data-elegir-tema&gt;&lt;span class=&quot;paleta-mini&quot; data-muestra-tema=&quot;solarized&quot; aria-hidden=&quot;true&quot;&gt;&lt;i&gt;&lt;/i&gt;&lt;b&gt;&lt;/b&gt;&lt;/span&gt;&lt;span&gt;Solarized&lt;small&gt;Marfil / petróleo · cian&lt;/small&gt;&lt;/span&gt;&lt;/label&gt;&lt;/div&gt;&lt;/fieldset&gt;&lt;p class=&quot;apariencia-resultados&quot; data-temas-resultados role=&quot;status&quot;&gt;18 temas · claro y oscuro&lt;/p&gt;&lt;button type=&quot;button&quot; data-limpiar-temas hidden&gt;Limpiar búsqueda y filtros&lt;/button&gt;&lt;/section&gt;&lt;section role=&quot;tabpanel&quot; tabindex=&quot;0&quot; id=&quot;preferencia-panel-apariencia-etiqueta-letras&quot; aria-labelledby=&quot;preferencia-apariencia-etiqueta-letras&quot; data-preferencia-panel=&quot;letras&quot; hidden&gt;&lt;fieldset class=&quot;apariencia&quot;&gt;&lt;legend&gt;Combinaciones de lectura&lt;/legend&gt;&lt;div class=&quot;apariencia-estilos&quot; tabindex=&quot;0&quot; role=&quot;region&quot; aria-label=&quot;Combinaciones tipográficas, desplazables&quot;&gt;
       &lt;label&gt;&lt;input type=&quot;radio&quot; name=&quot;estilo-apariencia-etiqueta&quot; value=&quot;editorial&quot; data-elegir-estilo checked&gt;&lt;span class=&quot;muestra-letra editorial&quot; aria-hidden=&quot;true&quot;&gt;Aa&lt;/span&gt;&lt;span&gt;Editorial&lt;small&gt;Instrument · Geist&lt;/small&gt;&lt;/span&gt;&lt;/label&gt;
       &lt;label&gt;&lt;input type=&quot;radio&quot; name=&quot;estilo-apariencia-etiqueta&quot; value=&quot;sobrio&quot; data-elegir-estilo&gt;&lt;span class=&quot;muestra-letra sobrio&quot; aria-hidden=&quot;true&quot;&gt;Aa&lt;/span&gt;&lt;span&gt;Sobrio&lt;small&gt;Geist · Geist&lt;/small&gt;&lt;/span&gt;&lt;/label&gt;
       &lt;label&gt;&lt;input type=&quot;radio&quot; name=&quot;estilo-apariencia-etiqueta&quot; value=&quot;tecnico&quot; data-elegir-estilo&gt;&lt;span class=&quot;muestra-letra tecnico&quot; aria-hidden=&quot;true&quot;&gt;Aa&lt;/span&gt;&lt;span&gt;Técnico&lt;small&gt;Mono · Geist&lt;/small&gt;&lt;/span&gt;&lt;/label&gt;
@@ -6511,6 +6904,8 @@ main.hoja[data-presentation]{margin-top:22px}
   &lt;div class=&quot;apariencia-panel apariencia-explorador&quot; id=&quot;panel-apariencia-capsula&quot; tabindex=&quot;0&quot; role=&quot;region&quot; aria-label=&quot;Opciones de apariencia, desplazables&quot;&gt;
     &lt;div class=&quot;apariencia-encabezado&quot;&gt;&lt;p class=&quot;apariencia-titulo&quot;&gt;Apariencia&lt;/p&gt;&lt;span data-tema-actual&gt;Sistema&lt;/span&gt;&lt;/div&gt;
 &lt;div class=&quot;apariencia-pestanas&quot; role=&quot;tablist&quot; aria-label=&quot;Preferencias del documento&quot;&gt;&lt;button type=&quot;button&quot; role=&quot;tab&quot; id=&quot;preferencia-apariencia-capsula-temas&quot; aria-controls=&quot;preferencia-panel-apariencia-capsula-temas&quot; aria-selected=&quot;true&quot; tabindex=&quot;0&quot; data-preferencia-tab=&quot;temas&quot;&gt;Temas&lt;/button&gt;&lt;button type=&quot;button&quot; role=&quot;tab&quot; id=&quot;preferencia-apariencia-capsula-letras&quot; aria-controls=&quot;preferencia-panel-apariencia-capsula-letras&quot; aria-selected=&quot;false&quot; tabindex=&quot;-1&quot; data-preferencia-tab=&quot;letras&quot;&gt;Letras&lt;/button&gt;&lt;button type=&quot;button&quot; role=&quot;tab&quot; id=&quot;preferencia-apariencia-capsula-sonido&quot; aria-controls=&quot;preferencia-panel-apariencia-capsula-sonido&quot; aria-selected=&quot;false&quot; tabindex=&quot;-1&quot; data-preferencia-tab=&quot;sonido&quot;&gt;Sonido&lt;/button&gt;&lt;/div&gt;&lt;section role=&quot;tabpanel&quot; tabindex=&quot;0&quot; id=&quot;preferencia-panel-apariencia-capsula-temas&quot; aria-labelledby=&quot;preferencia-apariencia-capsula-temas&quot; data-preferencia-panel=&quot;temas&quot;&gt;&lt;fieldset class=&quot;apariencia-modos&quot;&gt;&lt;legend&gt;Modo&lt;/legend&gt;&lt;div&gt;&lt;label&gt;&lt;input type=&quot;radio&quot; name=&quot;modo-apariencia-capsula&quot; value=&quot;light&quot; data-elegir-modo&gt;&lt;span&gt;Claro&lt;/span&gt;&lt;/label&gt;&lt;label&gt;&lt;input type=&quot;radio&quot; name=&quot;modo-apariencia-capsula&quot; value=&quot;dark&quot; data-elegir-modo&gt;&lt;span&gt;Oscuro&lt;/span&gt;&lt;/label&gt;&lt;label&gt;&lt;input type=&quot;radio&quot; name=&quot;modo-apariencia-capsula&quot; value=&quot;system&quot; data-elegir-modo checked&gt;&lt;span&gt;Sistema&lt;/span&gt;&lt;/label&gt;&lt;/div&gt;&lt;p data-modo-estado&gt;Se adapta a la apariencia del dispositivo.&lt;/p&gt;&lt;/fieldset&gt;&lt;div class=&quot;apariencia-filtros&quot;&gt;&lt;label&gt;Buscar tema&lt;input type=&quot;search&quot; data-buscar-tema placeholder=&quot;Nombre o color&quot; autocomplete=&quot;off&quot;&gt;&lt;/label&gt;&lt;label&gt;Categoría&lt;select data-familia-tema&gt;&lt;option value=&quot;&quot;&gt;Todas&lt;/option&gt;&lt;option value=&quot;editorial&quot;&gt;Editoriales&lt;/option&gt;&lt;option value=&quot;marca&quot;&gt;Marcas&lt;/option&gt;&lt;option value=&quot;tecnico&quot;&gt;Técnicos&lt;/option&gt;&lt;option value=&quot;producto&quot;&gt;Producto&lt;/option&gt;&lt;option value=&quot;editor&quot;&gt;Editores&lt;/option&gt;&lt;/select&gt;&lt;/label&gt;&lt;/div&gt;&lt;fieldset class=&quot;apariencia&quot;&gt;&lt;legend class=&quot;sr-only&quot;&gt;Paleta del documento&lt;/legend&gt;&lt;div class=&quot;apariencia-colores&quot; tabindex=&quot;0&quot; role=&quot;region&quot; aria-label=&quot;Temas disponibles, desplazables&quot;&gt;&lt;label data-tema-familia=&quot;editorial&quot;&gt;&lt;input type=&quot;radio&quot; name=&quot;color-apariencia-capsula&quot; value=&quot;editorial&quot; data-elegir-tema checked&gt;&lt;span class=&quot;paleta-mini&quot; data-muestra-tema=&quot;editorial&quot; aria-hidden=&quot;true&quot;&gt;&lt;i&gt;&lt;/i&gt;&lt;b&gt;&lt;/b&gt;&lt;/span&gt;&lt;span&gt;Editorial&lt;small&gt;Papel cálido · cobre&lt;/small&gt;&lt;/span&gt;&lt;/label&gt;
+&lt;label data-tema-familia=&quot;producto&quot;&gt;&lt;input type=&quot;radio&quot; name=&quot;color-apariencia-capsula&quot; value=&quot;producto&quot; data-elegir-tema&gt;&lt;span class=&quot;paleta-mini&quot; data-muestra-tema=&quot;producto&quot; aria-hidden=&quot;true&quot;&gt;&lt;i&gt;&lt;/i&gt;&lt;b&gt;&lt;/b&gt;&lt;/span&gt;&lt;span&gt;Producto&lt;small&gt;Blanco neutro · índigo&lt;/small&gt;&lt;/span&gt;&lt;/label&gt;
+&lt;label data-tema-familia=&quot;producto&quot;&gt;&lt;input type=&quot;radio&quot; name=&quot;color-apariencia-capsula&quot; value=&quot;calida&quot; data-elegir-tema&gt;&lt;span class=&quot;paleta-mini&quot; data-muestra-tema=&quot;calida&quot; aria-hidden=&quot;true&quot;&gt;&lt;i&gt;&lt;/i&gt;&lt;b&gt;&lt;/b&gt;&lt;/span&gt;&lt;span&gt;Cálida&lt;small&gt;Crema · coral&lt;/small&gt;&lt;/span&gt;&lt;/label&gt;
 &lt;label data-tema-familia=&quot;editorial&quot;&gt;&lt;input type=&quot;radio&quot; name=&quot;color-apariencia-capsula&quot; value=&quot;sea&quot; data-elegir-tema&gt;&lt;span class=&quot;paleta-mini&quot; data-muestra-tema=&quot;sea&quot; aria-hidden=&quot;true&quot;&gt;&lt;i&gt;&lt;/i&gt;&lt;b&gt;&lt;/b&gt;&lt;/span&gt;&lt;span&gt;Sea&lt;small&gt;Azul oceánico · menta&lt;/small&gt;&lt;/span&gt;&lt;/label&gt;
 &lt;label data-tema-familia=&quot;editorial&quot;&gt;&lt;input type=&quot;radio&quot; name=&quot;color-apariencia-capsula&quot; value=&quot;oliva&quot; data-elegir-tema&gt;&lt;span class=&quot;paleta-mini&quot; data-muestra-tema=&quot;oliva&quot; aria-hidden=&quot;true&quot;&gt;&lt;i&gt;&lt;/i&gt;&lt;b&gt;&lt;/b&gt;&lt;/span&gt;&lt;span&gt;Oliva&lt;small&gt;Botánico · verde&lt;/small&gt;&lt;/span&gt;&lt;/label&gt;
 &lt;label data-tema-familia=&quot;editorial&quot;&gt;&lt;input type=&quot;radio&quot; name=&quot;color-apariencia-capsula&quot; value=&quot;arcilla&quot; data-elegir-tema&gt;&lt;span class=&quot;paleta-mini&quot; data-muestra-tema=&quot;arcilla&quot; aria-hidden=&quot;true&quot;&gt;&lt;i&gt;&lt;/i&gt;&lt;b&gt;&lt;/b&gt;&lt;/span&gt;&lt;span&gt;Arcilla&lt;small&gt;Terracota · arena&lt;/small&gt;&lt;/span&gt;&lt;/label&gt;
@@ -6525,7 +6920,7 @@ main.hoja[data-presentation]{margin-top:22px}
 &lt;label data-tema-familia=&quot;editor&quot;&gt;&lt;input type=&quot;radio&quot; name=&quot;color-apariencia-capsula&quot; value=&quot;modern&quot; data-elegir-tema&gt;&lt;span class=&quot;paleta-mini&quot; data-muestra-tema=&quot;modern&quot; aria-hidden=&quot;true&quot;&gt;&lt;i&gt;&lt;/i&gt;&lt;b&gt;&lt;/b&gt;&lt;/span&gt;&lt;span&gt;Modern&lt;small&gt;VS Code · azul&lt;/small&gt;&lt;/span&gt;&lt;/label&gt;
 &lt;label data-tema-familia=&quot;editor&quot;&gt;&lt;input type=&quot;radio&quot; name=&quot;color-apariencia-capsula&quot; value=&quot;github&quot; data-elegir-tema&gt;&lt;span class=&quot;paleta-mini&quot; data-muestra-tema=&quot;github&quot; aria-hidden=&quot;true&quot;&gt;&lt;i&gt;&lt;/i&gt;&lt;b&gt;&lt;/b&gt;&lt;/span&gt;&lt;span&gt;GitHub&lt;small&gt;Neutros · azul&lt;/small&gt;&lt;/span&gt;&lt;/label&gt;
 &lt;label data-tema-familia=&quot;editor&quot;&gt;&lt;input type=&quot;radio&quot; name=&quot;color-apariencia-capsula&quot; value=&quot;catppuccin&quot; data-elegir-tema&gt;&lt;span class=&quot;paleta-mini&quot; data-muestra-tema=&quot;catppuccin&quot; aria-hidden=&quot;true&quot;&gt;&lt;i&gt;&lt;/i&gt;&lt;b&gt;&lt;/b&gt;&lt;/span&gt;&lt;span&gt;Catppuccin&lt;small&gt;Latte / Mocha · pastel&lt;/small&gt;&lt;/span&gt;&lt;/label&gt;
-&lt;label data-tema-familia=&quot;editor&quot;&gt;&lt;input type=&quot;radio&quot; name=&quot;color-apariencia-capsula&quot; value=&quot;solarized&quot; data-elegir-tema&gt;&lt;span class=&quot;paleta-mini&quot; data-muestra-tema=&quot;solarized&quot; aria-hidden=&quot;true&quot;&gt;&lt;i&gt;&lt;/i&gt;&lt;b&gt;&lt;/b&gt;&lt;/span&gt;&lt;span&gt;Solarized&lt;small&gt;Marfil / petróleo · cian&lt;/small&gt;&lt;/span&gt;&lt;/label&gt;&lt;/div&gt;&lt;/fieldset&gt;&lt;p class=&quot;apariencia-resultados&quot; data-temas-resultados role=&quot;status&quot;&gt;16 temas · claro y oscuro&lt;/p&gt;&lt;button type=&quot;button&quot; data-limpiar-temas hidden&gt;Limpiar búsqueda y filtros&lt;/button&gt;&lt;/section&gt;&lt;section role=&quot;tabpanel&quot; tabindex=&quot;0&quot; id=&quot;preferencia-panel-apariencia-capsula-letras&quot; aria-labelledby=&quot;preferencia-apariencia-capsula-letras&quot; data-preferencia-panel=&quot;letras&quot; hidden&gt;&lt;fieldset class=&quot;apariencia&quot;&gt;&lt;legend&gt;Combinaciones de lectura&lt;/legend&gt;&lt;div class=&quot;apariencia-estilos&quot; tabindex=&quot;0&quot; role=&quot;region&quot; aria-label=&quot;Combinaciones tipográficas, desplazables&quot;&gt;
+&lt;label data-tema-familia=&quot;editor&quot;&gt;&lt;input type=&quot;radio&quot; name=&quot;color-apariencia-capsula&quot; value=&quot;solarized&quot; data-elegir-tema&gt;&lt;span class=&quot;paleta-mini&quot; data-muestra-tema=&quot;solarized&quot; aria-hidden=&quot;true&quot;&gt;&lt;i&gt;&lt;/i&gt;&lt;b&gt;&lt;/b&gt;&lt;/span&gt;&lt;span&gt;Solarized&lt;small&gt;Marfil / petróleo · cian&lt;/small&gt;&lt;/span&gt;&lt;/label&gt;&lt;/div&gt;&lt;/fieldset&gt;&lt;p class=&quot;apariencia-resultados&quot; data-temas-resultados role=&quot;status&quot;&gt;18 temas · claro y oscuro&lt;/p&gt;&lt;button type=&quot;button&quot; data-limpiar-temas hidden&gt;Limpiar búsqueda y filtros&lt;/button&gt;&lt;/section&gt;&lt;section role=&quot;tabpanel&quot; tabindex=&quot;0&quot; id=&quot;preferencia-panel-apariencia-capsula-letras&quot; aria-labelledby=&quot;preferencia-apariencia-capsula-letras&quot; data-preferencia-panel=&quot;letras&quot; hidden&gt;&lt;fieldset class=&quot;apariencia&quot;&gt;&lt;legend&gt;Combinaciones de lectura&lt;/legend&gt;&lt;div class=&quot;apariencia-estilos&quot; tabindex=&quot;0&quot; role=&quot;region&quot; aria-label=&quot;Combinaciones tipográficas, desplazables&quot;&gt;
       &lt;label&gt;&lt;input type=&quot;radio&quot; name=&quot;estilo-apariencia-capsula&quot; value=&quot;editorial&quot; data-elegir-estilo checked&gt;&lt;span class=&quot;muestra-letra editorial&quot; aria-hidden=&quot;true&quot;&gt;Aa&lt;/span&gt;&lt;span&gt;Editorial&lt;small&gt;Instrument · Geist&lt;/small&gt;&lt;/span&gt;&lt;/label&gt;
       &lt;label&gt;&lt;input type=&quot;radio&quot; name=&quot;estilo-apariencia-capsula&quot; value=&quot;sobrio&quot; data-elegir-estilo&gt;&lt;span class=&quot;muestra-letra sobrio&quot; aria-hidden=&quot;true&quot;&gt;Aa&lt;/span&gt;&lt;span&gt;Sobrio&lt;small&gt;Geist · Geist&lt;/small&gt;&lt;/span&gt;&lt;/label&gt;
       &lt;label&gt;&lt;input type=&quot;radio&quot; name=&quot;estilo-apariencia-capsula&quot; value=&quot;tecnico&quot; data-elegir-estilo&gt;&lt;span class=&quot;muestra-letra tecnico&quot; aria-hidden=&quot;true&quot;&gt;Aa&lt;/span&gt;&lt;span&gt;Técnico&lt;small&gt;Mono · Geist&lt;/small&gt;&lt;/span&gt;&lt;/label&gt;
@@ -8713,12 +9108,16 @@ Origen: sin sesión conectada; no inventar una referencia.&lt;/code&gt;&lt;/pre&
   'use strict';
   const root = document.documentElement;
   const selectors = document.querySelectorAll('[data-tema]');
-  /* REGISTRO TEMAS */ const themeRegistry = {"familias":[{"id":"editorial","nombre":"Editorial","grupo":"editorial","descripcion":"Papel cálido · cobre","light":"light","dark":"dark"},{"id":"sea","nombre":"Sea","grupo":"editorial","descripcion":"Azul oceánico · menta","light":"sea-light","dark":"sea"},{"id":"oliva","nombre":"Oliva","grupo":"editorial","descripcion":"Botánico · verde","light":"oliva","dark":"oliva-dark"},{"id":"arcilla","nombre":"Arcilla","grupo":"editorial","descripcion":"Terracota · arena","light":"arcilla","dark":"arcilla-dark"},{"id":"ciruela","nombre":"Ciruela","grupo":"editorial","descripcion":"Malva · tinta violeta","light":"ciruela-light","dark":"ciruela"},{"id":"liftit","nombre":"Liftit","grupo":"marca","descripcion":"LMS · Ribbon, Bay y coral","light":"liftit-light","dark":"liftit-dark"},{"id":"tikin","nombre":"Tikin","grupo":"marca","descripcion":"Blanco y negro · rojo Tikin","light":"tikin-light","dark":"tikin-dark"},{"id":"catabum","nombre":"Catabum","grupo":"marca","descripcion":"Comunidad · violeta y magenta","light":"catabum-light","dark":"catabum-dark"},{"id":"kaira","nombre":"Kaira","grupo":"marca","descripcion":"Warm paper · deep plum · antique gold","light":"kaira-light","dark":"kaira-dark"},{"id":"blueprint","nombre":"Blueprint","grupo":"tecnico","descripcion":"Plano · cuadrícula","light":"blueprint-light","dark":"blueprint"},{"id":"hacker","nombre":"Hacker","grupo":"tecnico","descripcion":"Terminal · verde","light":"hacker-light","dark":"hacker"},{"id":"linear","nombre":"Linear","grupo":"producto","descripcion":"Grafito · lavanda","light":"linear-light","dark":"linear-dark"},{"id":"modern","nombre":"Modern","grupo":"editor","descripcion":"VS Code · azul","light":"modern-light","dark":"modern-dark"},{"id":"github","nombre":"GitHub","grupo":"editor","descripcion":"Neutros · azul","light":"github-light","dark":"github-dark"},{"id":"catppuccin","nombre":"Catppuccin","grupo":"editor","descripcion":"Latte / Mocha · pastel","light":"catppuccin-light","dark":"catppuccin-dark"},{"id":"solarized","nombre":"Solarized","grupo":"editor","descripcion":"Marfil / petróleo · cian","light":"solarized-light","dark":"solarized-dark"}],"aliases":{"system":["editorial","system"],"light":["editorial","light"],"dark":["editorial","dark"],"linear-light":["linear","light"],"linear-dark":["linear","dark"],"sea":["sea","dark"],"oliva":["oliva","light"],"arcilla":["arcilla","light"],"ciruela":["ciruela","dark"],"liftit":["liftit","light"],"blueprint":["blueprint","dark"],"hacker":["hacker","dark"]}}; /* FIN REGISTRO TEMAS */
+  /* REGISTRO TEMAS */ const themeRegistry = {"familias":[{"id":"editorial","nombre":"Editorial","grupo":"editorial","descripcion":"Papel cálido · cobre","light":"light","dark":"dark"},{"id":"producto","nombre":"Producto","grupo":"producto","descripcion":"Blanco neutro · índigo","light":"producto-light","dark":"producto-dark"},{"id":"calida","nombre":"Cálida","grupo":"producto","descripcion":"Crema · coral","light":"calida-light","dark":"calida-dark"},{"id":"sea","nombre":"Sea","grupo":"editorial","descripcion":"Azul oceánico · menta","light":"sea-light","dark":"sea"},{"id":"oliva","nombre":"Oliva","grupo":"editorial","descripcion":"Botánico · verde","light":"oliva","dark":"oliva-dark"},{"id":"arcilla","nombre":"Arcilla","grupo":"editorial","descripcion":"Terracota · arena","light":"arcilla","dark":"arcilla-dark"},{"id":"ciruela","nombre":"Ciruela","grupo":"editorial","descripcion":"Malva · tinta violeta","light":"ciruela-light","dark":"ciruela"},{"id":"liftit","nombre":"Liftit","grupo":"marca","descripcion":"LMS · Ribbon, Bay y coral","light":"liftit-light","dark":"liftit-dark"},{"id":"tikin","nombre":"Tikin","grupo":"marca","descripcion":"Blanco y negro · rojo Tikin","light":"tikin-light","dark":"tikin-dark"},{"id":"catabum","nombre":"Catabum","grupo":"marca","descripcion":"Comunidad · violeta y magenta","light":"catabum-light","dark":"catabum-dark"},{"id":"kaira","nombre":"Kaira","grupo":"marca","descripcion":"Warm paper · deep plum · antique gold","light":"kaira-light","dark":"kaira-dark"},{"id":"blueprint","nombre":"Blueprint","grupo":"tecnico","descripcion":"Plano · cuadrícula","light":"blueprint-light","dark":"blueprint"},{"id":"hacker","nombre":"Hacker","grupo":"tecnico","descripcion":"Terminal · verde","light":"hacker-light","dark":"hacker"},{"id":"linear","nombre":"Linear","grupo":"producto","descripcion":"Grafito · lavanda","light":"linear-light","dark":"linear-dark"},{"id":"modern","nombre":"Modern","grupo":"editor","descripcion":"VS Code · azul","light":"modern-light","dark":"modern-dark"},{"id":"github","nombre":"GitHub","grupo":"editor","descripcion":"Neutros · azul","light":"github-light","dark":"github-dark"},{"id":"catppuccin","nombre":"Catppuccin","grupo":"editor","descripcion":"Latte / Mocha · pastel","light":"catppuccin-light","dark":"catppuccin-dark"},{"id":"solarized","nombre":"Solarized","grupo":"editor","descripcion":"Marfil / petróleo · cian","light":"solarized-light","dark":"solarized-dark"}],"aliases":{"system":["editorial","system"],"light":["editorial","light"],"dark":["editorial","dark"],"linear-light":["linear","light"],"linear-dark":["linear","dark"],"sea":["sea","dark"],"oliva":["oliva","light"],"arcilla":["arcilla","light"],"ciruela":["ciruela","dark"],"liftit":["liftit","light"],"blueprint":["blueprint","dark"],"hacker":["hacker","dark"]},"estilos":["producto","tecnica","calida","editorial"]}; /* FIN REGISTRO TEMAS */
   const families=new Map(themeRegistry.familias.map(f=>[f.id,f]));
   const modes=['light','dark','system'];
   const initialTheme=document.querySelector('meta[name="nota-tema-inicial"]')?.content;
   const initialMode=document.querySelector('meta[name="nota-modo-inicial"]')?.content;
   const initialStyle=document.querySelector('meta[name="nota-estilo-inicial"]')?.content;
+  // Starting style of the document (docs/estilos.md). Shape and type rules hang from this attribute;
+  // documents that declare none keep the editorial base. The reader's palette and typography stay independent.
+  const startingStyle=document.querySelector('meta[name="margen-estilo"]')?.content;
+  if((themeRegistry.estilos||[]).includes(startingStyle))root.dataset.margenEstilo=startingStyle;
   // One reader, one set of preferences: the keys are global. themePolicy "project" keeps the author's
   // appearance on open and does not save changes made while reading it; the other axes still apply.
   const projectPolicy=document.querySelector('meta[name="margen-theme-policy"]')?.content==='project';

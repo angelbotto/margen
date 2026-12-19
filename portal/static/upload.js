@@ -13,6 +13,25 @@ window.MargenUpload = (() => {
     const report = form.querySelector('[data-upload-report]'), status = form.querySelector('[data-upload-status]');
     const error = form.querySelector('.form-error'), submit = form.querySelector('[type=submit]');
     let selected = null, inspection = null, encoded = null, revision = null, generation = 0, busy = false, autoTitle = ''; 
+    // Starting style (docs/estilos.md): only where Margen owns the design. Own HTML stays as it is.
+    const gallery = form.querySelector('[data-upload-estilos]'), galleryNote = form.querySelector('[data-upload-estilo-nota]');
+    const styleInputs = [...form.querySelectorAll('input[name=estilo]')], PREF = 'margen-estilo-preferido';
+    const styleName = value => styleInputs.find(i => i.value === value)?.closest('label').querySelector('strong').textContent || value;
+    const preferred = () => { try { const v = localStorage.getItem(PREF); return styleInputs.some(i => i.value === v) && v !== 'propio' ? v : 'producto'; } catch { return 'producto'; } };
+    const NOTES = {
+      margen: current => `Documento de Margen con el estilo «${styleName(current)}». Elige otro para cambiar su aspecto; el contenido no cambia.`,
+      pdf: () => 'Margen arma la vista por páginas del PDF con este estilo. El original no cambia.',
+      'margen-anterior': () => 'Este documento es anterior a los estilos y conserva su aspecto editorial. Para cambiarlo, vuelve a generarlo con un estilo.',
+      propio: () => 'Tu HTML trae su propio diseño y se conserva tal cual. Margen solo añade la barra, los comentarios y compartir.'
+    };
+    function offer(info) {
+      gallery.hidden = !info;
+      if (!info) return;
+      const choice = info.applicable ? (info.reason === 'margen' ? info.current : preferred()) : 'propio';
+      for (const input of styleInputs) { input.disabled = info.applicable ? input.value === 'propio' : input.value !== 'propio'; input.checked = input.value === choice; }
+      galleryNote.textContent = (NOTES[info.reason] || NOTES.propio)(info.current);
+    }
+
     const node = (tag, text, cls) => { const el = document.createElement(tag); el.textContent = text; if(cls) el.className = cls; return el; };
     const base64 = file => new Promise((resolve, reject) => {
       const reader = new FileReader();
@@ -29,7 +48,7 @@ window.MargenUpload = (() => {
     async function choose(files) {
       if (busy) return;
       const ticket = ++generation;
-      selected = null; inspection = null; encoded = null; report.hidden = true; error.textContent = '';
+      selected = null; inspection = null; encoded = null; report.hidden = true; error.textContent = ''; offer(null);
       state('');
       if (!files?.length) return;
       if (files.length !== 1) { error.textContent = 'Selecciona un archivo. Para incluir imágenes y estilos, agrúpalos en un ZIP.'; return; }
@@ -54,7 +73,7 @@ window.MargenUpload = (() => {
         const details = [];
         if (result.entry) details.push(`Página inicial: ${result.entry}`);
         if (result.pages) details.push(`${result.pages} páginas · vista previa visual`);
-        details.push(result.kind === 'html' ? 'Tu diseño se conserva. Puedes subir HTML sin usar la biblioteca.' : result.kind === 'zip' ? 'Página estática con sus recursos locales.' : 'Se conserva el original para descargarlo.');
+        details.push(result.estilo?.reason === 'margen' ? 'Documento generado con Margen.' : result.kind === 'html' ? 'Tu diseño se conserva. Puedes subir HTML sin usar la biblioteca.' : result.kind === 'zip' ? 'Página estática con sus recursos locales.' : 'Se conserva el original para descargarlo.');
         report.append(node('p', details.join(' ')));
         if (result.files?.length > 1) {
           const list = node('details', ''); list.append(node('summary', `${result.files.length} archivos revisados`));
@@ -66,7 +85,7 @@ window.MargenUpload = (() => {
           const box = node('div', '', 'upload-warnings'); box.append(node('strong', 'Antes de continuar'));
           const ul = node('ul', ''); result.warnings.forEach(warning => ul.append(node('li', warning))); box.append(ul); report.append(box);
         }
-        report.hidden = false;
+        report.hidden = false; offer(result.estilo);
         state('Archivo revisado. Aún no se ha creado ningún artefacto.');
       } catch (e) { if (ticket === generation) { inspection = null; error.textContent = e.message; state('No se pudo preparar el archivo.'); } }
     }
@@ -85,6 +104,8 @@ window.MargenUpload = (() => {
           ...(revision ? {artifact:revision.id, expected_current:revision.current_version, mode:'draft'} : {}),
           source:{agent:form.elements.agent.value, device:form.elements.device.value, session:form.elements.session.value}};
         if (inspection.entry) body.entry = inspection.entry;
+        const estilo = styleInputs.find(i => i.checked)?.value;
+        if (inspection.estilo?.applicable && estilo && estilo !== 'propio') { body.estilo = estilo; try { localStorage.setItem(PREF, estilo); } catch {} }
         const original = form.elements.original.files[0];
         if (original) {
           if (original.size > 12 * MiB) throw Error('El original debe ocupar menos de 12 MB.');
@@ -96,14 +117,14 @@ window.MargenUpload = (() => {
         const result = await api('/api/uploads', {method:'POST', body:json});
         navigate('/a/' + encodeURIComponent(result.id) + (result.state === 'draft' ? '?version=' + encodeURIComponent(result.version) : ''));
       } catch (e) { error.textContent = e.message; }
-      finally { busy = false; for (const el of form.querySelectorAll('[data-close],input,select')) el.disabled = false; form.elements.original.disabled = inspection?.kind === 'pdf'; state(inspection ? 'Archivo preparado para guardar.' : ''); }
+      finally { busy = false; for (const el of form.querySelectorAll('[data-close],input,select')) el.disabled = false; form.elements.original.disabled = inspection?.kind === 'pdf'; offer(inspection?.estilo); state(inspection ? 'Archivo preparado para guardar.' : ''); }
     });
     dialog.addEventListener('cancel', e => { if (busy) e.preventDefault(); });
     dialog.addEventListener('close', () => { ++generation; selected = inspection = encoded = null; });
     return {open(artifact = null) {
       if (busy) return;
       ++generation; revision = artifact ? {id:artifact.id, current_version:artifact.current_version} : null;
-      selected = inspection = encoded = null; autoTitle = ''; form.reset(); form.elements.original.disabled = false; error.textContent = ''; report.hidden = true;
+      selected = inspection = encoded = null; autoTitle = ''; form.reset(); form.elements.original.disabled = false; error.textContent = ''; report.hidden = true; offer(null);
       form.elements.title.value = artifact?.title || ''; form.elements.space.value = artifact?.space || 'Personal';
       form.querySelector('#upload-heading').textContent = artifact ? 'Subir una revisión' : 'Un archivo. Un enlace.';
       form.querySelector('[data-upload-intro]').textContent = artifact ? 'Revisa una nueva versión antes de cambiar lo que ven tus lectores. El enlace y los comentarios se conservan.' : 'Arrastra tu documento y compártelo cuando esté listo. Empieza privado, con tu diseño y tu contenido.';

@@ -65,6 +65,68 @@
       "dark": "dark"
     },
     {
+      "id": "producto",
+      "nombre": "Producto",
+      "grupo": "producto",
+      "descripcion": "Blanco neutro · índigo",
+      "light": {
+        "papel": "#ffffff",
+        "panel": "#f6f7f9",
+        "panel-2": "#eceef2",
+        "tinta": "#16181d",
+        "tinta-2": "#4b5260",
+        "tinta-3": "#5b6270",
+        "naranja": "#4150dc",
+        "verde": "#13774a",
+        "rojo": "#b8342a",
+        "azul": "#3a4bd0"
+      },
+      "dark": {
+        "papel": "#121418",
+        "panel": "#191c21",
+        "panel-2": "#22262d",
+        "tinta": "#eceef2",
+        "tinta-2": "#b4bac5",
+        "tinta-3": "#9aa1ad",
+        "naranja": "#9aa4ff",
+        "verde": "#4cc787",
+        "rojo": "#f58a80",
+        "azul": "#93b6ff"
+      }
+    },
+    {
+      "id": "calida",
+      "nombre": "Cálida",
+      "grupo": "producto",
+      "descripcion": "Crema · coral",
+      "light": {
+        "papel": "#fff7ef",
+        "panel": "#fdeee2",
+        "panel-2": "#f8e3d2",
+        "tinta": "#2b1d16",
+        "tinta-2": "#5e4639",
+        "tinta-3": "#6c5345",
+        "naranja": "#b13d18",
+        "verde": "#2b7444",
+        "rojo": "#a32a2a",
+        "azul": "#2f5c98",
+        "marca-acento": "#e2542c"
+      },
+      "dark": {
+        "papel": "#211814",
+        "panel": "#2a1f1a",
+        "panel-2": "#342720",
+        "tinta": "#fbede2",
+        "tinta-2": "#dcc4b4",
+        "tinta-3": "#c4a796",
+        "naranja": "#ff8a5f",
+        "verde": "#6bd093",
+        "rojo": "#ff9a8a",
+        "azul": "#93bcf0",
+        "marca-acento": "#ff7a4f"
+      }
+    },
+    {
       "id": "sea",
       "nombre": "Sea",
       "grupo": "editorial",

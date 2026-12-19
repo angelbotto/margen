@@ -31,6 +31,8 @@ from urllib.parse import unquote, urlsplit
 from fastapi import APIRouter, HTTPException, Request
 from starlette.concurrency import run_in_threadpool
 
+from portal import estilos
+
 MiB = 1024 * 1024
 LIMITS = {
     "upload_bytes": 15 * MiB,
@@ -307,7 +309,7 @@ def inspect_pdf(name, raw):
     return report
 
 
-def build_pdf(name, raw, document_id, title):
+def build_pdf(name, raw, document_id, title, estilo=None):
     tools = poppler()
     if not tools:
         reject("Este servidor no tiene Poppler: no puede generar la vista previa del PDF.")
@@ -340,9 +342,10 @@ def build_pdf(name, raw, document_id, title):
     # Misma presentación que scripts/import_document.py.
     content = ('<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
                '<meta name="nota-documento" content="' + document_id + '"><meta name="margen-format" content="pdf"><title>' + escaped + "</title>"
-               "<style>body{margin:0;background:#e9e6e0;color:#282623;font:16px/1.6 system-ui;padding:24px 20px 110px}main{max-width:1080px;margin:auto}"
+               + ('<meta name="margen-estilo" content="' + estilo + '">' if estilo in estilos.PDF else '')
+               + "<style>" + estilos.PDF.get(estilo, "body{margin:0;background:#e9e6e0;color:#282623;font:16px/1.6 system-ui;padding:24px 20px 110px}main{max-width:1080px;margin:auto}"
                "header{margin:0 0 24px}img{display:block;width:100%;height:auto}figure{margin:0 0 24px;background:white;padding:12px;border:1px solid #d7d1c8}"
-               "p{white-space:pre-wrap}figcaption,summary{font-size:12px;color:#625c53}details{margin-bottom:24px}a{color:inherit}</style></head>"
+               "p{white-space:pre-wrap}figcaption,summary{font-size:12px;color:#625c53}details{margin-bottom:24px}a{color:inherit}") + "</style></head>"
                "<body><main><header><h1>" + escaped + "</h1><p>Vista por páginas. El original conserva su formato.</p>"
                '<a href="original.pdf" data-margen-original="original.pdf">Descargar original</a></header>' + "".join(pages) + "</main></body></html>")
     if len(content.encode()) > LIMITS["output_bytes"]:
@@ -721,28 +724,31 @@ def inspect(name, raw, entry):
               "pages": None, "preview": None, "document_id": None, "limits": LIMITS}
     if kind == "pdf":
         report.update(inspect_pdf(name, raw))
+        report["estilo"] = estilos.describe("pdf")
         return report
     if kind == "zip":
         site = zip_site(name, raw, entry)
-        report.update(kind="zip", title=site["title"], entry=site["entry"], files=site["files"], warnings=site["warnings"])
+        report.update(kind="zip", title=site["title"], entry=site["entry"], files=site["files"], warnings=site["warnings"],
+                      estilo=estilos.describe("zip"))
         found = declared_id(site["content"])
     else:
         content = text_of(raw, "El HTML")
         report.update(kind="html", title=title_of(content, PurePosixPath(name).stem), warnings=warnings_for(content),
-                      files=[{"path": name, "size": len(raw), "type": "text/html", "role": "entry"}])
+                      files=[{"path": name, "size": len(raw), "type": "text/html", "role": "entry"}], estilo=estilos.describe("html", content))
         found = declared_id(content)
     report["document_id"] = found
     return report
 
 
-def build(name, raw, entry, document_id, title):
-    """Devuelve (html, adjuntos, título por defecto). Revalida todo: nunca reutiliza inspect."""
+def build(name, raw, entry, document_id, title, estilo=None):
+    """Devuelve (html, adjuntos, título por defecto). Revalida todo: nunca reutiliza inspect.
+    El estilo sólo cambia la vista de un PDF o un documento Margen que ya lo admite; un HTML propio queda intacto."""
     kind = kind_of(name, raw)
     if kind == "pdf":
         if len(raw) > LIMITS["pdf_bytes"]:
             reject("El PDF debe ocupar menos de 12 MB.")
         fallback = PurePosixPath(name).stem[:200]
-        content, attachments = build_pdf(name, raw, document_id, title or fallback)
+        content, attachments = build_pdf(name, raw, document_id, title or fallback, estilo)
         return content, attachments, fallback
     if kind == "zip":
         site = zip_site(name, raw, entry)
@@ -750,6 +756,8 @@ def build(name, raw, entry, document_id, title):
     else:
         content = text_of(raw, "El HTML")
         fallback = title_of(content, PurePosixPath(name).stem)
+    if kind == "html":
+        content = estilos.restyle(content, estilo)
     return with_document_id(content, document_id), [], fallback
 
 
@@ -790,7 +798,11 @@ def router(ctx):
                         raise HTTPException(409, "Lee la versión actual y envía expected_current antes de subir una revisión.")
             else:
                 document_id = "upload-" + uuid.uuid4().hex[:24]
-            content, attachments, fallback = await run_in_threadpool(build, name, raw, entry, document_id, title)
+            try:
+                estilo = estilos.valid(body.get("estilo"))
+            except ValueError as error:
+                reject(str(error))
+            content, attachments, fallback = await run_in_threadpool(build, name, raw, entry, document_id, title, estilo)
             found = DOCUMENT_ID.search(content)
             if aid is not None and found and found[1] != document_id:
                 raise HTTPException(409, "El archivo declara otro documento-id (" + found[1] + "). Súbelo como documento nuevo.")

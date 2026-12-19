@@ -1,0 +1,30 @@
+{
+  "id": "producto",
+  "nombre": "Producto",
+  "grupo": "producto",
+  "descripcion": "Blanco neutro · índigo",
+  "light": {
+    "papel": "#ffffff",
+    "panel": "#f6f7f9",
+    "panel-2": "#eceef2",
+    "tinta": "#16181d",
+    "tinta-2": "#4b5260",
+    "tinta-3": "#5b6270",
+    "naranja": "#4150dc",
+    "verde": "#13774a",
+    "rojo": "#b8342a",
+    "azul": "#3a4bd0"
+  },
+  "dark": {
+    "papel": "#121418",
+    "panel": "#191c21",
+    "panel-2": "#22262d",
+    "tinta": "#eceef2",
+    "tinta-2": "#b4bac5",
+    "tinta-3": "#9aa1ad",
+    "naranja": "#9aa4ff",
+    "verde": "#4cc787",
+    "rojo": "#f58a80",
+    "azul": "#93b6ff"
+  }
+}

@@ -79,3 +79,7 @@ Two upload jobs may run concurrently; additional jobs receive 503 and can be ret
 - `<link rel=stylesheet>` keeps only its `media` attribute when inlined.
 - PowerPoint uploads are not part of this endpoint; use `scripts/import_document.py` on the creator's machine.
 - The original ZIP is not stored; the published HTML is the self-contained result.
+
+## Starting style
+
+`POST /api/uploads` accepts an optional `estilo` (`producto`, `tecnica`, `calida`, `editorial` or `propio`). It applies only to PDFs (the page view Margen builds) and to Margen documents generated with styles; own HTML and ZIP sites are stored unchanged. `POST /api/uploads/inspect` reports `estilo: {applicable, current, reason}`. See [starting styles](estilos.md).

@@ -8,7 +8,7 @@ import re
 import subprocess
 import xml.etree.ElementTree as ET
 from brands import BRANDS, logo_box
-from themes import FAMILIES, MODES
+from themes import FAMILIES, MODES, ESTILOS
 
 FORMATS = ('document', 'chapters', 'presentation')
 STYLES = ('editorial', 'sobrio', 'tecnico', 'libro', 'revista', 'bitacora')
@@ -39,7 +39,7 @@ def remote_identity(remote):
 def validate_profile(profile):
     if not isinstance(profile, dict) or profile.get('version') != 1:
         raise ValueError('Project profile requires version: 1.')
-    if set(profile) - {'version', 'project', 'company', 'preferences', 'look'}:
+    if set(profile) - {'version', 'project', 'company', 'preferences', 'look', 'estilo'}:
         raise ValueError('Unknown project profile field.')
     project = profile.get('project', {})
     if not isinstance(project, dict) or set(project) - {'id', 'name'}:
@@ -62,6 +62,8 @@ def validate_profile(profile):
             raise ValueError('Custom logos require a company name and no registered brand.')
         if not isinstance(logos, dict) or set(logos) - {'light', 'dark'} or not logos.get('light') or not all(isinstance(v,str) and v for v in logos.values()):
             raise ValueError('Logo requires a light path and an optional dark path.')
+    if 'estilo' in profile and profile['estilo'] not in ESTILOS:
+        raise ValueError('estilo: one of '+', '.join(ESTILOS)+'.')
     if 'look' in profile and not isinstance(profile['look'], (dict, str)):
         raise ValueError('look: an object or a path to a brand file.')
     prefs = profile.get('preferences', {})
