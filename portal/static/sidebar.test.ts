@@ -1,9 +1,14 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 let nav: HTMLElement;
-beforeEach(() => {
-  document.body.innerHTML = '<nav class="tabs"><button data-view="mine">Mine</button><button data-view="shared">Shared</button><button data-view="brain">Graph</button><button data-view="admin" hidden>Admin</button></nav>';
+const VIEWS = ['mine', 'brain', 'insights', 'work', 'saved', 'shared', 'inbox', 'public', 'notifications', 'archived', 'all', 'admin', 'themes', 'components', 'developers', 'connections', 'settings'];
+const build = (hidden: string[] = []) => {
+  document.body.innerHTML = '<nav class="tabs">' + VIEWS.map((v) => '<button data-view="' + v + '"' + (hidden.includes(v) ? ' hidden' : '') + '>' + v + '</button>').join('') + '</nav>';
   nav = document.querySelector('nav')!;
+};
+beforeEach(() => {
+  localStorage.clear();
+  build(['admin', 'all']);
   window.eval(readFileSync('portal/static/sidebar.js', 'utf8'));
 });
 it('moves existing destinations without dropping handlers or revealing admin', () => {
@@ -11,42 +16,39 @@ it('moves existing destinations without dropping handlers or revealing admin', (
   const click = vi.fn(); shared.addEventListener('click', click);
   (window as any).MargenSidebar.init(nav);
   (window as any).MargenSidebar.init(nav);
-  expect(nav.querySelectorAll('.nav-group')).toHaveLength(2);
-  expect(nav.querySelector('.nav-library [data-view=shared]')).toBe(shared);
+  expect(nav.querySelectorAll('.nav-group')).toHaveLength(3);
+  expect(nav.querySelector('.nav-main [data-view=shared]')).toBe(shared);
   shared.click(); expect(click).toHaveBeenCalledOnce();
   expect(nav.querySelector<HTMLButtonElement>('[data-view=admin]')!.hidden).toBe(true);
-  expect(nav.querySelector('.nav-settings [data-view=admin]')).not.toBeNull();
+  expect(nav.querySelector<HTMLElement>('.nav-admin')!.hidden).toBe(true);
 });
-it('shows five entries and keeps every other view one step away', () => {
-  document.body.innerHTML = '<nav class="tabs">' + ['mine', 'brain', 'insights', 'work', 'saved', 'shared', 'inbox', 'public', 'notifications', 'archived', 'all', 'admin', 'themes', 'components', 'developers', 'connections']
-    .map((v) => '<button data-view="' + v + '">' + v + (v === 'notifications' ? ' <span id="notification-count"></span>' : '') + '</button>').join('') + '</nav>';
-  nav = document.querySelector('nav')!;
+it('shows five entries by what the person does and keeps every other view reachable', () => {
   (window as any).MargenSidebar.init(nav);
-  const visible = [...nav.querySelectorAll('.nav-library > [data-view], .nav-parent > [data-view]')].map((b) => (b as HTMLElement).dataset.view);
-  expect(visible.sort()).toEqual(['archived', 'inbox', 'mine', 'shared']);
-  expect(nav.querySelector('.nav-settings > summary')!.textContent).toBe('Ajustes');
-  expect(nav.querySelectorAll('[data-view]')).toHaveLength(16);
-  const more = nav.querySelector<HTMLElement>('#nav-library-more')!, toggle = nav.querySelector<HTMLButtonElement>('.nav-toggle')!;
-  expect(more.hidden).toBe(true);
-  toggle.click();
-  expect(more.hidden).toBe(false);
-  expect(toggle.getAttribute('aria-expanded')).toBe('true');
+  const main = [...nav.querySelectorAll<HTMLElement>('.nav-main > [data-view]')].map((b) => b.dataset.view);
+  expect(main).toEqual(['mine', 'shared', 'saved', 'inbox', 'public']);
+  const tools = [...nav.querySelectorAll<HTMLElement>('.nav-tools > [data-view]')].map((b) => b.dataset.view);
+  expect(tools).toEqual(['work', 'brain', 'insights']);
+  expect(nav.querySelector('.nav-tools > summary')!.textContent).toBe('Herramientas');
+  expect(nav.querySelector<HTMLElement>('.nav-inside')!.hidden).toBe(true);
+  expect(nav.querySelectorAll('[data-view]')).toHaveLength(VIEWS.length);
 });
-it('opens the group that holds the active view and flags pending notices', async () => {
-  document.body.innerHTML = '<nav class="tabs"><button data-view="mine">mine</button><button data-view="saved">saved</button><button data-view="notifications">Avisos <span id="notification-count"></span></button><button data-view="themes">themes</button></nav>';
-  nav = document.querySelector('nav')!;
+it('lights the entry that holds an inner view and remembers the tools group', async () => {
   (window as any).MargenSidebar.init(nav);
-  const settings = nav.querySelector<HTMLDetailsElement>('.nav-settings')!;
-  expect(settings.open).toBe(false);
-  nav.querySelector('[data-view=themes]')!.classList.add('active');
-  nav.querySelector('#notification-count')!.textContent = '2';
+  const tools = nav.querySelector<HTMLDetailsElement>('.nav-tools')!;
+  expect(tools.open).toBe(true);
+  tools.open = false; tools.dispatchEvent(new Event('toggle'));
+  expect(localStorage.getItem('margen-nav-herramientas')).toBe('false');
+  nav.querySelector('[data-view=archived]')!.classList.add('active');
   await new Promise((r) => setTimeout(r));
-  expect(settings.open).toBe(true);
-  expect(nav.querySelector<HTMLElement>('.nav-dot')!.hidden).toBe(false);
-  nav.querySelector('[data-view=themes]')!.classList.remove('active');
-  nav.querySelector('[data-view=saved]')!.classList.add('active');
+  expect(nav.querySelector('[data-view=mine]')!.classList.contains('within')).toBe(true);
+  nav.querySelector('[data-view=archived]')!.classList.remove('active');
+  nav.querySelector('[data-view=brain]')!.classList.add('active');
   await new Promise((r) => setTimeout(r));
-  expect(nav.querySelector<HTMLElement>('#nav-library-more')!.hidden).toBe(false);
+  expect(nav.querySelector('[data-view=mine]')!.classList.contains('within')).toBe(false);
+  expect(tools.open).toBe(true);
+  nav.querySelector<HTMLElement>('[data-view=admin]')!.hidden = false;
+  await new Promise((r) => setTimeout(r));
+  expect(nav.querySelector<HTMLElement>('.nav-admin')!.hidden).toBe(false);
 });
 it('searches all spaces, preserves focus and uses selected rows as toggles', () => {
   const sidebar = (window as any).MargenSidebar;
@@ -63,6 +65,7 @@ it('searches all spaces, preserves focus and uses selected rows as toggles', () 
   expect(document.activeElement).toBe(input);
   expect(rows[0].getAttribute('aria-pressed')).toBe('false');
   expect(nav.querySelector('img')).toBeNull();
+  expect(nav.querySelector('#company-nav')!.nextElementSibling!.classList.contains('nav-tools')).toBe(true);
   input.value = 'missing'; input.dispatchEvent(new Event('input'));
   expect(nav.querySelector<HTMLElement>('[role=status]')!.hidden).toBe(false);
 });

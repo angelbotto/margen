@@ -99,6 +99,10 @@
     /* Chapter bars style every nav button as a tab; the pencil keeps the 28 px icon of its neighbours. */
     html:root .bf-topbar nav.bottifact-toolbar>button.bf-edit{display:grid;place-items:center;align-self:center;width:28px;min-width:28px;height:28px;min-height:28px;padding:0;border:0;border-radius:6px;color:var(--tinta-2, GrayText);background:transparent;box-shadow:none}
     html:root .bf-topbar nav.bottifact-toolbar>button.bf-edit[hidden]{display:none}
+    html:root .bf-topbar>button.bf-portal-menu{display:grid;place-items:center;align-self:center;flex:none;width:28px;min-width:28px;height:28px;min-height:28px;margin-right:2px;padding:0;border:0;border-radius:6px;color:var(--tinta-2, GrayText);background:transparent;box-shadow:none}
+    html:root .bf-topbar>button.bf-portal-menu svg{width:16px;height:16px}
+    html:root .bf-topbar nav.bottifact-toolbar>button.bf-login{align-self:center;height:28px;min-height:28px;padding:0 12px;border:0;border-radius:6px;background:var(--tinta, CanvasText);color:var(--papel, Canvas);font:600 13px/1 var(--sans,system-ui);box-shadow:none}
+    html:root .bf-topbar :is(button.bf-portal-menu,button.bf-login)[hidden]{display:none}
     .bf-topbar-con-titulo .bottifact-toolbar>button.bf-edit:not([hidden]){margin-left:auto}.bf-topbar-con-titulo .bottifact-toolbar>button.bf-edit:not([hidden])+details.bf-share{margin-left:0}
     .bf-topbar .bottifact-toolbar>.bf-share>summary{display:inline-flex;align-items:center;justify-content:center;gap:6px;width:auto;height:32px;min-height:32px;padding:0 10px;font:500 13px/1 var(--sans,system-ui)}
     .bf-topbar .bf-tool-label{display:none}.bf-topbar .bf-share .bf-tool-label{display:inline;font:inherit}
@@ -116,7 +120,7 @@
     .bf-topbar nav.bottifact-toolbar .bf-menu button:hover:not(:disabled){background:var(--panel, Canvas);color:var(--tinta, CanvasText)}
     .bf-topbar nav.bottifact-toolbar .bf-menu button svg{width:16px;height:16px;color:var(--tinta-2, GrayText)}
     .bf-menu-sep{height:1px;margin:5px 4px;background:var(--linea, GrayText)}
-    @media(max-width:600px){.barra.capitulos.navegacion-editorial.bf-topbar-con-titulo{gap:2px;padding-inline:max(8px,env(safe-area-inset-left)) max(8px,env(safe-area-inset-right))}.bf-topbar .bottifact-toolbar>details>summary,.bf-topbar .bottifact-toolbar>.bf-share>summary,html:root .bf-topbar nav.bottifact-toolbar>button.bf-edit{width:40px;min-width:40px;height:40px;min-height:40px;padding:0}.bf-topbar .bf-share .bf-tool-label{display:none}.bf-topbar .bottifact-toolbar .bf-menu,.bf-topbar-con-titulo .bf-more>.bf-menu{position:fixed;top:52px;left:8px;right:8px;width:auto}.bf-topbar nav.bottifact-toolbar .bf-menu button{min-height:44px}.bf-topbar-flotante .bottifact-toolbar .bf-menu{top:calc(env(safe-area-inset-top) + 64px)}}
+    @media(max-width:600px){.barra.capitulos.navegacion-editorial.bf-topbar-con-titulo{gap:2px;padding-inline:max(8px,env(safe-area-inset-left)) max(8px,env(safe-area-inset-right))}.bf-topbar .bottifact-toolbar>details>summary,.bf-topbar .bottifact-toolbar>.bf-share>summary,html:root .bf-topbar nav.bottifact-toolbar>button.bf-edit,html:root .bf-topbar>button.bf-portal-menu{width:40px;min-width:40px;height:40px;min-height:40px;padding:0}.bf-topbar .bf-share .bf-tool-label{display:none}.bf-topbar .bottifact-toolbar .bf-menu,.bf-topbar-con-titulo .bf-more>.bf-menu{position:fixed;top:52px;left:8px;right:8px;width:auto}.bf-topbar nav.bottifact-toolbar .bf-menu button{min-height:44px}.bf-topbar-flotante .bottifact-toolbar .bf-menu{top:calc(env(safe-area-inset-top) + 64px)}}
     @media(max-width:700px){.barra.navegacion-editorial.bf-topbar .procedencia{display:none}}
     /* Chapters stay in the same 44 px row on phones: mark, scrolling chapter tabs, then the tools. */
     @media(max-width:700px){.barra.capitulos.navegacion-editorial.bf-topbar{gap:0 8px;padding-inline:max(12px,env(safe-area-inset-left)) max(8px,env(safe-area-inset-right))}.barra.navegacion-editorial.bf-topbar>.navegacion-scroll{grid-row:1;grid-column:2;align-self:stretch;display:flex;align-items:center;min-width:0}.barra.navegacion-editorial.bf-topbar>.navegacion-scroll nav{flex-wrap:nowrap}}
@@ -380,6 +384,19 @@
         bridge.action("related"),
       );
     } else action(shareMenu, "Imprimir o guardar PDF", () => print());
+    // In the portal the account's menu stays folded while reading: this button opens it. Without an account, «Entrar».
+    const portalMenu = bridge ? make("button", null, "bf-portal-menu") : null;
+    const login = bridge ? make("button", "Entrar", "bf-login") : null;
+    if (bridge) {
+      portalMenu.type = login.type = "button";
+      portalMenu.hidden = login.hidden = true;
+      portalMenu.dataset.tooltip = "Menú";
+      portalMenu.setAttribute("aria-label", "Menú");
+      portalMenu.append(svg("sidebar"));
+      portalMenu.addEventListener("click", run(() => bridge.action("menu")));
+      login.addEventListener("click", run(() => bridge.action("login")));
+      bar.append(login);
+    }
     let appearanceTrigger = null;
     if (appearance) {
       bar.append(appearance);
@@ -432,6 +449,7 @@
       else header.append(title);
     }
     top.append(bar);
+    if (portalMenu) top.prepend(portalMenu);
     if (!header) document.body.prepend(top);
     // The portal draws these tools in its strip; the hidden bar keeps the counts and menus the strip mirrors.
     if (hostChrome) top.hidden = true;
@@ -812,6 +830,10 @@
           );
         }
         manage.hidden = !value.reader?.manage;
+        if (portalMenu && value.reader) {
+          portalMenu.hidden = !value.reader.account;
+          login.hidden = !!value.reader.account;
+        }
         edit.hidden = history.hidden = !value.reader?.editing;
         if (activity) {
           const stats = value.reader?.activity;

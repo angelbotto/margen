@@ -1,9 +1,10 @@
 /* Ajustes personales: conexiones de agentes y avisos. Administración vive en admin-panel.js. */
-import { $, api, empty, make, portal, safe, state, toast } from "./core.js?v=6ef2b07000cf";
-async function renderConnections() {
-  const root = $("#results");
+import { $, api, empty, make, portal, safe, state, toast, h, icon, when } from "./core.js?v=869e9463bb0d";
+// Ajustes → Agentes la dibuja en su propia sección; sin destino, ocupa los resultados.
+async function renderConnections(target) {
+  const root = target || $("#results");
   root.replaceChildren();
-  $("#count").textContent = "";
+  if (!target) $("#count").textContent = "";
   if (!state.user?.verified) {
     empty(
       "Conecta tu cuenta.",
@@ -75,7 +76,7 @@ async function renderConnections() {
           method: "DELETE",
           body: "{}",
         });
-        await renderConnections();
+        await renderConnections(target);
       }),
     );
     row.append(
@@ -96,71 +97,37 @@ async function noticeBadge() {
   $("#notification-count").textContent =
     data.items.filter((n) => !n.seen).length || "";
 }
+// Comentarios → Para ti: menciones, respuestas, asignados y comentarios nuevos. El resumen por correo vive en Ajustes → Avisos.
+const NOTICE = {
+  mention: ["at", "Te mencionaron en"],
+  create: ["msg", "Comentario nuevo en"],
+  reply: ["reply", "Respondieron en"],
+  assign: ["task", "Te asignaron un comentario en"],
+};
 async function renderNotifications() {
   const root = $("#results");
   $("#count").textContent = "";
-  root.className = "workspace-view";
   const data = await api("/api/notifications");
   if (state.view !== "notifications") return;
+  root.className = "notices";
   root.replaceChildren();
-  const header = make("section", undefined, "workspace-intro");
-  header.append(
-    make("p", "Bandeja de avisos", "eyebrow"),
-    make("h2", "Lo que necesita tu atención."),
-    make(
-      "p",
-      "Comentarios nuevos, respuestas y menciones. Tus notas privadas no avisan a otras personas.",
-      "muted",
-    ),
-  );
-  const settings = make("div", undefined, "notification-settings"),
-    label = make("label", "Resumen por correo"),
-    frequency = make("select");
-  frequency.append(
-    new Option("Apagado", "off"),
-    new Option("Diario · sólo pendientes", "daily"),
-  );
-  frequency.value = data.frequency;
-  label.append(frequency);
-  frequency.addEventListener(
-    "change",
-    safe(async () => {
-      await api("/api/notifications/settings", {
-        method: "PUT",
-        body: JSON.stringify({ frequency: frequency.value }),
-      });
-      toast(
-        frequency.value === "daily"
-          ? "Resumen diario activado para tu correo verificado."
-          : "Resumen por correo desactivado.",
-      );
-    }),
-  );
-  const read = make("button", "Marcar todos leídos");
-  read.addEventListener(
-    "click",
-    safe(async () => {
-      await api("/api/notifications/read", {
-        method: "POST",
-        body: JSON.stringify({ all: true }),
-      });
-      await renderNotifications();
-    }),
-  );
-  settings.append(label, read);
-  header.append(settings);
-  root.append(header);
-  $("#notification-count").textContent =
-    data.items.filter((n) => !n.seen).length || "";
+  const unread = data.items.filter((n) => !n.seen).length;
+  $("#notification-count").textContent = unread || "";
+  const read = h("button", { type: "button", class: "ui-btn", disabled: !unread }, icon("check"), "Marcar todo como leído");
+  read.addEventListener("click", safe(async () => {
+    await api("/api/notifications/read", { method: "POST", body: JSON.stringify({ all: true }) });
+    await renderNotifications();
+  }));
+  root.append(h("div", { class: "notices-bar" }, h("span", { class: "ui-muted" }, unread ? (unread === 1 ? "1 aviso sin leer" : unread + " avisos sin leer") : "Estás al día."), read));
+  const list = h("div", { class: "ui-card notices-list" });
   for (const n of data.items) {
-    const row = make(
-        "article",
-        undefined,
-        "notification" + (n.seen ? "" : " unread"),
-      ),
-      link = make("a", n.title);
-    link.href =
-      "/a/" + n.artifact + "?thread=" + encodeURIComponent(n.thread);
+    const [ic, verb] = NOTICE[n.kind] || ["bell", "Novedad en"];
+    const link = h("a", { class: "notice" + (n.seen ? "" : " unread"), href: "/a/" + n.artifact + "?thread=" + encodeURIComponent(n.thread) },
+      n.seen ? null : h("span", { class: "dot", "aria-hidden": "true" }),
+      h("span", { class: "ic" }, icon(ic)),
+      h("span", { class: "bd" }, h("span", null, verb + " ", h("b", null, n.title))),
+      h("time", { datetime: new Date(n.created).toISOString() }, when(n.created / 1000)),
+      n.kind === "assign" ? h("span", { class: "ui-tag warn" }, "Asignado") : null);
     link.addEventListener("click", () => {
       fetch("/api/notifications/read", {
         method: "POST",
@@ -169,23 +136,10 @@ async function renderNotifications() {
         keepalive: true,
       }).catch(() => {});
     });
-    row.append(
-      make(
-        "span",
-        {
-          mention: "Te mencionaron",
-          create: "Nuevo comentario",
-          reply: "Nueva respuesta",
-          assign: "Seguimiento asignado",
-        }[n.kind] || "Actualización",
-        "eyebrow",
-      ),
-      link,
-      make("time", new Date(n.created).toLocaleString("es"), "muted"),
-    );
-    root.append(row);
+    list.append(link);
   }
-  if (!data.items.length)
-    root.append(make("p", "No tienes avisos pendientes.", "empty"));
+  if (!data.items.length) list.append(h("p", { class: "notices-empty" }, "No tienes avisos pendientes."));
+  root.append(list, h("p", { class: "notices-digest ui-fine" }, icon("mail"), "Resumen por correo: ", h("b", null, data.frequency === "daily" ? "una vez al día" : "apagado"), ". ",
+    h("a", { href: "/?view=settings&section=avisos", "data-settings": "avisos" }, "Cambiar en Ajustes")));
 }
 Object.assign(portal, { renderConnections, renderNotifications, noticeBadge });

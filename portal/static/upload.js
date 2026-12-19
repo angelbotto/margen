@@ -121,7 +121,7 @@ window.MargenUpload = (() => {
     });
     dialog.addEventListener('cancel', e => { if (busy) e.preventDefault(); });
     dialog.addEventListener('close', () => { ++generation; selected = inspection = encoded = null; });
-    return {open(artifact = null) {
+    return {open(artifact = null, files = null) {
       if (busy) return;
       ++generation; revision = artifact ? {id:artifact.id, current_version:artifact.current_version} : null;
       selected = inspection = encoded = null; autoTitle = ''; form.reset(); form.elements.original.disabled = false; error.textContent = ''; report.hidden = true; offer(null);
@@ -129,6 +129,7 @@ window.MargenUpload = (() => {
       form.querySelector('#upload-heading').textContent = artifact ? 'Subir una revisión' : 'Un archivo. Un enlace.';
       form.querySelector('[data-upload-intro]').textContent = artifact ? 'Revisa una nueva versión antes de cambiar lo que ven tus lectores. El enlace y los comentarios se conservan.' : 'Arrastra tu documento y compártelo cuando esté listo. Empieza privado, con tu diseño y tu contenido.';
       state(''); dialog.showModal();
+      if (files?.length) choose(files);
     }};
   }
   return {create};

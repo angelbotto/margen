@@ -106,11 +106,12 @@ class ReadershipBrowserTests(unittest.TestCase):
         owner = self.page(f.owner)
         owner.goto('https://portal.test/a/' + f.a['id'])
         owner.wait_for_function('() => !!document.querySelector("#review-status").textContent')
+        # Compartir → Actividad: who read it, in the share dialog itself.
         owner.locator('#reader-strip').get_by_role('button', name='Compartir', exact=True).click()
-        owner.get_by_role('menuitem', name='Actividad').click()
-        dialog = owner.locator('.activity-dialog')
-        dialog.locator('.activity-readers').wait_for()
-        self.assertIn('other@example.com', dialog.locator('.activity-readers').inner_text())
+        owner.locator('#share-dialog [data-tab=activity]').click()
+        dialog = owner.locator('#share-dialog .share-activity')
+        dialog.locator('.ui-t').wait_for()
+        self.assertIn('other@example.com', dialog.inner_text())
         self.assert_layout(owner)
         if SHOTS:
             owner.set_viewport_size({'width': 1280, 'height': 1000})

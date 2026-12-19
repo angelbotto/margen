@@ -67,10 +67,11 @@ def router(ctx):
                     value=normalized(' '.join(a.get('tags',[])+a.get('auto_tags',[])+a.get('collections',[])+[a.get('category',''),a['title'],a['space']]+list(a.get('source',{}).values())))
                     return all(w in value for w in words)
                 rows=[{**a,**hits.get(a['id'],{'excerpt':'','rank':0})} for a in rows if a['id'] in hits or metadata_match(a)]
-            rows=[a for a in rows if (not params.get('space') or a['space']==params['space']) and (not params.get('access') or a['visibility']==params['access'])]
+            rows=[a for a in rows if (not params.get('space') or a['space']==params['space']) and (not params.get('access') or a['visibility']==params['access'] or (params['access']=='shared' and a['visibility'] not in ('private','external')))]
             if params.get('agent'):rows=[a for a in rows if a.get('source',{}).get('agent','').casefold()==params['agent'].casefold()]
             if params.get('review')=='pending':rows=[a for a in rows if a['open_comments']>0]
             if params.get('review')=='clear':rows=[a for a in rows if a['open_comments']==0]
+            if params.get('review')=='drafts':rows=[a for a in rows if a.get('drafts',0)>0]
             if params.get('document_id'):rows=[a for a in rows if a.get('document_id')==params['document_id']]
             from portal.table_query import parse as parse_filters, filter_rows
             try:rows=filter_rows(rows,parse_filters(params.get('filters')))
