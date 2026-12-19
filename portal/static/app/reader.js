@@ -290,7 +290,6 @@ async function reader(aid) {
   try { localStorage.setItem(publishedKey(aid), state.current.current_version); } catch {}
   const owner = state.user?.id === state.current.owner;
   $("#owner-tools").hidden = !owner;
-  $("#edit-document").hidden = !owner;
   $("#owner-panel").hidden = !owner;
   $("#doc-title").textContent = state.current.title;
   document.title = state.current.title + " · Margen";
