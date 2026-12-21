@@ -1,5 +1,23 @@
 (() => {
   "use strict";
+  const LINK = "/auth/colmena/link";
+  const SPACE = "margen-colmena-espacio";
+  // The server hands over the Colmena space after a completed sign-in; only that browser gets the button.
+  const handoff = document.cookie.match(/(?:^|; )__Host-margen-colmena-espacio=([a-z0-9-]{1,63})(?:;|$)/);
+  if (handoff) {
+    try {
+      localStorage.setItem(SPACE, handoff[1]);
+    } catch {}
+    document.cookie = "__Host-margen-colmena-espacio=; Max-Age=0; Path=/; Secure; SameSite=Lax";
+  }
+  function colmena(options, next) {
+    let space = null;
+    try {
+      space = localStorage.getItem(SPACE);
+    } catch {}
+    if (!options.colmena || next === LINK || !/^[a-z0-9-]{1,63}$/.test(space || "")) return "";
+    return "/auth/colmena?" + new URLSearchParams({ espacio: space, next });
+  }
   // Keep this allowlist aligned with portal.auth.target. Never accept an external return URL.
   function target(value) {
     if (
@@ -9,6 +27,7 @@
       value.includes("\\")
     )
       return "/";
+    if (value === LINK) return LINK;
     const match = value.match(
       /^(\/(?:a\/[a-f0-9]{32})?)(?:\?([^#]*))?(?:#.*)?$/,
     );
@@ -169,5 +188,5 @@
     );
     return page;
   }
-  window.MargenAccess = { target, icon, gate };
+  window.MargenAccess = { target, icon, gate, colmena };
 })();

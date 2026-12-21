@@ -10,6 +10,7 @@ import secrets
 import time
 import urllib.parse
 import urllib.request
+from functools import partial
 
 import jwt
 from fastapi import APIRouter, HTTPException, Request
@@ -17,6 +18,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from starlette.concurrency import run_in_threadpool
 
 AUTH_COOKIE = '__Host-bottifact-auth'
+COLMENA_LINK = '/auth/colmena/link'
 
 
 def target(value):
@@ -27,7 +29,11 @@ def target(value):
         parts = urllib.parse.urlsplit(value)
     except ValueError:
         return "/"
-    if parts.scheme or parts.netloc or not re.fullmatch(r"/(?:a/[a-f0-9]{32})?", parts.path):
+    if parts.scheme or parts.netloc:
+        return "/"
+    if parts.path == COLMENA_LINK:
+        return COLMENA_LINK
+    if not re.fullmatch(r"/(?:a/[a-f0-9]{32})?", parts.path):
         return "/"
     fields = urllib.parse.parse_qs(parts.query)
     query = {}
@@ -77,6 +83,33 @@ def delivery_status(provider, message_id):
     return 'queued'
 
 
+def client_ip(request):
+    return request.headers.get('cf-connecting-ip') or request.client.host
+
+
+def limit(store, key, maximum, seconds, count=True):
+    """429 cuando se agota el cupo. Con count=False sólo lo consulta."""
+    now, bucket = int(time.time()), hashlib.sha256(key.encode()).hexdigest()
+    with store.db(read=not count) as db:
+        row = db.execute('SELECT * FROM auth_limits WHERE bucket=? AND expires>?', (bucket, now)).fetchone()
+        if row and row['count'] >= maximum:
+            raise HTTPException(429, 'Espera unos minutos antes de volver a intentarlo.', headers={'Retry-After': str(row['expires'] - now)})
+        if count:
+            db.execute('DELETE FROM auth_limits WHERE expires<=?', (now,))
+            db.execute('INSERT INTO auth_limits VALUES(?,1,?) ON CONFLICT(bucket) DO UPDATE SET count=count+1', (bucket, now + seconds))
+
+
+def bind(response, value, cookie=AUTH_COOKIE):
+    response.set_cookie(cookie, value, secure=True, httponly=True, samesite='lax', max_age=600, path='/')
+    return response
+
+
+def enter(ctx, uid, destination):
+    response = ctx.set_session(RedirectResponse(destination, status_code=303), uid)
+    response.delete_cookie(AUTH_COOKIE, secure=True, httponly=True, samesite='lax', path='/')
+    return response
+
+
 def router(ctx):
     router = APIRouter()
     store, origin, set_session, payload, clean, email_pattern = ctx.store, ctx.origin, ctx.set_session, ctx.payload, ctx.clean, ctx.email
@@ -90,27 +123,12 @@ def router(ctx):
     email_ready = lambda: all(os.environ.get(k) for k in ['BOTTIFACT_EMAIL_URL', 'BOTTIFACT_EMAIL_KEY', 'BOTTIFACT_EMAIL_FROM', 'BOTTIFACT_AUTH_SECRET'])
     google_ready = lambda: all(os.environ.get(k) for k in ['BOTTIFACT_GOOGLE_ID', 'BOTTIFACT_GOOGLE_SECRET']) and os.environ.get('BOTTIFACT_GOOGLE_ENABLED') == '1'
 
-    def limited(key, maximum, seconds):
-        now = int(time.time())
-        with store.db() as db:
-            db.execute('DELETE FROM auth_limits WHERE expires<=?', (now,))
-            row = db.execute('SELECT * FROM auth_limits WHERE bucket=?', (sha(key),)).fetchone()
-            if row and row['count'] >= maximum:
-                raise HTTPException(429, 'Espera unos minutos antes de volver a intentarlo.', headers={'Retry-After': str(row['expires'] - now)})
-            db.execute('INSERT INTO auth_limits VALUES(?,1,?) ON CONFLICT(bucket) DO UPDATE SET count=count+1', (sha(key), now + seconds))
-
-    def binding(response, value):
-        response.set_cookie(AUTH_COOKIE, value, secure=True, httponly=True, samesite='lax', max_age=600, path='/')
-        return response
-
-    def finish(uid, destination):
-        response = set_session(RedirectResponse(destination, status_code=303), uid)
-        response.delete_cookie(AUTH_COOKIE, secure=True, httponly=True, samesite='lax', path='/')
-        return response
+    limited, binding, finish = partial(limit, store), bind, partial(enter, ctx)
 
     @router.get('/api/auth/options')
     def options():
-        return {'email': email_ready(), 'google': google_ready()}
+        from portal.colmena import configured
+        return {'email': email_ready(), 'google': google_ready(), 'colmena': bool(configured())}
 
     @router.post('/api/auth/email')
     async def email_start(request: Request):
@@ -118,8 +136,7 @@ def router(ctx):
         body = await payload(request)
         email = clean(body.get('email'), 254).lower()
         if not email_pattern.fullmatch(email): raise HTTPException(422, 'Revisa tu correo.')
-        ip = request.headers.get('cf-connecting-ip') or request.client.host
-        limited('send-ip:' + ip, 20, 3600)
+        limited('send-ip:' + client_ip(request), 20, 3600)
         limited('send-email-hour:' + email, 5, 3600)
         limited('send-email-minute:' + email, 1, 60)
         cid, browser = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
@@ -178,7 +195,7 @@ def router(ctx):
         if not google_ready(): return RedirectResponse('/login?error=google_setup', status_code=303)
         state, browser, nonce, verifier = [secrets.token_urlsafe(32) for _ in range(4)]
         challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b'=').decode()
-        limited('google:' + (request.headers.get('cf-connecting-ip') or request.client.host), 30, 600)
+        limited('google:' + client_ip(request), 30, 600)
         with store.db() as db:
             db.execute('DELETE FROM auth_challenges WHERE expires<=?', (int(time.time()),))
             db.execute('INSERT INTO auth_challenges VALUES(?,?,?,?,?,?,0,?,?)', (sha(state), 'google', '', nonce, sha(browser), int(time.time()) + 600, target(request.query_params.get('next')), json.dumps({'verifier': verifier})))

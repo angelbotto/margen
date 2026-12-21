@@ -2,6 +2,7 @@
 import json
 import time
 from fastapi import APIRouter, HTTPException, Request
+from portal.channel_hooks import enqueue as enqueue_channel
 from portal.search import index_document
 from portal.domain_access import identity_bindings, IDENTITY_GRANTS_CTE
 from portal.workflows import metadata, version_state, context_for, prompt_bundle, compare
@@ -155,10 +156,12 @@ def router(ctx):
             source=json.loads(v['source'])
             if source.get('base_version') and source['base_version']!=a['current_version'] and vid!=a['current_version']:
                 raise HTTPException(409,'Esta propuesta parte de una versión anterior. Compara los cambios antes de preparar otra revisión.')
+            new=version_state(db,vid)=='draft'
             db.execute("UPDATE version_meta SET state='published' WHERE version=?",(vid,))
             db.execute('UPDATE artifacts SET current_version=?,title=?,space=?,updated=? WHERE id=?',(vid,v['title'],v['space'],int(time.time()),aid))
             index_document(db,{'id':aid,'title':v['title'],'space':v['space'],'current_version':vid},(store.files/(v['sha']+'.html')).read_text())
             db.execute('INSERT INTO audit(actor,action,artifact,at) VALUES(?,?,?,?)',(u['id'],'release:'+vid,aid,int(time.time())))
+            if new:enqueue_channel(db,aid,'version',vid)
             checkpoint=db.execute('SELECT revision FROM editor_checkpoints WHERE artifact=? AND version=?',(aid,vid)).fetchone()
             if checkpoint:
                 db.execute('UPDATE editor_drafts SET base=?,source_version=?,revision=revision+1 WHERE artifact=? AND revision=?',(vid,vid,aid,checkpoint['revision']))

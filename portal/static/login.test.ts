@@ -108,3 +108,37 @@ it("keeps a Google-only entry usable without a misleading email divider", async 
   expect(document.querySelector<HTMLElement>("#divider")!.hidden).toBe(true);
   expect(document.querySelector("#message")!.textContent).toBe("");
 });
+const colmena = () => document.querySelector<HTMLAnchorElement>("#colmena")!;
+const enter = async (options: object, search = "") => {
+  if (search) history.replaceState({}, "", "/login" + search);
+  vi.stubGlobal("fetch", vi.fn((url: string) => reply(url === "/api/session" ? { user: null } : options)));
+  window.eval(readFileSync("portal/static/access.js", "utf8"));
+  window.eval(source);
+  await flush();
+};
+it("offers Colmena only where this browser already used it, and keeps the return link", async () => {
+  localStorage.removeItem("margen-colmena-espacio");
+  await enter({ google: false, email: true, colmena: true });
+  expect(colmena().hidden).toBe(true);
+  localStorage.setItem("margen-colmena-espacio", "taller");
+  await enter({ google: false, email: true, colmena: true });
+  expect(colmena().hidden).toBe(false);
+  expect(colmena().getAttribute("href")).toBe("/auth/colmena?espacio=taller&next=" + encodeURIComponent("/a/" + "a".repeat(32) + "?thread=note-1"));
+  expect(document.querySelector<HTMLElement>("#divider")!.hidden).toBe(false);
+  await enter({ google: false, email: false, colmena: true });
+  expect(document.querySelector("#message")!.textContent).toBe("");
+  await enter({ google: false, email: true, colmena: false });
+  expect(colmena().hidden).toBe(true);
+  localStorage.setItem("margen-colmena-espacio", "a/../b");
+  await enter({ google: false, email: true, colmena: true });
+  expect(colmena().hidden).toBe(true);
+  localStorage.removeItem("margen-colmena-espacio");
+});
+it("does not send someone who is linking accounts back to Colmena", async () => {
+  localStorage.setItem("margen-colmena-espacio", "taller");
+  await enter({ google: true, email: true, colmena: true }, "?next=%2Fauth%2Fcolmena%2Flink&error=colmena_session");
+  expect(colmena().hidden).toBe(true);
+  expect(document.querySelector("#google")!.getAttribute("href")).toBe("/auth/google?next=%2Fauth%2Fcolmena%2Flink");
+  expect(document.querySelector("#message")!.textContent).toContain("Colmena");
+  localStorage.removeItem("margen-colmena-espacio");
+});

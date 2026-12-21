@@ -1,6 +1,7 @@
 """Un proceso: respaldo diario y resúmenes optativos. Reintentos sin duplicar avisos."""
 import json
 import os
+import threading
 import time
 import uuid
 from pathlib import Path
@@ -60,11 +61,26 @@ def digests(store,origin,permissions,send=send_digest):
         status(store.root,'mail',{'ok':True,'at':now,'detail':'Resumen aceptado por el proveedor. La aceptación no acredita entrega.'})
 
 
+def channel_notices(store,origin):
+    """En su propio hilo: un canal lento no retrasa respaldos ni correos, y al revés."""
+    from portal.channel_hooks import deliver,recover
+    from portal.observability import report
+    recovered=False
+    while True:
+        try:
+            if not recovered:recover(store);recovered=True
+            deliver(store,origin)
+        except Exception as error:report(error)
+        time.sleep(10)
+
+
 def main():
     from portal.observability import init,report
     init('worker')
     from portal.app import Store,permissions
     store=Store(os.environ.get('BOTTIFACT_DATA','/data'));root=store.root
+    from portal.colmena import configured
+    if configured():threading.Thread(target=channel_notices,args=(store,os.environ.get('BOTTIFACT_ORIGIN','http://localhost:8788').rstrip('/')),daemon=True).start()
     while True:
         try:
             with store.db() as db:r=db.execute("SELECT value FROM operation_status WHERE key='backup'").fetchone()

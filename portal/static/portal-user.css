@@ -189,6 +189,16 @@ body.portal-app {
 .sprev-box:has(.sprev[data-mode=light]){background:var(--pu-paper-light)}.sprev[data-mode=light]{color:var(--pu-ink-light)}
 .sagents{min-width:0}
 .sagents .connection{margin:0}
+.scolmena{display:grid;gap:14px;min-width:0}
+.colmena .sacts{display:flex;gap:8px;flex-wrap:wrap}
+.colmena .bd,.colmena .bd small{overflow-wrap:anywhere}
+.srow .bd .serr{color:var(--ui-warn)}
+.colmena .sform{display:flex;gap:10px;align-items:end;flex-wrap:wrap;padding-top:12px;margin:0;border-top:1px solid var(--ui-line)}
+.colmena .sform label{display:grid;gap:6px;min-width:0;font-size:var(--t-sm);font-weight:600;color:var(--ui-ink-2)}
+.colmena .sform .grow{flex:1 1 260px}
+.colmena .sform :is(select,input){width:100%;height:32px;min-height:0;padding:0 10px;border:1px solid var(--ui-line-2);border-radius:8px;background:var(--ui-surface);color:var(--ui-ink);font:400 var(--t-base) var(--ui-sans)}
+.colmena .sform+.ui-fine{margin:10px 0 0}
+@media(max-width:850px){.colmena .ui-btn,.colmena .sform :is(select,input){height:44px}.colmena .sform>*{flex:1 1 100%}.colmena .sacts{width:100%}.colmena .sacts .ui-btn{flex:1}}
 
 /* ---------- Nuevo documento ---------- */
 .new-dialog{width:min(640px,calc(100vw - 24px));max-height:calc(100dvh - 32px);padding:0;border:1px solid var(--ui-line);border-radius:var(--ui-r-lg);background:var(--ui-surface);color:var(--ui-ink);box-shadow:var(--ui-shadow-pop);overflow:hidden;flex-direction:column}

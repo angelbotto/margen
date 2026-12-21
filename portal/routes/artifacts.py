@@ -9,6 +9,7 @@ from functools import lru_cache
 
 from fastapi import APIRouter, HTTPException, Request
 
+from portal.channel_hooks import enqueue as enqueue_channel
 from portal.context_graph import cited_version_readable
 from portal.domain_access import access_revision, parse_grants as parse_domain_grants
 from portal.knowledge import enrich
@@ -79,6 +80,7 @@ async def publish(ctx, request, aid=None, body=None):
             db.execute('UPDATE artifacts SET title=?,space=?,current_version=?,updated=? WHERE id=?',(title,space,version,int(time.time()),aid))
             index_document(db,{'id':aid,'title':title,'space':space,'current_version':version},content)
         db.execute('INSERT INTO audit(actor,action,artifact,at) VALUES(?,?,?,?)',(u['id'],'publish',aid,int(time.time())))
+        if mode=='published':enqueue_channel(db,aid,'version',version)
     return {'id':aid,'version':version,'url':origin+'/a/'+aid,'visibility':visibility,'state':mode,'preview_url':origin+'/a/'+aid+('?version='+version if mode=='draft' else '')}
 
 

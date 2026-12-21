@@ -4,6 +4,7 @@
   const params = new URLSearchParams(location.search);
   const next = window.MargenAccess.target(params.get("next"));
   const shared = next.startsWith("/a/");
+  const linking = next === "/auth/colmena/link";
   let challenge = "",
     deliveryTimer,
     resendTimer,
@@ -43,15 +44,20 @@
       ? "Escribe el código que te enviamos. Es válido durante 10 minutos."
       : shared
         ? "Entra con un correo invitado o del dominio autorizado. Volverás aquí después de entrar."
-        : "Entra para continuar con tus ideas y las de tu equipo.";
+        : linking
+          ? "Entra a tu cuenta de Margen. Después verás las dos cuentas y decides si las conectas."
+          : "Entra para continuar con tus ideas y las de tu equipo.";
     $("#access-fine").textContent = verifying
       ? "Si no encuentras el mensaje, revisa también spam."
       : shared
         ? "El creador elige qué personas y dominios pueden entrar."
         : "Sin contraseña. Tu biblioteca es privada.";
+    const colmena = window.MargenAccess.colmena(authOptions, next);
     $("#google").hidden = verifying || !authOptions.google;
+    $("#colmena").hidden = verifying || !colmena;
+    $("#colmena").href = colmena || "/login";
     $("#divider").hidden =
-      verifying || !authOptions.google || !authOptions.email;
+      verifying || !(authOptions.google || colmena) || !authOptions.email;
   }
   let authOptions = {};
   heading();
@@ -216,7 +222,9 @@
   addEventListener("beforeunload", stopDelivery);
   if (params.has("error"))
     $("#message").textContent =
-      "No se completó el acceso con Google. Intenta de nuevo o usa tu correo.";
+      params.get("error") === "colmena_session"
+        ? "No se completó el acceso con Colmena. Vuelve a abrir Margen desde Colmena o usa tu correo."
+        : "No se completó el acceso con Google. Intenta de nuevo o usa tu correo.";
   api("/api/auth/options")
     .then((options) => {
       authOptions = options;
@@ -224,7 +232,7 @@
       $("#email-form").hidden = !options.email;
       $("#google").href = "/auth/google?next=" + encodeURIComponent(next);
       heading();
-      if (!options.google && !options.email) {
+      if (!options.google && !options.email && !window.MargenAccess.colmena(options, next)) {
         $("#message").textContent =
           "El acceso no está disponible en este momento. Vuelve a intentarlo más tarde.";
         $("#access-reload").hidden = false;
