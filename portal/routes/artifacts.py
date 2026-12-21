@@ -123,15 +123,15 @@ def router(ctx):
         u = who(request)
         with store.db(read=True) as db:
             a = artifact_for(db,aid,u);p = permissions(db,a,u)
-            owner=bool(u and u['id']==a['owner'])
+            owner=bool(u and u['id']==a['owner']);audience=p['manage'] and not u.get('access')  # una llave limitada no ve con quién se comparte
             fmt=db.execute('SELECT capabilities FROM version_formats WHERE version=?',(a['current_version'],)).fetchone()
             # Each version declares its own first-paint mode; the reader backs whichever one it opens.
             versions=[{'id':v['id'],'created':v['created'],'state':v['state'],'source':v['source'] if owner else '{}','appearance':appearance_of(v['sha'])} for v in db.execute("SELECT v.id,v.sha,v.created,COALESCE(m.state,'published') AS state,m.source FROM versions v LEFT JOIN version_meta m ON m.version=v.id WHERE v.artifact=? ORDER BY v.rowid DESC",(aid,)) if cited_version_readable(db,a,v['id'],u,permissions)]
             sha=db.execute('SELECT sha FROM versions WHERE id=?',(a['current_version'],)).fetchone()
             return {**a,**metadata(db,aid),**enrich(db,a,u),'format':json.loads(fmt['capabilities']) if fmt else None,'appearance':appearance_of(sha['sha']) if sha else None,'permissions':p,'versions':versions,
-                    'grants':[dict(g) for g in db.execute('SELECT email,role FROM grants WHERE artifact=?',(aid,))] if p['manage'] else [],
+                    'grants':[dict(g) for g in db.execute('SELECT email,role FROM grants WHERE artifact=?',(aid,))] if audience else [],
                     'access_revision':access_revision(db,a) if p['manage'] else None,
-                    'domain_grants':[dict(g) for g in db.execute('SELECT domain,role FROM domain_grants WHERE artifact=? ORDER BY domain',(aid,))] if p['manage'] else []}
+                    'domain_grants':[dict(g) for g in db.execute('SELECT domain,role FROM domain_grants WHERE artifact=? ORDER BY domain',(aid,))] if audience else []}
 
     @router.put('/api/artifacts/{aid}/access')
     async def access(aid: str, request: Request):

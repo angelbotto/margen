@@ -54,7 +54,8 @@ def request(base, token, path, data=None, method=None):
     except urllib.error.URLError:raise SystemExit('No se pudo conectar al portal. Revisa la dirección y la red.') from None
 
 def source_defaults(agent, session):
-    known={name:os.environ.get(key,'') for name,key in [('Codex','CODEX_THREAD_ID'),('Claude','CLAUDE_SESSION_ID'),('Hermes','HERMES_SESSION_ID')]}
+    known={name:os.environ.get(key,'') for name,key in [('Codex','CODEX_THREAD_ID'),('Claude','CLAUDE_CODE_SESSION_ID'),('Hermes','HERMES_SESSION_ID')]}
+    known['Claude']=known['Claude'] or os.environ.get('CLAUDE_SESSION_ID','')
     agent=agent or os.environ.get('BOTTIFACT_AGENT','')
     active=[name for name,value in known.items() if value]
     if not agent and len(active)==1:agent=active[0]

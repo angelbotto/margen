@@ -84,6 +84,8 @@
 .connection-form-row{display:flex;gap:10px;align-items:center}
 .connection-form-row input{flex:1;width:100%;min-width:0;border-radius:9px;min-height:44px;background:var(--panel);padding:10px 13px;transition:border-color 160ms,box-shadow 160ms}
 .connection-form-row input:focus{border-color:var(--accent);outline:0;box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 12%,transparent)}
+.connection-form-row select{border-radius:9px;min-height:44px;border:1px solid var(--line);background:var(--panel);padding:10px 13px}
+@media(max-width:560px){.limited-key .connection-form-row{flex-wrap:wrap}.limited-key .connection-form-row input{flex-basis:100%}.limited-key .connection-form-row button{flex:1}}
 .connection-form-row button{border-radius:9px;min-height:44px;font-size:var(--t-sm);white-space:nowrap}
 .connection-secret{padding:16px;margin:16px 0;border:1px solid var(--line);border-radius:10px;background:var(--panel);overflow-wrap:anywhere;white-space:pre-wrap;font:var(--t-sm)/1.8 ui-monospace,SFMono-Regular,Consolas,monospace}
 @media(max-width:800px){.install-layout{gap:28px;grid-template-columns:1fr 1.1fr}.install-platforms{gap:6px}.install-command-actions{flex-wrap:wrap}.install-local-label{display:none}.install-connect-flow{gap:22px}.install-site .install-page{padding:0 24px}}

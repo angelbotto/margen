@@ -5,7 +5,7 @@
     ? value.replace(/[\x00-\x1f\x7f-\x9f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, ' ').replace(/\s+/g, ' ').trim() : '';
   const name = event => {
     const author = clean(event.author) || 'Sin nombre', agent = clean(event.agent);
-    return agent ? agent + ' (agente de ' + author + ')' : author;
+    return agent ? agent + ' (agente de ' + author + ')' : clean(event.via) ? author + ' (desde ' + clean(event.via) + ')' : author;
   };
   const kind = event => clean(event.agent) ? 'conexión de agente'
     : event.verified === true ? 'correo verificado'

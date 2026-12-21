@@ -8,6 +8,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse, RedirectResponse
 
 from portal.core import COOKIE, digest
+from portal import keys
 from portal.domain_access import verified_emails
 from portal.review_identity import identity_text
 
@@ -24,7 +25,9 @@ def router(ctx):
     def session(request: Request):
         u = who(request)
         return {'user': {**{k:u[k] for k in ('id','email','name','verified')}, 'admin':is_admin(u),
-                         'emails':verified_emails(u)} if u else None}
+                         'emails':verified_emails(u), 'key':u['key'],
+                         **({'access':u['access'],'expires':u['expires']} if u.get('access') else {})} if u else None,
+                'server_time':int(time.time()*1000)}
 
     @router.post('/api/guest')
     async def guest(request: Request):
@@ -73,18 +76,22 @@ def router(ctx):
     @router.post('/api/tokens')
     async def new_token(request: Request):
         u = account(request, True);body = await payload(request)
-        return {'token':store.token(u['id'], identity_text(clean(body.get('label','Agente'),80), 'Agente'))}
+        label = identity_text(clean(body.get('label','Agente'),80), 'Agente')
+        if 'access' in body: return keys.create(store, u['id'], label, body['access'], body.get('days', keys.DAYS))
+        return {'token':store.token(u['id'], label)}
 
     @router.get('/api/tokens')
     def tokens(request: Request):
         u = account(request, True)
         with store.db(read=True) as db:
-            return {'tokens':[dict(r) for r in db.execute('SELECT hash,label,created FROM tokens WHERE user_id=?', (u['id'],))]}
+            return {'tokens':[dict(r) for t in ('hash,label,created FROM tokens','hash,label,created,access,expires FROM limited_keys')
+                              for r in db.execute(f'SELECT {t} WHERE user_id=?', (u['id'],))]}
 
     @router.delete('/api/tokens/{key}')
     def revoke_token(key: str, request: Request):
         u = account(request, True)
-        with store.db() as db: db.execute('DELETE FROM tokens WHERE hash=? AND user_id=?', (key,u['id']))
+        with store.db() as db:
+            for table in ('tokens','limited_keys'): db.execute(f'DELETE FROM {table} WHERE hash=? AND user_id=?', (key,u['id']))
         return {'ok':True}
 
     return router

@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 
 from fastapi import HTTPException
 
-from portal import core
+from portal import core, keys
 from portal.core import COOKIE, digest
 
 
@@ -37,13 +37,15 @@ class Ctx:
         auth = request.headers.get('authorization', '')
         with self.store.db(read=True) as db:
             if auth.startswith('Bearer '):
-                row = db.execute('SELECT u.*,t.label AS agent_label FROM tokens t JOIN users u ON u.id=t.user_id WHERE t.hash=?', (digest(auth[7:]),)).fetchone()
+                hashed = digest(auth[7:])
+                row = db.execute('SELECT u.*,t.label AS agent_label FROM tokens t JOIN users u ON u.id=t.user_id WHERE t.hash=?', (hashed,)).fetchone() or keys.find(db, hashed)
                 if not row: raise HTTPException(401, 'Conexión del agente inválida o revocada.')
-                return {**dict(row), 'agent': True}
+                # El middleware ya lo mira; aquí otra vez, para lo que no pase por él (p. ej. un websocket).
+                return keys.check({**dict(row), 'agent': True, 'key': keys.public_id(hashed)}, request.scope.get('method', ''), request.scope['path'])
             session = request.cookies.get(COOKIE, '')
             row = db.execute('SELECT u.* FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.hash=? AND s.expires>?',
                              (digest(session), int(time.time()))).fetchone() if session else None
-            return {**dict(row), 'agent': False} if row else None
+            return {**dict(row), 'agent': False, 'key': None} if row else None
 
     def account(self, request, browser=False):
         u = self.who(request)
