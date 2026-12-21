@@ -11,6 +11,7 @@ from fastapi import APIRouter, HTTPException, Request
 
 from portal.core import admin_emails
 from portal import readership
+from portal.keys import ALL_KEYS
 
 PAGE = 50
 FRESH = {'backup': 172800, 'restore': 172800, 'external': 172800, 'worker': 300}
@@ -79,7 +80,7 @@ def people_counts(db):
     return {'verified': row['verified'], 'guests': row['guests'],
             'admins': db.execute('SELECT count(*) FROM users WHERE verified=1 AND email IN (SELECT value FROM json_each(?))', (json.dumps(admins),)).fetchone()[0],
             'hidden': readership.hidden_accounts(db),
-            'with_agents': db.execute('SELECT count(DISTINCT user_id) FROM tokens').fetchone()[0]}
+            'with_agents': db.execute(f'SELECT count(DISTINCT user_id) FROM {ALL_KEYS}').fetchone()[0]}
 
 
 def submissions(db):
@@ -187,7 +188,7 @@ def router(ctx):
         admins = json.dumps(admin_emails())
         filters = {'': '1=1', 'verified': 'u.verified=1', 'guest': 'u.verified=0',
                    'admin': 'u.verified=1 AND u.email IN (SELECT value FROM json_each(:admins))',
-                   'hidden': 'coalesce(p.hide_reads,0)=1', 'agents': 'EXISTS(SELECT 1 FROM tokens t WHERE t.user_id=u.id)'}
+                   'hidden': 'coalesce(p.hide_reads,0)=1', 'agents': f'EXISTS(SELECT 1 FROM {ALL_KEYS} t WHERE t.user_id=u.id)'}
         if kind not in filters:
             raise HTTPException(422, 'Filtro inválido.')
         where = [filters[kind]]
@@ -200,7 +201,7 @@ def router(ctx):
             total = db.execute('SELECT count(*) ' + base, args).fetchone()[0]
             rows = [dict(r) for r in db.execute(f'''SELECT u.id,u.name,u.email,u.verified,coalesce(p.hide_reads,0) AS hidden,
               u.verified=1 AND u.email IN (SELECT value FROM json_each(:admins)) AS admin,
-              (SELECT count(*) FROM tokens t WHERE t.user_id=u.id) AS tokens,
+              (SELECT count(*) FROM {ALL_KEYS} t WHERE t.user_id=u.id) AS tokens,
               (SELECT count(DISTINCT v.artifact) FROM artifact_views v WHERE v.viewer=u.id) AS documents,
               (SELECT max(v.last_seen) FROM artifact_views v WHERE v.viewer=u.id) AS last_seen
               {base} ORDER BY u.verified DESC,lower(u.name),u.id LIMIT {PAGE} OFFSET :offset''', args)]
@@ -219,8 +220,8 @@ def router(ctx):
             u = db.execute('SELECT u.id,u.name,u.email,u.verified,coalesce(p.hide_reads,0) AS hidden FROM users u LEFT JOIN reader_privacy p ON p.user=u.id WHERE u.id=?', (uid,)).fetchone()
             if not u:
                 raise HTTPException(404, 'Persona no disponible.')
-            tokens = [dict(r) for r in db.execute('SELECT label,created FROM tokens WHERE user_id=? ORDER BY created DESC LIMIT 20', (uid,))]
-            token_count = db.execute('SELECT count(*) FROM tokens WHERE user_id=?', (uid,)).fetchone()[0]
+            tokens = [dict(r) for r in db.execute(f'SELECT label,created FROM {ALL_KEYS} WHERE user_id=? ORDER BY created DESC LIMIT 20', (uid,))]
+            token_count = db.execute(f'SELECT count(*) FROM {ALL_KEYS} WHERE user_id=?', (uid,)).fetchone()[0]
             owned = db.execute('SELECT count(*) FROM artifacts WHERE owner=?', (uid,)).fetchone()[0]
             reads = None
             if not u['hidden']:
@@ -237,10 +238,10 @@ def router(ctx):
         admin(request)
         with store.db(read=True) as db:
             connections = [{'label': r['label'], 'created': r['created'], 'user': {'id': r['uid'], 'name': r['name'], 'email': r['email']}}
-                           for r in db.execute('''SELECT t.label,t.created,u.id AS uid,u.name,u.email FROM tokens t JOIN users u ON u.id=t.user_id
+                           for r in db.execute(f'''SELECT t.label,t.created,u.id AS uid,u.name,u.email FROM {ALL_KEYS} t JOIN users u ON u.id=t.user_id
                              ORDER BY t.created DESC LIMIT 200''')]
-            total = db.execute('SELECT count(*) FROM tokens').fetchone()[0]
-            people_with = db.execute('SELECT count(DISTINCT user_id) FROM tokens').fetchone()[0]
+            total = db.execute(f'SELECT count(*) FROM {ALL_KEYS}').fetchone()[0]
+            people_with = db.execute(f'SELECT count(DISTINCT user_id) FROM {ALL_KEYS}').fetchone()[0]
             community = submissions(db)
             pending = [dict(r) for r in db.execute("""SELECT s.id,s.revision,s.created,s.version,json_extract(s.package,'$.title') AS title,
               json_extract(s.package,'$.kind') AS kind,u.name AS author FROM developer_submissions s JOIN users u ON u.id=s.owner

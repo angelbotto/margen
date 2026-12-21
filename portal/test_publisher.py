@@ -40,6 +40,9 @@ class ProvenanceTests(unittest.TestCase):
   with patch.dict('os.environ',{'CODEX_THREAD_ID':'a','HERMES_SESSION_ID':'b'},clear=True):
    self.assertEqual(source_defaults('',''),('',''))
    self.assertEqual(source_defaults('Hermes',''),('Hermes','b'))
+  # Claude Code publica su sesión como CLAUDE_CODE_SESSION_ID; el nombre anterior queda de respaldo.
+  for env,wanted in [({'CLAUDE_CODE_SESSION_ID':'nueva'},'nueva'),({'CLAUDE_SESSION_ID':'vieja'},'vieja'),({'CLAUDE_CODE_SESSION_ID':'nueva','CLAUDE_SESSION_ID':'vieja'},'nueva')]:
+   with patch.dict('os.environ',env,clear=True):self.assertEqual(source_defaults('',''),('Claude',wanted))
 
 class FeedbackCommandTests(unittest.TestCase):
  def test_cli_exports_permission_scoped_context_without_sending(self):

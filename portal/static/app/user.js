@@ -133,7 +133,7 @@ function drawNew() {
       h("p", { class: "nd-note" }, icon("bot"), h("span", null, agents + " ", h("a", { href: "/?view=settings&section=agentes", "data-settings": "agentes" }, N.agents ? "Conectar otro" : "Conectar uno")))];
     actions = [h("button", { type: "button", class: "ui-btn", onclick: () => d.close() }, "Cerrar"),
       h("button", { type: "button", class: "ui-btn pri", onclick: () => copyText(instruction(), "Instrucción copiada. Pégala en tu agente.") }, icon("copy"), "Copiar instrucción")];
-    if (N.agents == null) api("/api/tokens").then((r) => { N.agents = r.tokens.length; if (d.open && N.path === "agent") drawNew(); }).catch(() => { N.agents = 0; });
+    if (N.agents == null) api("/api/tokens").then((r) => { N.agents = r.tokens.filter((t) => !t.access).length; if (d.open && N.path === "agent") drawNew(); }).catch(() => { N.agents = 0; });
   }
   d.replaceChildren(
     h("div", { class: "nd-head" }, h("h2", { id: "new-heading" }, "Nuevo documento"), h("button", { type: "button", class: "ui-iconbtn", "aria-label": "Cerrar", onclick: () => d.close() }, icon("x", ""))),

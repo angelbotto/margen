@@ -35,7 +35,8 @@ def admin_emails():
 
 
 def is_admin(user):
-    return bool(user and user["verified"] and user.get("email") in admin_emails())
+    # Una llave limitada nunca hereda la administración de su cuenta.
+    return bool(user and user["verified"] and not user.get("access") and user.get("email") in admin_emails())
 
 
 def digest(value):
@@ -88,6 +89,8 @@ class Store:
             CREATE VIRTUAL TABLE IF NOT EXISTS artifact_fts USING fts5(artifact UNINDEXED,version UNINDEXED,title,space,body,tokenize='unicode61 remove_diacritics 2');
             ''')
             migrate(db)
+            from portal.keys import migrate as migrate_keys
+            migrate_keys(db)
             from portal.editor import migrate as migrate_editor
             migrate_editor(db)
             from portal.library_query import migrate as migrate_library
@@ -122,7 +125,7 @@ class Store:
             for old in known:
                 if old['id'] == uid: continue
                 changed_before = db.total_changes
-                for table, column in [('sessions','user_id'), ('tokens','user_id'), ('logins','user_id'), ('artifacts','owner'), ('events','actor'), ('audit','actor'), ('creator_jobs','owner'), ('creator_decisions','owner'), ('creator_rules','owner'), ('creator_connectors','owner'), ('creator_decision_history','actor'), ('review_threads','actor'), ('editor_drafts','owner'), ('editor_sources','actor')]:
+                for table, column in [('sessions','user_id'), ('tokens','user_id'), ('limited_keys','user_id'), ('logins','user_id'), ('artifacts','owner'), ('events','actor'), ('audit','actor'), ('creator_jobs','owner'), ('creator_decisions','owner'), ('creator_rules','owner'), ('creator_connectors','owner'), ('creator_decision_history','actor'), ('review_threads','actor'), ('editor_drafts','owner'), ('editor_sources','actor')]:
                     db.execute(f'UPDATE {table} SET {column}=? WHERE {column}=?', (uid, old['id']))
                 for table in ['review_reads','thread_reads','notifications','notification_settings','reader_saves','reader_likes']:
                     # Las claves únicas del usuario canónico prevalecen; el historial original queda auditable.
@@ -186,7 +189,8 @@ class Store:
     def token(self, user_id, label='Agente'):
         token = 'bf_' + secrets.token_urlsafe(40)
         with self.db() as db:
-            if db.execute('SELECT count(*) FROM tokens WHERE user_id=?',(user_id,)).fetchone()[0]>=50: raise HTTPException(409,'Máximo 50 conexiones por cuenta.')
+            from portal.keys import count
+            if count(db,user_id)>=50: raise HTTPException(409,'Máximo 50 conexiones por cuenta.')
             db.execute('INSERT INTO tokens VALUES(?,?,?,?)', (digest(token), user_id, label, int(time.time())))
         return token
 

@@ -1,5 +1,38 @@
 /* Ajustes personales: conexiones de agentes y avisos. Administración vive en admin-panel.js. */
 import { $, api, empty, make, portal, safe, state, toast, h, icon, when } from "./core.js?v=869e9463bb0d";
+const day = (seconds) => new Date(seconds * 1000).toLocaleDateString("es", { day: "numeric", month: "short", year: "numeric" });
+const KEY_ACCESS = { read: "Solo leer", review: "Leer y comentar" };
+// Una llave para otra aplicación tuya: solo lee, o lee y comenta; vence, y no publica ni cambia quién ve.
+function limitedKeyForm(ui, done) {
+  const form = make("div", undefined, "connection-form limited-key"), row = make("div", undefined, "connection-form-row");
+  const nameLabel = make("label", "Llave para otra aplicación tuya"), name = make("input"), days = make("select"), create = make("button", "Crear llave", "primary");
+  const can = make("select"), about = make("p", undefined, "install-help");
+  can.setAttribute("aria-label", "Qué puede hacer");
+  for (const [value, title] of Object.entries(KEY_ACCESS)) { const option = make("option", title); option.value = value; can.append(option); }
+  const explain = () => { about.textContent = can.value === "read"
+    ? "Puede leer tus artefactos, sus comentarios y tus avisos. No escribe nada. Es la que conviene en un equipo donde trabajan agentes."
+    : "Puede leer, comentar, responder, resolver comentarios y ver tus avisos. Lo que escriba sale con tu nombre: guárdala solo en un equipo que uses tú. No puede publicar, cambiar quién ve, borrar ni crear llaves."; };
+  can.addEventListener("change", explain); explain();
+  name.id = "limited-key-name"; nameLabel.htmlFor = name.id; name.placeholder = "Ej. Herdr · Mac mini"; name.maxLength = 80; name.autocomplete = "off";
+  days.setAttribute("aria-label", "Cuánto dura");
+  for (const [value, title] of [[30, "30 días"], [90, "90 días"], [365, "1 año"]]) { const option = make("option", title); option.value = value; days.append(option); }
+  days.value = "90"; create.prepend(ui.icon("key")); row.append(name, can, days, create);
+  const output = make("div"); output.hidden = true;
+  create.addEventListener("click", safe(async () => {
+    if (!name.value.trim()) { name.focus(); return toast("Ponle un nombre para reconocerla después."); }
+    create.disabled = true;
+    try {
+      const result = await api("/api/tokens", { method: "POST", body: JSON.stringify({ label: name.value, access: can.value, days: Number(days.value) }) });
+      const secret = make("pre", result.token, "connection-secret"), copy = make("button", "Copiar llave"), status = make("p", undefined, "install-status");
+      copy.prepend(ui.icon("copy")); status.setAttribute("role", "status"); copy.onclick = () => ui.copyText(result.token, status, secret);
+      output.replaceChildren(make("p", "Se muestra una sola vez. Vence el " + day(result.expires) + ".", "install-help"), secret, copy, status);
+      output.hidden = false; name.value = "";
+      await done();
+    } finally { create.disabled = false; }
+  }));
+  form.append(nameLabel, row, about, output);
+  return form;
+}
 // Ajustes → Agentes la dibuja en su propia sección; sin destino, ocupa los resultados.
 async function renderConnections(target) {
   const root = target || $("#results");
@@ -64,32 +97,23 @@ async function renderConnections(target) {
     connectRow, connectStatus,
     make("p", "Abre una conversación nueva y pide «Usa el skill margen». Puedes comprobar la cuenta con margen status y revocar su acceso aquí cuando quieras.", "install-help"),
   );
-  section.append(form); root.append(section);
-  const tokens = (await api("/api/tokens")).tokens;
-  for (const token of tokens) {
-    const row = make("div", undefined, "token-row"),
-      remove = make("button", "Revocar");
-    remove.addEventListener(
-      "click",
-      safe(async () => {
-        await api("/api/tokens/" + token.hash, {
-          method: "DELETE",
-          body: "{}",
-        });
-        await renderConnections(target);
-      }),
-    );
-    row.append(
-      make(
-        "span",
-        token.label +
-          " · " +
-          new Date(token.created * 1000).toLocaleDateString("es"),
-      ),
-      remove,
-    );
-    section.append(row);
-  }
+  const list = make("div");
+  const paint = async () => {
+    const { tokens } = await api("/api/tokens");
+    list.replaceChildren(...tokens.map((token) => {
+      const row = make("div", undefined, "token-row"), remove = make("button", "Revocar");
+      if (token.access) remove.setAttribute("aria-label", "Revocar la llave " + token.label);
+      remove.addEventListener("click", safe(async () => {
+        await api("/api/tokens/" + token.hash, { method: "DELETE", body: "{}" });
+        await paint();
+      }));
+      const limited = token.access && " · " + (KEY_ACCESS[token.access] || "Permiso desconocido") + (token.expires * 1000 > Date.now() ? " · vence el " : " · venció el ") + day(token.expires);
+      row.append(make("span", token.label + (limited || " · " + new Date(token.created * 1000).toLocaleDateString("es"))), remove);
+      return row;
+    }));
+  };
+  section.append(form, limitedKeyForm(ui, paint), list); root.append(section);
+  await paint();
 }
 async function noticeBadge() {
   if (!state.user?.verified) return;

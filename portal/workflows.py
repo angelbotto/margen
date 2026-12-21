@@ -52,7 +52,8 @@ def visible_events(db, a, user, can_review=True, can_edit=False):
     for e in events:
         if e['kind']!='create':continue
         personal=e.get('entry_type')=='note'
-        if personal and (not user or e.get('actor')!=user['id']):continue
+        # Las notas personales son de la persona en Margen: una llave limitada no las lee.
+        if personal and (not user or user.get('access') or e.get('actor')!=user['id']):continue
         if not personal and not can_review:continue
         if version_state(db,e['version'])=='draft' and not can_edit:continue
         allowed.add(e['thread'])

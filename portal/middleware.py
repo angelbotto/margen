@@ -1,5 +1,6 @@
 """Middleware HTTP del portal: origen, tamaño y ritmo de escrituras; telemetría; caché y cabeceras de seguridad."""
 import json
+import re
 import sqlite3
 import threading
 import time
@@ -9,6 +10,7 @@ from starlette.concurrency import run_in_threadpool
 
 from portal.core import MAX_BODY, PORTAL_CSP
 from portal.observability import access_log
+from portal import keys
 
 
 def install(app, ctx):
@@ -18,6 +20,12 @@ def install(app, ctx):
 
     @app.middleware('http')
     async def guard(request, call_next):
+        denied = await run_in_threadpool(keys.refused, ctx.store, request.method, request.scope['path'], request.headers.get('authorization', ''))
+        if denied:
+            # Queda qué llave fue (su identificador, no la llave) y qué quiso; sin números de documentos.
+            if access_log.handlers:
+                access_log.info(json.dumps({'at': round(time.time(), 3), 'method': request.method, 'denied': re.sub(r'[0-9a-f]{32}', '{aid}', request.scope['path'])[:200], 'status': denied[0], 'key': denied[2]}, separators=(',', ':')))
+            return JSONResponse({'detail': denied[1]}, status_code=denied[0], headers={'Cache-Control': 'private, no-store'})
         # Cabeceras y Origin no se aceptan como prueba de identidad.
         if request.method in ('POST', 'PUT', 'DELETE', 'PATCH'):
             auth = request.headers.get('authorization', '')
