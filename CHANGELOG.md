@@ -7,6 +7,13 @@
 
 # Changelog
 
+## Unreleased — Colmena
+
+- Optional sign-in with Colmena (OpenID Connect with PKCE). Accounts are linked only after the person confirms, by issuer and subject, never by email; the link can be removed in Ajustes → Agentes.
+- Link cards for Colmena channels, only for people who can read the artifact.
+- Notices to a Colmena channel when you publish a version or someone comments, for one space of your library, without the comment text.
+- Off unless `BOTTIFACT_COLMENA_ISSUER` and `BOTTIFACT_COLMENA_CLIENT` are both set.
+
 ## Unreleased — Starting styles, Producto by default
 
 - Add four starting styles for documents Margen composes: Producto (default), Técnica oscura, Cálida de marca and Editorial refinada (`--estilo`, `"estilo"` in `.margen.json` or the document config). New palette families `producto` and `calida`, AA in light and dark.

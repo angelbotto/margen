@@ -254,7 +254,7 @@ const SETTINGS = {
   async agentes() {
     const box = h("div", { class: "sagents" });
     await portal.renderConnections(box);
-    return [box];
+    return [box, ...(await portal.colmenaCards())];
   },
   dev() {
     const go = (label, view, ic) => h("a", { class: "ui-btn", href: "/?view=" + view }, icon(ic), label);

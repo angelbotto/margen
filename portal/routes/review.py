@@ -4,6 +4,7 @@ import time
 
 from fastapi import APIRouter, HTTPException, Request
 
+from portal.channel_hooks import enqueue_comment
 from portal.core import ID, digest
 from portal.keys import ACCESS
 from portal.review_identity import identity_text
@@ -90,6 +91,7 @@ def router(ctx):
                 e['anchor']=anchor
             db.execute('INSERT INTO events VALUES(?,?,?,?,?,?,?)',(event_id,aid,version,u['id'],request_hash,json.dumps(e,separators=(',',':')),e['time']))
             enqueue(db,a,e,permissions)
+            if not personal:enqueue_comment(db,a,e)
         return review(aid,request)
 
     return router

@@ -10,6 +10,22 @@ Artifacts support private, public and unlisted visibility plus explicit access g
 
 The artifact iframe has an opaque origin and a restricted CSP. Credentials stay in the parent/server boundary. Do not loosen sandbox or CSP settings for styling, previews or convenience. The account UI loads external CSS/scripts. Runtime bridge data is validated as untrusted input.
 
+## Colmena
+
+Optional; it exists only when `BOTTIFACT_COLMENA_ISSUER` and `BOTTIFACT_COLMENA_CLIENT` are both set ([setup](self-hosting.md#colmena-optional)).
+
+**Signing in.** An external identity is the pair issuer and subject, stored in `external_identities`. The email Colmena reports is shown to the person and never used to find an account. An identity without a link leads to a confirmation page: the person signs in to Margen if needed, sees both accounts and presses **Conectar**. That request lasts ten minutes, works once and only in the browser that started it. Whoever controls the linked Colmena account can enter the Margen account, so remove the link in **Ajustes → Agentes** when that changes. Removing it blocks the next sign-in and does not close open sessions. Linking and unlinking are recorded in the audit log.
+
+**Link cards.** `GET /api/colmena/preview?url=` accepts only a preview token signed by Colmena (`uso: "vista"`), never a session or an agent token. It returns title, description, version, open comments and date when the linked person can read the artifact. A missing artifact, one without permission, an unpublished draft and a person without a link all return the same `404`. It records no visit. If the signing keys cannot be reached it returns `503`.
+
+**Channel notices.** Each person can send notices about one space of their own library to one Colmena channel, from **Ajustes → Agentes**. A new published version and a comment by someone else send the title and the link. The title is sent for private artifacts too; drafts, private notes and the text of comments are never sent.
+
+- The webhook address is a credential. Screens and API responses show only its host and last four characters, and logs and error reports leave it out. It is stored readable in SQLite because the worker needs it, so protect the database and its backups.
+- Only `https` on port 443 is accepted. Every resolved address must be public; the check is repeated on each delivery and the connection goes to the address that was checked. Redirects are not followed.
+- The worker delivers. Connection failures, `429` and `5xx` are tried six times, after 1 minute, 5 minutes, 30 minutes, 2 hours and 6 hours. `404` or `410` pauses the notice until the person resumes it.
+- If Colmena may already have received a message (no answer after sending it, or the worker stopped halfway) it is not sent again: one notice can be lost, none is repeated. Each delivery carries an `Idempotency-Key`.
+- Pausing discards what was waiting. Without a running worker nothing is delivered.
+
 ## Routine publishing
 
 ```bash

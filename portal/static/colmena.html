@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Conectar con Colmena · Margen</title>
+    <link rel="icon" type="image/svg+xml" href="/static/margen-favicon.svg" />
+    <link rel="preload" href="/static/fonts/geist-normal-latin.9b6f5ff45b.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/static/fonts/portal.cdc37b3cb4.css">
+    <link rel="stylesheet" href="/static/tokens.css"><link rel="stylesheet" href="/static/style.css" />
+    <link rel="stylesheet" href="/static/access.css" />
+    <script src="/static/access.js" defer></script>
+    <script src="/static/colmena-link.js" defer></script>
+  </head>
+  <body class="login-page">
+    <header class="top">
+      <a class="brand" href="/" aria-label="Margen · Inicio" title="Margen"
+        ><svg
+          class="margen-mark"
+          width="30"
+          height="30"
+          aria-hidden="true"
+          focusable="false"
+          xmlns="http://www.w3.org/2000/svg"
+          viewBox="0 0 32 32"
+          fill="none"
+        >
+          <g
+            stroke="currentColor"
+            stroke-width="1.6"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M16 3 28 10v13l-12 7L4 23V10Z" stroke-dasharray=".6 3.2" />
+            <path d="m4 10 12 7 12-7M16 17v13" />
+            <path
+              d="M16 3v13M4 23l12-7 12 7"
+              opacity=".35"
+              stroke-dasharray=".6 3.2"
+            />
+          </g></svg></a
+      ><button id="appearance" class="icon" aria-label="Cambiar apariencia">
+        <svg
+          viewBox="0 0 24 24"
+          width="20"
+          height="20"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+          aria-hidden="true"
+        >
+          <circle cx="12" cy="12" r="4" />
+          <path
+            d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"
+          />
+        </svg>
+      </button>
+    </header>
+    <main class="access-gate-page link-page">
+      <section class="login-card" aria-labelledby="link-title" aria-busy="true" id="link-card">
+        <div class="access-symbol" id="access-symbol" aria-hidden="true"></div>
+        <p class="eyebrow">Entrar con Colmena</p>
+        <h2 id="link-title">Conecta tus dos cuentas.</h2>
+        <p class="muted" id="link-description">Un momento…</p>
+        <div id="link-pair" hidden>
+          <div class="access-account" id="link-from"></div>
+          <div class="access-account" id="link-to"></div>
+          <p class="link-warning">
+            Conéctalas solo si las dos son tuyas. Quien entre a esa cuenta de
+            Colmena podrá entrar a esta cuenta de Margen.
+          </p>
+        </div>
+        <div class="access-actions" id="link-actions" hidden>
+          <button type="button" class="primary" id="link-confirm">Conectar</button>
+          <a class="button primary" id="link-login" hidden>Entrar a Margen para conectar</a>
+          <button type="button" id="link-switch">Usar otra cuenta de Margen</button>
+        </div>
+        <p id="message" role="status" aria-live="polite"></p>
+        <a class="access-back" id="link-skip" href="/">Ahora no</a>
+        <noscript><p>Activa JavaScript para conectar tus cuentas.</p></noscript>
+      </section>
+    </main>
+  </body>
+</html>

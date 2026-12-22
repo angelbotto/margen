@@ -385,3 +385,51 @@ body.reading #reader:has(.access-gate-page) {
     transition: none !important;
   }
 }
+
+/* Conectar una cuenta de Colmena */
+.login-page .colmena-button:not([hidden]) {
+  display: flex;
+  justify-content: center;
+}
+.login-page #google:not([hidden]) + .colmena-button {
+  margin-top: 12px;
+}
+.link-page {
+  flex: 1;
+  min-height: auto;
+}
+.link-page .login-card {
+  max-width: 440px;
+}
+.link-page .access-account + .access-account {
+  margin-top: 8px;
+}
+.link-page .access-account small,
+.link-page .access-account b {
+  display: block;
+}
+.link-page .access-account b {
+  font-weight: 600;
+}
+.link-page .access-account small {
+  color: var(--muted);
+}
+.link-page .link-warning {
+  margin: 16px 0 0;
+  font-size: var(--t-sm);
+  line-height: 1.6;
+}
+.link-page .access-actions[hidden],
+.link-page .access-actions [hidden] {
+  display: none;
+}
+.link-page .access-actions .button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.login-page .login-card #link-skip {
+  min-height: 44px;
+  display: grid;
+  place-items: center;
+}

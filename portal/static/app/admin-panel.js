@@ -698,6 +698,7 @@ const VERBS = [
   [(a) => a === "organize", "organizó", "folder"],
   [(a) => a === "import-private", "importó", "file"],
 ];
+const ACCOUNT_VERBS = { "merge-alias": "unió dos accesos de su cuenta", "link-identity": "conectó su cuenta de Colmena", "unlink-identity": "quitó una conexión con Colmena" };
 async function drawActivity() {
   const chips = h("div", { class: "ui-chips", role: "group", "aria-label": "Filtrar actividad" }, ACTIVITY.map(([key, label]) =>
     h("button", { class: "ui-chip", type: "button", "aria-pressed": String(S.act === key), onclick: () => { S.act = key; drawActivity(); } }, label)));
@@ -712,7 +713,7 @@ async function drawActivity() {
       const [, verb, ic] = VERBS.find(([test]) => test(e.action)) || [null, null, "pulse"];
       const who = h("b", null, e.name || "Sistema");
       const sentence = verb ? [who, " " + verb + " ", e.artifact ? h("a", { href: "/a/" + e.artifact }, e.title) : h("b", null, e.title || "un documento borrado")]
-        : [who, " · " + (e.action === "merge-alias" ? "unió dos accesos de su cuenta" : e.action)];
+        : [who, " · " + (ACCOUNT_VERBS[e.action] || e.action)];
       return h("div", { class: "adm-fe" }, h("span", { class: "fi" }, icon(ic)), h("p", null, sentence, h("time", { datetime: new Date(e.at * 1000).toISOString() }, when(e.at))));
     }) : [h("p", { class: "adm-empty" }, "Sin cambios de este tipo.")]));
   } catch (error) {

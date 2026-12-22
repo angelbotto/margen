@@ -91,6 +91,25 @@ BOTTIFACT_EMAIL_KEY=your-provider-key
 
 For Resend, use `BOTTIFACT_EMAIL_PROVIDER=resend` and `BOTTIFACT_EMAIL_URL=https://api.resend.com`. Configure and verify your sender domain with the provider, including its DNS requirements. Provider acceptance is not proof of delivery: send a test code to a real inbox and check spam/delivery status.
 
+### Colmena (optional)
+
+Colmena is a team chat that can act as an OpenID Connect provider. Connecting it adds three things: people enter Margen from Colmena without a code, a Margen link pasted in a channel shows a small card, and a channel can receive notices about your documents.
+
+```dotenv
+BOTTIFACT_COLMENA_ISSUER=https://colmena.example.com/oidc
+BOTTIFACT_COLMENA_CLIENT=your-client-id
+```
+
+Both variables are required. Without them the routes answer `404` and no button or setting appears. There is no client secret: Margen is a public client with PKCE. The issuer must use HTTPS (plain HTTP is accepted only for loopback, for local tests) and must match the `iss` of the tokens exactly; use an issuer without a trailing slash. Register this redirect URI in Colmena:
+
+```text
+https://artifacts.example.com/auth/colmena/callback
+```
+
+The Margen server must reach `<issuer>/token` and `<issuer>/jwks`. Signing keys are RS256 and each needs a `kid`.
+
+Entering with Colmena never creates an account and never matches people by email. The first time, each person signs in to Margen the usual way and presses **Conectar**, so keep Google or email codes enabled. See [portal operations](portal-operations.md#colmena) for how links, cards and notices behave.
+
 Apply environment changes by recreating containers (a plain restart does not reload `.env`):
 
 ```bash
@@ -133,6 +152,7 @@ Creating files remains local. Publishing requires explicit instruction or the us
 | `BOTTIFACT_AUTH_SECRET` | Random secret protecting email authentication challenges |
 | `BOTTIFACT_GOOGLE_ENABLED`, `_ID`, `_SECRET` | Enable native Google OIDC and configure its client |
 | `BOTTIFACT_EMAIL_PROVIDER`, `_URL`, `_FROM`, `_KEY` | Email code/digest provider settings |
+| `BOTTIFACT_COLMENA_ISSUER`, `BOTTIFACT_COLMENA_CLIENT` | Optional Colmena sign-in, link cards and channel notices; both or neither |
 | `BOTTIFACT_DATA` | Container data path; keep `/data` with the supplied Compose file |
 | `BOTTIFACT_BACKUPS` | Container backup path; keep `/backups` |
 | `BOTTIFACT_RELEASES` | Bundled portable downloads; keep `/releases` |
@@ -182,6 +202,7 @@ Use the command without the HTTPS overlay if you use your own proxy. Volumes and
 | HTTPS certificate not issued | DNS, IPv4/IPv6 routing, ports 80/443, Caddy logs and another proxy occupying those ports |
 | Login returns to the wrong host | `BOTTIFACT_ORIGIN`, exact Google redirect URI and recreated containers |
 | Email code never arrives | Provider key, verified sender, spam folder and provider delivery status |
+| Colmena sign-in returns to the login page | Exact issuer, client ID and redirect URI; the server reaches `/token` and `/jwks`; both clocks are correct |
 | Library looks empty | Signed-in account, permissions and owner aliases; a fresh install starts empty |
 | Updates download from another host | Re-run that instance's installer, or `margen update --server https://artifacts.example.com` |
 | Backup status is stale | Worker health, disk capacity and permissions on `/backups` |

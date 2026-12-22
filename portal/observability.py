@@ -18,7 +18,10 @@ def init(component):
     # No identities, request bodies or local variables: documents and tokens stay on the NAS.
     sentry_sdk.init(dsn=dsn, environment=os.environ.get('MARGEN_ENVIRONMENT', 'production'),
                     send_default_pii=False, include_local_variables=False, max_request_body_size='never',
-                    traces_sample_rate=0)
+                    traces_sample_rate=0,
+                    # Outgoing URLs can be secrets (channel webhooks), and their hosts are chosen by users.
+                    before_breadcrumb=lambda crumb, hint: None if crumb.get('category') == 'httplib' else crumb,
+                    trace_propagation_targets=[])
     sentry_sdk.set_tag('component', component)
 
 
