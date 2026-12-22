@@ -1,7 +1,7 @@
 /* Ajustes personales: conexiones de agentes y avisos. Administración vive en admin-panel.js. */
 import { $, api, empty, make, portal, safe, state, toast, h, icon, when } from "./core.js?v=869e9463bb0d";
 const day = (seconds) => new Date(seconds * 1000).toLocaleDateString("es", { day: "numeric", month: "short", year: "numeric" });
-const KEY_ACCESS = { read: "Solo leer", review: "Leer y comentar", manage: "Leer, comentar y cambiar quién ve" };
+const KEY_ACCESS = { read: "Solo leer", review: "Leer y comentar", manage: "Cambiar quién ve" };
 const KEY_ABOUT = {
   read: "Puede leer tus artefactos, sus comentarios y tus avisos. No escribe nada. Es la que conviene en un equipo donde trabajan agentes.",
   review: "Puede leer, comentar, responder, resolver comentarios y ver tus avisos. Lo que escriba sale con tu nombre: guárdala solo en un equipo que uses tú. No puede publicar, cambiar quién ve, borrar ni crear llaves.",

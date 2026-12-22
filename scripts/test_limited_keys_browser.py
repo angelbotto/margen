@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 from portal.test_app import ORIGIN
 
 SHOTS = os.environ.get('MARGEN_LLAVES_SHOTS')
-MANAGE = ('manage', 'Leer, comentar y cambiar quién ve', 'No puede abrirlo a cualquiera')
+MANAGE = ('manage', 'Cambiar quién ve', 'No puede abrirlo a cualquiera')
 CASES = {(1440, False): ('review', 'Leer y comentar', 'sale con tu nombre'), (1440, True): MANAGE,
          (390, False): MANAGE, (390, True): ('read', 'Solo leer', 'No escribe nada')}
 
