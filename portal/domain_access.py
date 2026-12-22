@@ -102,8 +102,8 @@ def parse_grants(value):
     return result
 
 
-def access_revision(db, artifact):
-    """Compare-and-save token; excludes content and never grants access itself."""
+def access_state(db, artifact):
+    """Quién puede ver un artefacto ahora mismo, tal como está guardado."""
     state = {key: artifact[key] for key in ("visibility", "comments", "guests")}
     state["grants"] = [
         dict(r)
@@ -119,4 +119,13 @@ def access_revision(db, artifact):
             (artifact["id"],),
         )
     ]
+    return state
+
+
+def state_revision(state):
     return hashlib.sha256(json.dumps(state, sort_keys=True).encode()).hexdigest()
+
+
+def access_revision(db, artifact):
+    """Compare-and-save token; excludes content and never grants access itself."""
+    return state_revision(access_state(db, artifact))

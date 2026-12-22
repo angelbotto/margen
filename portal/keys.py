@@ -20,6 +20,9 @@ ACCESS = {
     'review': {'routes': READ + [('POST', AID + '/review'), ('POST', '/api/notifications/read'), ('POST', AID + '/seen')],
                'kinds': ('create', 'reply', 'resolve')},
 }
+# Lo de `review`, más saber quién leyó y cerrar o reabrir a invitados. Los límites del cambio están en portal/audience.py.
+ACCESS['manage'] = {'routes': ACCESS['review']['routes'] + [('GET', '/api/creator/audience'), ('PUT', AID + '/access')],
+                    'kinds': ACCESS['review']['kinds']}
 DAYS = 90
 MAX_DAYS = 365
 # Para contar o listar todas las conexiones de una cuenta, completas y limitadas.

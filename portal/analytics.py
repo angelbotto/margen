@@ -28,6 +28,17 @@ def configuration():
     return {"origin": url, "website": website}
 
 
+def enabled(db, owner):
+    row = db.execute(
+        "SELECT enabled FROM analytics_preferences WHERE owner=?", (owner,)
+    ).fetchone()
+    return (
+        bool(row["enabled"])
+        if row
+        else os.environ.get("MARGEN_ANALYTICS_ENABLED") == "1"
+    )
+
+
 def router(ctx):
     router = APIRouter()
     store, account, who, artifact_for, payload, snapshot, threads = ctx.store, ctx.account, ctx.who, ctx.artifact_for, ctx.payload, ctx.snapshot, ctx.threads
@@ -42,17 +53,6 @@ def router(ctx):
         CREATE TABLE IF NOT EXISTS reader_activity_preferences(owner TEXT PRIMARY KEY REFERENCES users(id),shared INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS artifact_activity_preferences(artifact TEXT PRIMARY KEY REFERENCES artifacts(id),shared INTEGER NOT NULL);"""
         )
-
-    def enabled(db, owner):
-        row = db.execute(
-            "SELECT enabled FROM analytics_preferences WHERE owner=?", (owner,)
-        ).fetchone()
-        return (
-            bool(row["enabled"])
-            if row
-            else os.environ.get("MARGEN_ANALYTICS_ENABLED") == "1"
-        )
-
 
     def shared(db, a):
         row = db.execute("SELECT shared FROM artifact_activity_preferences WHERE artifact=?", (a["id"],)).fetchone()

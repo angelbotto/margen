@@ -44,6 +44,48 @@ class ProvenanceTests(unittest.TestCase):
   for env,wanted in [({'CLAUDE_CODE_SESSION_ID':'nueva'},'nueva'),({'CLAUDE_SESSION_ID':'vieja'},'vieja'),({'CLAUDE_CODE_SESSION_ID':'nueva','CLAUDE_SESSION_ID':'vieja'},'nueva')]:
    with patch.dict('os.environ',env,clear=True):self.assertEqual(source_defaults('',''),('Claude',wanted))
 
+ def test_agent_names_find_their_own_session(self):
+  from scripts.publish import source_defaults
+  with patch.dict('os.environ',{'CLAUDE_CODE_SESSION_ID':'s1'},clear=True):
+   for name in ('claude-code','Claude Opus','CLAUDE',' claude','art-portal'):self.assertEqual(source_defaults(name,''),(name,'s1'))
+   for name in ('Codex','codex-cli','Hermes'):self.assertEqual(source_defaults(name,''),(name,''))
+  with patch.dict('os.environ',{'CLAUDE_CODE_SESSION_ID':'s1','CODEX_THREAD_ID':'s2'},clear=True):
+   self.assertEqual(source_defaults('art-portal',''),('art-portal',''))
+   self.assertEqual(source_defaults('codex-cli',''),('codex-cli','s2'))
+
+ def test_project_is_the_main_repository_name_without_its_path(self):
+  import os,subprocess
+  from scripts.publish import project_name
+  before=os.getcwd()
+  with tempfile.TemporaryDirectory() as tmp:
+   repo=Path(tmp)/'mi-proyecto';repo.mkdir()
+   git=lambda *a:subprocess.run(['git','-C',str(repo),'-c','user.name=x','-c','user.email=x@example.com',*a],check=True,capture_output=True)
+   try:git('init')
+   except FileNotFoundError:self.skipTest('sin git')
+   git('commit','--allow-empty','-m','x');git('worktree','add',str(Path(tmp)/'otra-carpeta'));(repo/'dentro').mkdir()
+   try:
+    for place,wanted in [(repo,'mi-proyecto'),(repo/'dentro','mi-proyecto'),(Path(tmp)/'otra-carpeta','mi-proyecto'),(Path(tmp),'')]:
+     os.chdir(place)
+     with self.subTest(place=place.name):self.assertEqual(project_name(),wanted)
+   finally:os.chdir(before)
+
+ def test_publishing_records_origin_and_warns_without_session(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   root=Path(tmp);config=root/'portal.json';config.write_text(json.dumps({'server':'https://portal.test','token':'t','account':{'id':'owner'}}));config.chmod(0o600)
+   source=root/'r.html';source.write_text('<meta name="nota-documento" content="origen">')
+   for env,warned in [({'HC_TERMINAL_ID':'t9','CLAUDE_CODE_SESSION_ID':'s1'},False),({},True)]:
+    sent=[];error=io.StringIO()
+    def request(base,token,path,data=None,method=None):
+     if path=='/api/session':return {'user':{'id':'owner'}}
+     if data is None:return {'artifacts':[]}
+     sent.append(data);return {'id':'a'*32,'version':'v','url':'u'}
+    with patch.dict('os.environ',{**env,'BOTTIFACT_PROJECT':'margen'}),patch('sys.argv',['publish.py','--config',str(config),'publish','--file',str(source),'--title','R','--new','--device','equipo']),patch.object(publish,'request',side_effect=request),contextlib.redirect_stdout(io.StringIO()),contextlib.redirect_stderr(error):
+     if not env:
+      for k in ('HC_TERMINAL_ID','CLAUDE_CODE_SESSION_ID','CLAUDE_SESSION_ID','CODEX_THREAD_ID','HERMES_SESSION_ID','BOTTIFACT_SESSION'):publish.os.environ.pop(k,None)
+     publish.main()
+    self.assertEqual({k:sent[0]['source'][k] for k in ('session','terminal','project','device')},{'session':env.get('CLAUDE_CODE_SESSION_ID',''),'terminal':env.get('HC_TERMINAL_ID',''),'project':'margen','device':'equipo'})
+    self.assertEqual('no quedó anotada la sesión' in error.getvalue(),warned)
+
 class FeedbackCommandTests(unittest.TestCase):
  def test_cli_exports_permission_scoped_context_without_sending(self):
   with tempfile.TemporaryDirectory() as temporary:

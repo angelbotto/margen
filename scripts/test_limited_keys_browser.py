@@ -1,4 +1,4 @@
-"""Las llaves para otra aplicación (solo leer, o leer y comentar) en un navegador real: crearlas, ver qué puede y cuándo vence, y quitarla.
+"""Las llaves para otra aplicación (leer, comentar o cambiar quién ve) en un navegador real: crearlas, ver qué puede y cuándo vence, y quitarla.
 
 MARGEN_LLAVES_SHOTS=<carpeta> guarda capturas a 1440 y 390, claro y oscuro.
 """
@@ -10,6 +10,9 @@ from fastapi.testclient import TestClient
 from portal.test_app import ORIGIN
 
 SHOTS = os.environ.get('MARGEN_LLAVES_SHOTS')
+MANAGE = ('manage', 'Leer, comentar y cambiar quién ve', 'No puede abrirlo a cualquiera')
+CASES = {(1440, False): ('review', 'Leer y comentar', 'sale con tu nombre'), (1440, True): MANAGE,
+         (390, False): MANAGE, (390, True): ('read', 'Solo leer', 'No escribe nada')}
 
 
 class LimitedKeysBrowserTests(unittest.TestCase):
@@ -31,10 +34,10 @@ class LimitedKeysBrowserTests(unittest.TestCase):
                     form.get_by_role('button', name='Crear llave').click()
                     self.assertEqual(len(owner.get('/api/tokens').json()['tokens']), 1)
                     form.get_by_label('Llave para otra aplicación tuya').fill('Herdr'); self.assertIn('No escribe nada', form.text_content())
-                    access = 'read' if dark else 'review'; form.get_by_label('Qué puede hacer').select_option(access); self.assertIn('No escribe nada' if dark else 'sale con tu nombre', form.text_content())
+                    access, name, says = CASES[width, dark]; form.get_by_label('Qué puede hacer').select_option(access); self.assertIn(says, form.text_content())
                     form.get_by_label('Cuánto dura').select_option('30')
                     form.get_by_role('button', name='Crear llave').click()
-                    row = rows.filter(has_text='Herdr'); row.wait_for(); self.assertIn(('Solo leer' if dark else 'Leer y comentar') + ' · vence el', row.text_content())
+                    row = rows.filter(has_text='Herdr'); row.wait_for(); self.assertIn(name + ' · vence el', row.text_content())
                     token = form.locator('.connection-secret').text_content()
                     key = TestClient(self.fixture.app, base_url=ORIGIN, headers={'Authorization': 'Bearer ' + token})
                     self.assertEqual((key.get('/api/session').status_code, key.get('/api/tokens').status_code), (200, 403)); self.assertEqual(key.get('/api/session').json()['user']['access'], access)

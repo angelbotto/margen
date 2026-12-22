@@ -9,7 +9,7 @@ import * as share from "./app/share.js?v=834f1988439c";
 import * as comments from "./app/comments.js?v=4a58c0d40471";
 import * as workbench from "./app/workbench.js?v=a8b8f2a5d862";
 import * as reader from "./app/reader.js?v=cd6a4740f493";
-import "./app/admin.js?v=f1c9ad3142bf";
+import "./app/admin.js?v=53f8d51c8d7f";
 import "./app/admin-panel.js?v=b38e3714ac33";
 import * as user from "./app/user.js?v=f30ded675529";
 

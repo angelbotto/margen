@@ -63,7 +63,7 @@ def visible_events(db, a, user, can_review=True, can_edit=False):
 def provenance(body, clean):
     value=body.get('source',{})
     if not isinstance(value,dict):clean(None)  # raises the standard validation error
-    return {k:clean(value.get(k,''),200,True) for k in ['agent','session','label','device']}
+    return {k:clean(value.get(k,''),200,True) for k in ['agent','session','label','device','terminal','project']}
 
 
 def normalize(text):return ' '.join(text.split())

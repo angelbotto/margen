@@ -22,6 +22,7 @@ from portal.test_app import HTML, ORIGIN
 READS = {('GET', '/api/session'), ('GET', '/api/artifacts'), ('GET', '/api/artifacts/{aid}'), ('GET', '/api/artifacts/{aid}/render'),
          ('GET', '/api/artifacts/{aid}/review'), ('GET', '/api/inbox'), ('GET', '/api/notifications')}
 ALLOWED = {'read': READS, 'review': READS | {('POST', '/api/artifacts/{aid}/review'), ('POST', '/api/notifications/read'), ('POST', '/api/artifacts/{aid}/seen')}}
+ALLOWED['manage'] = ALLOWED['review'] | {('PUT', '/api/artifacts/{aid}/access'), ('GET', '/api/creator/audience')}
 
 
 def all_routes(app):
@@ -48,6 +49,8 @@ class LimitedKeyTests(unittest.TestCase):
         self.reader = self.bearer(self.owner.post('/api/tokens', json={'label': 'Herdr · Mac mini', 'access': 'read'}).json()['token'])
         self.full = self.bearer(self.owner.post('/api/tokens', json={'label': 'Claude'}).json()['token'])
 
+    def manager(self): return self.bearer(self.owner.post('/api/tokens', json={'label': 'Cuadros', 'access': 'manage'}).json()['token'])
+
     def tearDown(self): self.tmp.cleanup()
 
     def bearer(self, token): return TestClient(self.app, base_url=ORIGIN, headers={'Authorization': 'Bearer ' + token})
@@ -58,9 +61,9 @@ class LimitedKeyTests(unittest.TestCase):
     def events(self): return self.owner.get(self.path + '/review').json()['snapshot']['events']
 
     def test_every_other_route_is_forbidden_and_changes_nothing(self):
-        routes = all_routes(self.app); self.assertGreater(len(routes), 100); self.assertLessEqual(ALLOWED['review'], routes)
+        routes = all_routes(self.app); self.assertGreater(len(routes), 100); self.assertLessEqual(ALLOWED['manage'], routes); manager = self.manager()
         before = self.dump()
-        for access, key in [('review', self.herdr), ('read', self.reader)]:
+        for access, key in [('review', self.herdr), ('read', self.reader), ('manage', manager)]:
             for method, path in sorted(routes - ALLOWED[access]):
                 real = re.sub(r'\{[^}]+\}', 'x', path.replace('{aid}', self.a['id']))
                 with self.subTest(access=access, method=method, path=path):
@@ -83,6 +86,18 @@ class LimitedKeyTests(unittest.TestCase):
         for name, (method, path) in {'crear llaves': ('POST', '/api/tokens'), 'ver llaves': ('GET', '/api/tokens'), 'quitar llaves': ('DELETE', '/api/tokens/' + digest(self.made['token'])),
                                      'un conector': ('POST', '/api/creator/connectors'), 'administración': ('GET', '/api/admin/people')}.items():
             with self.subTest(name): self.assertEqual(self.herdr.request(method, path, json={'label': 'x', 'access': 'review'}).status_code, 403)
+
+    def test_the_manage_key_only_adds_access(self):
+        """Las mismas prohibiciones que `review`, por nombre; cambiar quién lo ve se prueba en test_audience.py."""
+        key, p = self.manager(), self.path
+        for name, (method, path) in {'publicar uno nuevo': ('POST', '/api/artifacts'), 'publicar una versión': ('POST', p + '/versions'), 'liberar una versión': ('POST', p + '/release'),
+                                     'cambiar el título': ('PATCH', p), 'archivarlo': ('PATCH', p + '/organization'), 'editarlo': ('GET', p + '/editor'), 'crear llaves': ('POST', '/api/tokens'),
+                                     'ver llaves': ('GET', '/api/tokens'), 'quitar llaves': ('DELETE', '/api/tokens/' + digest(self.made['token'])), 'un conector': ('POST', '/api/creator/connectors'),
+                                     'administración': ('GET', '/api/admin/people'), 'lecturas de todos': ('GET', '/api/admin/readership'), 'su privacidad': ('PUT', '/api/me/privacy'),
+                                     'apagar la medición': ('PUT', '/api/creator/analytics'), 'abrir una vista': ('PUT', '/api/context/views/x/access'), 'otra forma de cambiar el acceso': ('PATCH', p + '/access'),
+                                     'leer el acceso': ('GET', p + '/access')}.items():
+            with self.subTest(name):
+                before = self.dump(); self.assertEqual(key.request(method, path, json={'label': 'x', 'access': 'manage', 'title': 'No', 'space': 'No', 'html': HTML, 'visibility': 'public'}).status_code, 403); self.assertEqual(self.dump(), before)
 
     def test_path_tricks_do_not_open_the_gate(self):
         for method, path in [('GET', '/api/artifacts/'), ('GET', '//api/session'), ('GET', self.path + '/review/../source'), ('GET', self.path + '%2Fsource'),

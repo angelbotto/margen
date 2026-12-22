@@ -1,17 +1,20 @@
 /* Ajustes personales: conexiones de agentes y avisos. Administración vive en admin-panel.js. */
 import { $, api, empty, make, portal, safe, state, toast, h, icon, when } from "./core.js?v=869e9463bb0d";
 const day = (seconds) => new Date(seconds * 1000).toLocaleDateString("es", { day: "numeric", month: "short", year: "numeric" });
-const KEY_ACCESS = { read: "Solo leer", review: "Leer y comentar" };
-// Una llave para otra aplicación tuya: solo lee, o lee y comenta; vence, y no publica ni cambia quién ve.
+const KEY_ACCESS = { read: "Solo leer", review: "Leer y comentar", manage: "Leer, comentar y cambiar quién ve" };
+const KEY_ABOUT = {
+  read: "Puede leer tus artefactos, sus comentarios y tus avisos. No escribe nada. Es la que conviene en un equipo donde trabajan agentes.",
+  review: "Puede leer, comentar, responder, resolver comentarios y ver tus avisos. Lo que escriba sale con tu nombre: guárdala solo en un equipo que uses tú. No puede publicar, cambiar quién ve, borrar ni crear llaves.",
+  manage: "Puede lo mismo que la de comentar. Además ve quién leyó cada artefacto y con quién lo compartes, con sus correos, y puede dejarlo privado o invitar personas a ver o comentar. No puede abrirlo a cualquiera, agregar dominios ni editores, publicar, borrar ni crear llaves. Cada cambio queda registrado. Guárdala solo en un equipo que uses tú.",
+};
+// Una llave para otra aplicación tuya: hace solo lo que dice su permiso, y vence.
 function limitedKeyForm(ui, done) {
   const form = make("div", undefined, "connection-form limited-key"), row = make("div", undefined, "connection-form-row");
   const nameLabel = make("label", "Llave para otra aplicación tuya"), name = make("input"), days = make("select"), create = make("button", "Crear llave", "primary");
   const can = make("select"), about = make("p", undefined, "install-help");
   can.setAttribute("aria-label", "Qué puede hacer");
   for (const [value, title] of Object.entries(KEY_ACCESS)) { const option = make("option", title); option.value = value; can.append(option); }
-  const explain = () => { about.textContent = can.value === "read"
-    ? "Puede leer tus artefactos, sus comentarios y tus avisos. No escribe nada. Es la que conviene en un equipo donde trabajan agentes."
-    : "Puede leer, comentar, responder, resolver comentarios y ver tus avisos. Lo que escriba sale con tu nombre: guárdala solo en un equipo que uses tú. No puede publicar, cambiar quién ve, borrar ni crear llaves."; };
+  const explain = () => { about.textContent = KEY_ABOUT[can.value]; };
   can.addEventListener("change", explain); explain();
   name.id = "limited-key-name"; nameLabel.htmlFor = name.id; name.placeholder = "Ej. Herdr · Mac mini"; name.maxLength = 80; name.autocomplete = "off";
   days.setAttribute("aria-label", "Cuánto dura");
