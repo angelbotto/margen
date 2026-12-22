@@ -99,6 +99,8 @@ class Store:
             migrate_reader_actions(db)
             from portal.readership import migrate as migrate_readership
             migrate_readership(db)
+            from portal.audience import migrate as migrate_audience
+            migrate_audience(db)
 
     def refresh_search(self):
         with self.db() as db:
@@ -125,7 +127,7 @@ class Store:
             for old in known:
                 if old['id'] == uid: continue
                 changed_before = db.total_changes
-                for table, column in [('sessions','user_id'), ('tokens','user_id'), ('limited_keys','user_id'), ('logins','user_id'), ('artifacts','owner'), ('events','actor'), ('audit','actor'), ('creator_jobs','owner'), ('creator_decisions','owner'), ('creator_rules','owner'), ('creator_connectors','owner'), ('creator_decision_history','actor'), ('review_threads','actor'), ('editor_drafts','owner'), ('editor_sources','actor')]:
+                for table, column in [('sessions','user_id'), ('tokens','user_id'), ('limited_keys','user_id'), ('logins','user_id'), ('artifacts','owner'), ('events','actor'), ('audit','actor'), ('access_changes','actor'), ('creator_jobs','owner'), ('creator_decisions','owner'), ('creator_rules','owner'), ('creator_connectors','owner'), ('creator_decision_history','actor'), ('review_threads','actor'), ('editor_drafts','owner'), ('editor_sources','actor')]:
                     db.execute(f'UPDATE {table} SET {column}=? WHERE {column}=?', (uid, old['id']))
                 for table in ['review_reads','thread_reads','notifications','notification_settings','reader_saves','reader_likes']:
                     # Las claves únicas del usuario canónico prevalecen; el historial original queda auditable.

@@ -9,8 +9,9 @@ from functools import lru_cache
 
 from fastapi import APIRouter, HTTPException, Request
 
+from portal import audience as audience_rules
 from portal.context_graph import cited_version_readable
-from portal.domain_access import access_revision, parse_grants as parse_domain_grants
+from portal.domain_access import access_revision, access_state, state_revision, parse_grants as parse_domain_grants
 from portal.knowledge import enrich
 from portal.search import index_document
 from portal.workflows import metadata, provenance
@@ -123,7 +124,7 @@ def router(ctx):
         u = who(request)
         with store.db(read=True) as db:
             a = artifact_for(db,aid,u);p = permissions(db,a,u)
-            owner=bool(u and u['id']==a['owner']);audience=p['manage'] and not u.get('access')  # una llave limitada no ve con quién se comparte
+            owner=bool(u and u['id']==a['owner']);audience=p['manage'] and u.get('access') in (None,'manage')  # las llaves de leer o comentar no ven con quién se comparte
             fmt=db.execute('SELECT capabilities FROM version_formats WHERE version=?',(a['current_version'],)).fetchone()
             # Each version declares its own first-paint mode; the reader backs whichever one it opens.
             versions=[{'id':v['id'],'created':v['created'],'state':v['state'],'source':v['source'] if owner else '{}','appearance':appearance_of(v['sha'])} for v in db.execute("SELECT v.id,v.sha,v.created,COALESCE(m.state,'published') AS state,m.source FROM versions v LEFT JOIN version_meta m ON m.version=v.id WHERE v.artifact=? ORDER BY v.rowid DESC",(aid,)) if cited_version_readable(db,a,v['id'],u,permissions)]
@@ -138,6 +139,7 @@ def router(ctx):
         # Personal tokens may manage their account's artifacts; the manage check
         # below still excludes readers, editors and assignment connectors.
         u = account(request);body = await payload(request)
+        if u.get('access'): audience_rules.check_request(body)
         visibility = body.get('visibility');scope = body.get('comments','reviewers');guests = body.get('guests',False)
         if visibility not in ['private','invited','unlisted','public'] or scope not in ['reviewers','readers'] or not isinstance(guests,bool):
             raise HTTPException(422,'Configuración de acceso inválida.')
@@ -156,8 +158,12 @@ def router(ctx):
         with store.db() as db:
             db.execute('BEGIN IMMEDIATE')
             a = artifact_for(db,aid,u,'manage')
-            if 'expected_access' in body and body['expected_access'] != access_revision(db,a):
+            before = access_state(db,a)
+            if 'expected_access' in body and body['expected_access'] != state_revision(before):
                 raise HTTPException(409,'Los permisos cambiaron. Cierra y vuelve a abrir Compartir antes de guardar.')
+            if u.get('access'):
+                audience_rules.check_change(db,aid,u['key'],before,visibility,unique,domains)
+                scope,guests = before['comments'],bool(before['guests'])
             # Privado significa sólo propietario, aunque antes tuviera invitados.
             db.execute('DELETE FROM grants WHERE artifact=?',(aid,))
             if visibility != 'private':
@@ -168,6 +174,7 @@ def router(ctx):
                 if visibility != 'private':
                     db.executemany('INSERT INTO domain_grants VALUES(?,?,?)',[(aid,d,r) for d,r in domains.items()])
             db.execute('UPDATE artifacts SET visibility=?,comments=?,guests=? WHERE id=?',(visibility,scope,int(guests),aid))
+            audience_rules.record(db,u,aid,before,access_state(db,{'id':aid,'visibility':visibility,'comments':scope,'guests':int(guests)}))
             db.execute('INSERT INTO audit(actor,action,artifact,at) VALUES(?,?,?,?)',(u['id'],'access:'+visibility,aid,int(time.time())))
         return {'ok':True}
 

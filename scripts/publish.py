@@ -3,6 +3,7 @@
 import argparse
 import getpass
 import socket
+import subprocess
 import json
 import os
 import re
@@ -53,13 +54,27 @@ def request(base, token, path, data=None, method=None):
         raise SystemExit(str(e.code)+': '+str(message)) from None
     except urllib.error.URLError:raise SystemExit('No se pudo conectar al portal. Revisa la dirección y la red.') from None
 
+def agent_family(name):
+    """claude-code, Claude Opus y Claude son el mismo programa; el nombre guardado no cambia."""
+    return next((known for known in ('claude','codex','hermes') if name.strip().casefold().startswith(known)),'')
+
+def project_name():
+    """La carpeta del repositorio principal, también desde un worktree. Solo el nombre: la ruta no sale del equipo."""
+    if os.environ.get('BOTTIFACT_PROJECT'):return os.environ['BOTTIFACT_PROJECT']
+    try:found=subprocess.run(['git','rev-parse','--git-common-dir'],capture_output=True,text=True,timeout=5)
+    except (OSError,subprocess.SubprocessError):return ''
+    folder=Path(found.stdout.strip()).resolve() if found.returncode==0 and found.stdout.strip() else None
+    return folder.parent.name if folder and folder.name=='.git' else ''
+
 def source_defaults(agent, session):
     known={name:os.environ.get(key,'') for name,key in [('Codex','CODEX_THREAD_ID'),('Claude','CLAUDE_CODE_SESSION_ID'),('Hermes','HERMES_SESSION_ID')]}
     known['Claude']=known['Claude'] or os.environ.get('CLAUDE_SESSION_ID','')
     agent=agent or os.environ.get('BOTTIFACT_AGENT','')
     active=[name for name,value in known.items() if value]
     if not agent and len(active)==1:agent=active[0]
-    session=session or os.environ.get('BOTTIFACT_SESSION','') or next((value for name,value in known.items() if name.casefold()==agent.casefold()),'')
+    session=session or os.environ.get('BOTTIFACT_SESSION','') or known.get(agent_family(agent).capitalize(),'')
+    # Un nombre propio («art-portal») no dice qué programa es: vale la sesión si solo hay una. A un agente conocido no se le presta la de otro.
+    if not session and agent and not agent_family(agent) and len(active)==1:session=known[active[0]]
     return agent,session
 
 def main():
@@ -161,6 +176,7 @@ def main():
         print(json.dumps({'url':base+'/a/'+args.artifact_id,'visibility':saved['visibility'],'grants':saved['grants'],'domain_grants':saved['domain_grants'],'comments':saved['comments'],'guests':bool(saved['guests']),'notice':'Unspecified access settings are preserved. Private visibility clears all people and domains. No invitation email is sent.'},ensure_ascii=False,indent=2));return
     if args.command=='publicar':
         args.agente,args.sesion=source_defaults(args.agente,args.sesion)
+        if not args.sesion:print('Aviso: no quedó anotada la sesión que publica. Indícala con --session, o --agent si hay varias abiertas.',file=sys.stderr)
         if args.archivo.stat().st_size>20*1024*1024:raise SystemExit('El HTML supera 20 MB.')
         content=args.archivo.read_text();match=re.search(r'<meta\s+name=[\"\']nota-documento[\"\']\s+content=[\"\']([a-zA-Z0-9_-]{1,120})[\"\']',content)
         if not match:raise SystemExit('Genera el HTML con un documento-id estable antes de publicar.')
@@ -176,7 +192,7 @@ def main():
             if own:aid=own[0]['id']
         if aid and (len(aid)!=32 or any(x not in '0123456789abcdef' for x in aid)):raise SystemExit('ID de artefacto inválido.')
         if aid and args.visibilidad:raise SystemExit('Las revisiones conservan permisos; usa share --artifact-id '+aid+' --visibility '+args.visibilidad+' para cambiarlos.')
-        body={'title':args.titulo,'space':args.espacio,'html':content,'mode':args.modo or ('draft' if aid else 'published'),'source':{'agent':args.agente,'session':args.sesion,'device':args.dispositivo or os.environ.get('BOTTIFACT_DEVICE','') or socket.gethostname()}}
+        body={'title':args.titulo,'space':args.espacio,'html':content,'mode':args.modo or ('draft' if aid else 'published'),'source':{'agent':args.agente,'session':args.sesion,'device':args.dispositivo or os.environ.get('BOTTIFACT_DEVICE','') or socket.gethostname(),'terminal':os.environ.get('HC_TERMINAL_ID',''),'project':project_name()}}
         if args.expected_current:body['expected_current']=args.expected_current
         attachments=args.archivo.with_suffix('.attachments.json')
         if attachments.is_file():body['attachments']=json.loads(attachments.read_text())
