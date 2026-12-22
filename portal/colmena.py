@@ -50,7 +50,8 @@ def required():
 
 @lru_cache(maxsize=4)
 def signing_keys(issuer):
-    return jwt.PyJWKClient(issuer + '/jwks', cache_keys=True, lifespan=300, timeout=10)
+    # Cloudflare rechaza con 403 el agente por defecto de urllib.
+    return jwt.PyJWKClient(issuer + '/jwks', cache_keys=True, lifespan=300, timeout=10, headers={'User-Agent': 'Margen/1.0'})
 
 
 def verified_claims(token, preview=False):
