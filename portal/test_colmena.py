@@ -41,6 +41,8 @@ class Issuer:
                 self.end_headers(); self.wfile.write(data)
 
             def do_GET(self):
+                # Como Cloudflare delante de Colmena: el agente por defecto de urllib no pasa.
+                if self.headers.get('user-agent', '').startswith('Python-urllib'): return self.answer(403, {})
                 if issuer.down or self.path != '/oidc/jwks': return self.answer(503 if issuer.down else 404, {})
                 jwk = jwt.algorithms.RSAAlgorithm.to_jwk(issuer.key.public_key(), as_dict=True)
                 self.answer(200, {'keys': [{**jwk, 'kid': 'k1', 'use': 'sig', 'alg': 'RS256'}]})
