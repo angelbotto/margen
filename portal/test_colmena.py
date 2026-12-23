@@ -48,9 +48,8 @@ class Issuer:
                 if self.headers.get('user-agent', '').startswith('Python-urllib'): return self.answer(403, {})
                 if not issuer.down and self.path.startswith('/oidc/membership?'):
                     asked = {k: v[0] for k, v in parse_qs(urlsplit(self.path).query).items()}; issuer.asked.append(asked)
-                    data = (issuer.membership.get('raw') or issuer.sign({k: v for k, v in issuer.claims(**{'name': None, 'email': None, 'sub': asked['sub'], 'ws': asked['ws'], 'active': True, **issuer.membership}).items()})).encode()
-                    self.send_response(200); self.send_header('Content-Type', 'application/jwt'); self.send_header('Content-Length', str(len(data)))
-                    self.end_headers(); self.wfile.write(data); return
+                    data = (issuer.membership.get('raw') or issuer.sign(issuer.claims(**{'name': None, 'email': None, 'jti': 'j', 'sub': asked['sub'], 'ws': asked['ws'], 'active': True, **issuer.membership})))
+                    return self.answer(200, data if isinstance(data, list) else {'token': data})
                 if issuer.down or self.path != '/oidc/jwks': return self.answer(503 if issuer.down else 404, {})
                 jwk = jwt.algorithms.RSAAlgorithm.to_jwk(issuer.key.public_key(), as_dict=True)
                 self.answer(200, {'keys': [{**jwk, 'kid': 'k1', 'use': 'sig', 'alg': 'RS256'}]})
@@ -165,7 +164,7 @@ class EntryTests(ColmenaCase):
         self.assertIsNone(self.who(third))
 
     def test_sign_in_with_a_code_in_between_keeps_the_pending_link(self):
-        self.assertEqual(target(LINK + '?x=1'), LINK)
+        self.assertEqual(target(LINK + '?x=1'), LINK); self.assertEqual(target('/auth/colmena/done?x=1'), '/auth/colmena/done')
         self.enter(self.browser)
         env = {'BOTTIFACT_EMAIL_URL': 'https://email.test', 'BOTTIFACT_EMAIL_KEY': 'test', 'BOTTIFACT_EMAIL_FROM': 'x@example.com', 'BOTTIFACT_AUTH_SECRET': 'test-secret'}
         with patch.dict(os.environ, env), patch('portal.auth.send_code', return_value={'id': 'm'}) as send:
@@ -280,7 +279,7 @@ class OffTests(unittest.TestCase):
         for env in ({}, {'BOTTIFACT_COLMENA_ISSUER': 'https://colmena.example/oidc'}, {'BOTTIFACT_COLMENA_CLIENT': 'x'}):
             with self.subTest(env), patch.dict(os.environ, env):
                 self.assertFalse(self.owner.get('/api/auth/options').json()['colmena'])
-                for method, path in [('GET', '/auth/colmena?espacio=taller'), ('GET', '/auth/colmena/callback'), ('GET', LINK), ('GET', '/api/auth/colmena/pending'), ('POST', '/api/auth/colmena/link'),
+                for method, path in [('GET', '/auth/colmena?espacio=taller'), ('GET', '/auth/colmena/callback'), ('GET', LINK), ('GET', '/auth/colmena/done'), ('GET', '/api/auth/colmena/pending'), ('POST', '/api/auth/colmena/link'),
                                      ('POST', '/api/auth/colmena/create'), ('POST', colmena.LOGOUT), ('GET', '/api/colmena/preview/page'), ('POST', '/api/colmena/access-request'),
                                      ('GET', '/api/me/identities'), ('DELETE', '/api/me/identities/x'), ('GET', '/api/colmena/preview'), ('GET', '/api/me/channel-hooks'), ('POST', '/api/me/channel-hooks'),
                                      ('POST', '/api/me/channel-hooks/x/test'), ('PATCH', '/api/me/channel-hooks/x'), ('DELETE', '/api/me/channel-hooks/x')]:

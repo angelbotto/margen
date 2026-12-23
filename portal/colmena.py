@@ -92,9 +92,9 @@ def membership(origin):
     query = urllib.parse.urlencode({'client_id': client, 'sub': origin['subject'], 'ws': origin['space']})
     try: answer = auth.remote(issuer + '/membership?' + query, timeout=5)
     except (OSError, http.client.HTTPException): return None
-    try: claims = signed(answer.decode('ascii').strip(), 'ws')
+    try: claims = signed(json.loads(answer)['token'], 'ws')
     except jwt.PyJWKClientConnectionError: return None
-    except (jwt.PyJWTError, UnicodeDecodeError): return 'invalid'
+    except (jwt.PyJWTError, ValueError, KeyError, TypeError): return 'invalid'
     same = claims['sub'] == origin['subject'] and claims['ws'] == origin['space']
     return claims['active'] if same and isinstance(claims.get('active'), bool) else 'invalid'
 
@@ -136,7 +136,7 @@ def router(ctx):
     if configured():
         parsed = urllib.parse.urlsplit(configured()[0])
         validate_origin(parsed.scheme + '://' + parsed.netloc)
-    link_html = ctx.versioned((ROOT / 'static/colmena.html').read_text())
+    link_html, done_html = [ctx.versioned((ROOT / 'static' / name).read_text()) for name in ('colmena.html', 'colmena-done.html')]
 
     def failed(destination):
         return RedirectResponse('/login?' + urllib.parse.urlencode({'error': 'colmena_session', 'next': destination}), status_code=303)
@@ -203,6 +203,11 @@ def router(ctx):
 
     @router.get(auth.COLMENA_LINK)
     def link_page(): return HTMLResponse(link_html)
+
+    @router.get(auth.COLMENA_DONE)
+    def done_page():
+        """Donde termina la ventana que abre «Conectar» en Colmena. Igual para todos, con sesión o sin ella."""
+        return HTMLResponse(done_html)
 
     @router.get('/api/auth/colmena/pending')
     def link_pending(request: Request):

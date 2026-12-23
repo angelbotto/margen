@@ -1,6 +1,7 @@
 (() => {
   "use strict";
   const LINK = "/auth/colmena/link";
+  const DONE = "/auth/colmena/done";
   const SPACE = "margen-colmena-espacio";
   // The server hands over the Colmena space after a completed sign-in; only that browser gets the button.
   const handoff = document.cookie.match(/(?:^|; )__Host-margen-colmena-espacio=([a-z0-9-]{1,63})(?:;|$)/);
@@ -27,7 +28,7 @@
       value.includes("\\")
     )
       return "/";
-    if (value === LINK) return LINK;
+    if (value === LINK || value === DONE) return value;
     const match = value.match(
       /^(\/(?:a\/[a-f0-9]{32})?)(?:\?([^#]*))?(?:#.*)?$/,
     );

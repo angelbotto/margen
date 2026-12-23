@@ -143,6 +143,26 @@ class FirstEntryTests(CompanyCase):
         self.assertEqual(client.delete('/api/me/identities/' + only).status_code, 409)
 
 
+class DoneTests(CompanyCase):
+    DONE = '/auth/colmena/done'
+
+    def test_the_window_opened_by_colmena_ends_there_whoever_enters(self):
+        client = self.fresh()
+        self.assertEqual(self.enter(client, self.DONE).headers['location'], LINK)
+        made = client.post('/api/auth/colmena/create', json={'id': client.get('/api/auth/colmena/pending').json()['id']})
+        self.assertEqual(made.json()['next'], self.DONE)
+        self.assertEqual(self.connect(self.other, next=self.DONE, sub='persona:8').json()['next'], self.DONE)
+        self.assertEqual(self.enter(self.fresh(), self.DONE).headers['location'], self.DONE)
+        self.assertEqual(self.enter(self.fresh(), self.DONE + '/otra', sub='persona:8').headers['location'], '/')
+
+    def test_the_page_says_the_same_to_everyone_and_runs_only_our_script(self):
+        page = self.fresh().get(self.DONE)
+        self.assertEqual((page.status_code, page.text), (200, self.born().get(self.DONE).text))
+        self.assertIn('Listo. Ya puedes volver a Colmena.', page.text); self.assertIn('/static/colmena-done.js?v=', page.text)
+        self.assertIn("script-src 'self';", page.headers['content-security-policy']); self.assertNotIn('<script>', page.text)
+        self.assertIn('window.close()', self.fresh().get('/static/colmena-done.js').text)
+
+
 class CompanyWallTests(CompanyCase):
     def setUp(self):
         super().setUp()
@@ -203,7 +223,7 @@ class CompanyWallTests(CompanyCase):
             seen = TestClient(self.app, base_url=ORIGIN, cookies={colmena.SPACE_COOKIE: 'taller'}).get(url, headers={'Authorization': 'Bearer ' + self.token(sub='persona:9', ws='vecino')})
             self.assertEqual(seen.status_code, 404)
         for changes in ({'aud': 'otra-app'}, {'aud': ['margen-prueba', 'otra-app']}, {'iss': 'https://otro.test/oidc'}, {'iss': self.issuer.url + '/'}, {'uso': None, 'nonce': 'n'}, {'ws': None}):
-            with self.subTest(changes): self.assertEqual({r.status_code for r in self.everywhere(self.doc, **changes)}, {401})
+            with self.subTest(changes): self.assertEqual([(r.status_code, r.text[:40]) for r in self.everywhere(self.doc, **changes)], [(401, '{"detail":"Token inválido."}')] * 3)
         # Entrar pidiendo una empresa con un token de otra no abre nada.
         client = self.fresh(); params = self.begin(client, space='vecino')
         self.assertIn('error=', self.arrive(client, params, ws='taller').headers['location']); self.assertIsNone(self.who(client))
@@ -244,13 +264,14 @@ class PageTests(CompanyCase):
             self.assertEqual(self.call(path, ORIGIN + '/a/' + aid, headers={'If-None-Match': '*'}, sub='persona:8').status_code, 200)
             self.share(self.ana, aid, visibility='private')
             after = self.call(path, ORIGIN + '/a/' + aid, sub='persona:8')
-            self.assertEqual((after.status_code, set(after.json())), (403, {'owner'}))
+            self.assertEqual((after.status_code, after.text[:9]), (403, '{"owner":'))
         self.assertEqual([self.rows(t) for t in ('artifact_views', 'artifact_visits')], [[], []])
 
     def test_a_page_too_big_is_no_page(self):
         text = '🙂' * (colmena.PAGE_LIMIT // 4 + 1)
         aid = self.ana.post('/api/artifacts', json={'title': 'Grande', 'space': 'Informes', 'html': HTML.replace('informe-prueba', 'grande') + '<p>' + text + '</p>'}).json()['id']
-        self.assertEqual((self.page(aid).status_code, self.page(aid).json()), (404, {'detail': 'Artefacto no disponible.'}))
+        shown = self.page(aid)
+        self.assertEqual((shown.status_code, shown.text[:60]), (404, '{"detail":"Artefacto no disponible."}'))
         card = self.call('preview', ORIGIN + '/a/' + aid)
         self.assertEqual(card.status_code, 200); self.assertNotIn('page', card.json())
 
@@ -398,7 +419,7 @@ class LeavingTests(CompanyCase):
 
     def test_an_answer_that_does_not_match_closes_the_session(self):
         now = int(time.time())
-        for changes in ({'aud': 'otra'}, {'iss': 'https://otro.test/oidc'}, {'exp': now - 60}, {'sub': 'persona:8'}, {'ws': 'vecino'}, {'active': 'true'}, {'active': None}, {'raw': 'hola'},
+        for changes in ({'aud': 'otra'}, {'iss': 'https://otro.test/oidc'}, {'exp': now - 60}, {'sub': 'persona:8'}, {'ws': 'vecino'}, {'active': 'true'}, {'active': None}, {'raw': 'hola'}, {'raw': ['hola']}, {'raw': 7},
                         {'raw': self.issuer.sign(self.issuer.claims(active=True), key=self.issuer.stranger)}):
             with self.subTest(changes):
                 self.issuer.membership = {}
@@ -467,18 +488,19 @@ class MigrationTests(unittest.TestCase):
         return out
 
     def test_up_down_up_changes_nothing_that_existed(self):
-        links = self.seed(); before_open = self.opened(links)
-        self.assertEqual(before_open, {'owner@example.com': [200] * 5, 'other@example.com': [404, 200, 200, 200, 404], 'x@team.test': [404, 200, 200, 200, 404], None: [404, 404, 200, 200, 404]})
-        self.sql(DOWN.read_text())  # así era la base antes de esta versión
+        links = self.seed()
+        self.sql(DOWN.read_text())  # así era la base antes de esta versión, sin que la nueva la haya abierto con datos
         self.assertFalse(NEW & self.tables())
         before = self.picture()
         self.assertEqual([len(before[1][t]) for t in ('artifacts', 'grants', 'domain_grants')], [5, 1, 1])
+        db = sqlite3.connect(self.file)
+        self.assertEqual([tuple(r) for r in db.execute('SELECT visibility,space FROM artifacts ORDER BY title')], [('private', 'Personal'), ('invited', 'Informes'), ('unlisted', 'Personal'), ('public', 'Notas'), ('private', 'Informes')]); db.close()
         Store(self.root); self.assertLessEqual(NEW, self.tables()); self.assertEqual(self.picture(), before)
         Store(self.root); self.assertEqual(self.picture(), before)
         self.sql(DOWN.read_text()); self.assertFalse(NEW & self.tables()); self.assertEqual(self.picture(), before)
         Store(self.root); self.assertEqual(self.picture(), before)
         db = sqlite3.connect(self.file); self.assertEqual(db.execute('SELECT count(*) FROM artifact_spaces').fetchone()[0], 0); db.close()
-        self.assertEqual(self.opened(links), before_open)
+        self.assertEqual(self.opened(links), {'owner@example.com': [200] * 5, 'other@example.com': [404, 200, 200, 200, 404], 'x@team.test': [404, 200, 200, 200, 404], None: [404, 404, 200, 200, 404]})
 
     def test_down_closes_what_the_old_version_could_not_watch(self):
         store = Store(self.root); origin = {'issuer': 'https://colmena.test/oidc', 'subject': 'persona:7', 'space': 'taller'}

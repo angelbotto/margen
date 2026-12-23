@@ -19,6 +19,7 @@ from starlette.concurrency import run_in_threadpool
 
 AUTH_COOKIE = '__Host-bottifact-auth'
 COLMENA_LINK = '/auth/colmena/link'
+COLMENA_DONE = '/auth/colmena/done'
 
 
 def target(value):
@@ -31,8 +32,8 @@ def target(value):
         return "/"
     if parts.scheme or parts.netloc:
         return "/"
-    if parts.path == COLMENA_LINK:
-        return COLMENA_LINK
+    if parts.path in (COLMENA_LINK, COLMENA_DONE):
+        return parts.path
     if not re.fullmatch(r"/(?:a/[a-f0-9]{32})?", parts.path):
         return "/"
     fields = urllib.parse.parse_qs(parts.query)

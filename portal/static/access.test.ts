@@ -17,6 +17,7 @@ it("keeps document review context but rejects external or malformed return desti
     ),
   ).toBe(path + "?thread=review-1&version=v_2");
   expect(access().target("/?view=brain")).toBe("/?view=brain");
+  expect(access().target("/auth/colmena/done")).toBe("/auth/colmena/done");
   for (const value of [
     "https://evil.test",
     "//evil.test",
