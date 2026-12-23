@@ -101,7 +101,7 @@ BOTTIFACT_COLMENA_CLIENT=your-client-id
 BOTTIFACT_COLMENA_SPACES=one,two
 ```
 
-The first two variables are required. Without them the routes answer `404` and no button or setting appears. There is no client secret: Margen is a public client with PKCE. The issuer must use HTTPS (plain HTTP is accepted only for loopback, for local tests) and must match the `iss` of the tokens exactly; use an issuer without a trailing slash. Register this redirect URI in Colmena:
+The first two variables are required. Without them the routes answer `404` and no button or setting appears. There is no client secret: Margen is a public client with PKCE. The issuer must use HTTPS (plain HTTP is accepted only for loopback, for local tests) and must match the `iss` of the tokens exactly; use an issuer without a trailing slash. A private Colmena app only serves the person who registered it. To open it to a whole company, an administrator of that company turns it on in Colmena, in **Ajustes → Tecnología → Apps**, and you add its space to `BOTTIFACT_COLMENA_SPACES`; each company is turned on and off separately. Register this redirect URI in Colmena:
 
 ```text
 https://artifacts.example.com/auth/colmena/callback
