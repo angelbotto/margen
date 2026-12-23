@@ -379,6 +379,15 @@ class PreviewTests(ColmenaCase):
         self.issuer.key, self.issuer.kid = self.issuer.stranger, 'k2'; self.minute()
         self.assertEqual(self.ask(token=self.issuer.sign(self.issuer.claims(uso='vista'), kid='k2')).status_code, 200)
 
+    def test_a_retired_key_stops_working_when_the_keys_are_downloaded_again(self):
+        self.access(); self.assertEqual(self.ask().status_code, 200)
+        old_token = self.issuer.sign(self.issuer.claims(uso='vista'))
+        self.assertEqual(self.ask(token=old_token).status_code, 200)
+        old = self.issuer.key; self.addCleanup(lambda: (setattr(self.issuer, 'key', old), setattr(self.issuer, 'kid', 'k1')))
+        self.issuer.key, self.issuer.kid = self.issuer.stranger, 'k2'
+        colmena.signing_keys(self.issuer.url).jwk_set_cache.put(None); self.minute()  # venció el JWKS guardado
+        self.assertEqual(self.ask(token=old_token).status_code, 401)
+
     def test_an_unreachable_issuer_is_not_an_invalid_token(self):
         colmena.signing_keys.cache_clear(); self.issuer.down = True
         for _ in range(31): self.assertEqual(self.ask().status_code, 503)

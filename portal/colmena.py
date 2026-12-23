@@ -69,7 +69,8 @@ def required():
 def signing_keys(issuer):
     # Cloudflare rechaza con 403 el agente por defecto de urllib.
     # El `kid` lo escribe quien manda el token: uno desconocido vuelve a bajar el JWKS sólo cada REFRESH segundos.
-    return jwt.PyJWKClient(issuer + '/jwks', cache_keys=True, lifespan=300, timeout=10, cooldown_duration=REFRESH, headers={'User-Agent': 'Margen/1.0'})
+    # Sin caché por llave: una llave que Colmena retira deja de servir cuando vence el JWKS guardado (lifespan), sin reiniciar.
+    return jwt.PyJWKClient(issuer + '/jwks', cache_keys=False, lifespan=300, timeout=10, cooldown_duration=REFRESH, headers={'User-Agent': 'Margen/1.0'})
 
 
 def signed(token, *needed):
