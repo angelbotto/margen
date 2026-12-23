@@ -35,7 +35,7 @@ Optional; it exists only when `BOTTIFACT_COLMENA_ISSUER` and `BOTTIFACT_COLMENA_
 | `403 {"owner": {"name", "subject"}}` | It belongs to that company and the person cannot read it. Nothing else about the document is said |
 | `404` | It does not exist, is a draft, belongs to another company, is personal to someone else, or the space is not listed. The answer is the same in every case |
 
-The page is the static thumbnail with its styles inside, no scripts, no links and no network, up to 1.5 MB. An access request appears to the owner in **Comentarios → Para ti** until the person can read the document: ten a day per person, thirty a day per owner, and one per document and person every 24 hours. If the signing keys cannot be reached the answer is `503`.
+The page is the static thumbnail with its styles inside, up to 1.5 MB. It is rebuilt from closed lists of tags, attributes and CSS (`standalone` in `portal/preview.py`), so nothing in it can run, open a frame or reach the network even if whoever shows it loses the response headers. Do not widen those lists to improve how a document looks. An access request appears to the owner in **Comentarios → Para ti** until the person can read the document: ten a day per person, thirty a day per owner, and one per document and person every 24 hours. If the signing keys cannot be reached the answer is `503`.
 
 **Going back.** The feature only adds tables. To return to an earlier version, stop the portal and the worker, back up, and run `portal/migraciones/1306_vuelta.sql`. It closes the sessions and keys born in Colmena and forgets which company each document belonged to; documents, permissions and shelves stay as they were.
 

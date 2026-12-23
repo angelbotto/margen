@@ -1,10 +1,12 @@
 """Varias empresas de Colmena: primera cuenta, de quién es cada artefacto, qué se ve desde cada una y cómo se sale."""
 import os
+import re
 import sqlite3
 import tempfile
 import time
 import unittest
 import uuid
+from html import unescape
 from pathlib import Path
 from unittest.mock import patch
 
@@ -12,6 +14,7 @@ from fastapi.testclient import TestClient
 from portal import colmena, companies
 from portal.app import COOKIE, create_app
 from portal.core import Store, digest
+from portal.preview import Still, standalone
 from portal.test_app import HTML, ORIGIN
 from portal.test_colmena import LINK, ColmenaCase
 
@@ -250,9 +253,47 @@ class PageTests(CompanyCase):
         policy = shown.headers['content-security-policy']
         for part in ('sandbox;', "default-src 'none'", "style-src 'unsafe-inline'", 'img-src data:'): self.assertIn(part, policy)
         self.assertNotIn('allow-', policy); self.assertNotIn("'self'", policy)
-        self.assertTrue(shown.text.startswith('<meta http-equiv="Content-Security-Policy"'))
         # La miniatura del portal sigue enlazando la hoja compartida.
         self.assertIn('/api/preview-styles/', self.ana.get(f'/api/artifacts/{aid}/preview').text)
+
+    # Lo que Colmena rechaza al recibir una página. Se busca sobre el texto crudo, también dentro de comentarios o estilos.
+    BANNED = [r'<\s*/?\s*(script|iframe|object|embed|frame|frameset|base|meta|link|form|input|animate|set|use|image|template|noscript|video|audio|math)\b', r'\son\w+\s*=', r'javascript\s*:', r'@import',
+              r'(href|srcset|poster|action|formaction|background|ping|srcdoc)\s*=', r'\ssrc\s*=\s*"(?!data:image/)', r'url\(\s*["\']?(?!data:image/|#)', r'image-set\(', r'http-equiv', r'evil\.test', r'expression\(', r'<!']
+
+    def assertStill(self, page):
+        for banned in self.BANNED: self.assertIsNone(re.search(banned, page, re.I), banned)
+
+    def test_nothing_in_the_page_can_run_or_reach_the_network(self):
+        rows = {
+            'script': '<script>x()</script><SCRIPT src=//evil.test/a.js></SCRIPT ><scr<script></script>ipt>x()</script>', 'svg con script': '<svg><script>x()</script><style><img src=x onerror=x()></style><a xlink:href="javascript:x()"><text>t</text></a></svg>',
+            'manejadores': '<p onclick=x() ONMOUSEOVER="x()" on\nload=x()>p</p><img src="data:image/png;base64,AA==" onerror=x()><svg/onload=x()><details ontoggle=x() open>d</details><p x="1"onfocus=x()>q</p>',
+            'enlaces': '<a href="javascript:x()">a</a><a href="jav&#x09;ascript:x()">b</a><form action="javascript:x()"><button formaction="javascript:x()">c</button><input autofocus onfocus=x()></form>',
+            'marcos': '<iframe src="//evil.test"></iframe><iframe srcdoc="<script>x()</script>"></iframe><object data="//evil.test"></object><embed src="//evil.test"><frameset><frame src="//evil.test"></frameset>',
+            'cabecera': '<base href="//evil.test/"><meta http-equiv="refresh" content="0;url=//evil.test"><link rel=stylesheet href="//evil.test/a.css"><link rel=prefetch href="//evil.test">',
+            'imágenes': '<img src="https://evil.test/a.png"><img srcset="//evil.test/a 2x" src="//evil.test/a"><img src="data:text/html,<script>x()</script>"><picture><source srcset="//evil.test/a"></picture><table background="//evil.test/a"><tr><td>t</td></tr></table><svg><image href="//evil.test/a"/><use href="//evil.test/a#b"/></svg><video poster="//evil.test/a"></video>',
+            'animación svg': '<svg><a><animate attributeName="href" values="javascript:x()"/><set attributeName="onclick" to="x()"/><text>t</text></a></svg><math><maction actiontype="statusline" xlink:href="javascript:x()">m</maction></math>',
+            'css': '<style>@import "//evil.test/a.css";@im/**/port url(//evil.test/b.css);@\\69mport "//evil.test/c";p{background:url(//evil.test/a)}b{background:u\\72l("//evil.test/b")}i{background:\\75\\72\\6c(//evil.test/c)}u{background:image-set("//evil.test/d" 1x)}s{background:-webkit-image-set(url(//evil.test/e) 1x)}@font-face{font-family:x;src:url(//evil.test/f)}q{width:expression(x())}</style>',
+            'css en atributos': '<p style="background:url(//evil.test/a)">p</p><p style="background:u\\72l(//evil.test/a)">q</p><svg><rect fill="url(//evil.test/a#b)" mask="u\\72l(//evil.test/a)" /></svg>',
+            'analizador confundido': '<!--><img src=x onerror=x()>--><noscript><p title="</noscript><img src=x onerror=x()>"></noscript><textarea><img title="</textarea><img src=x onerror=x()>"></textarea><title><img src=x onerror=x()></title><xmp><img src=x onerror=x()></xmp><![CDATA[<img src=x onerror=x()>]]><style><!--</style><img src=x onerror=x()>--></style>',
+        }
+        long = '<p>Un párrafo suficientemente largo para que se muestre el documento.</p>'
+        for name, attack in rows.items():
+            with self.subTest(name):
+                page = standalone('<html><body>' + attack + long + '</body></html>', 'T')
+                self.assertStill(page); self.assertIn('Un párrafo suficientemente', page)
+                # La última limpieza se sostiene sola, sin contar con la que ya hace la miniatura.
+                alone = Still(); alone.feed(attack); alone.close(); self.assertStill(''.join(alone.parts))
+        # Y por la ruta de verdad, con todo junto.
+        body = HTML.replace('informe-prueba', 'ataque') + long + ''.join(rows.values())
+        aid = self.ana.post('/api/artifacts', json={'title': 'Ataque <script>x()</script>', 'space': 'Informes', 'html': body}).json()['id']
+        shown = self.page(aid); self.assertEqual(shown.status_code, 200); self.assertStill(shown.text)
+        self.assertStill(standalone('<p>corto</p>', '<img src=x onerror=x()>'))
+
+    def test_it_keeps_what_a_document_shows(self):
+        source = '<html><body><style>html{scroll-behavior:smooth}.a::before{content:"\\201C"}.a{background:url(data:image/png;base64,AA==)}.md\\:b{color:red}</style><main class="a" style="color:red">Habla de javascript: y de onclick=x() con <b>5 &lt; 6</b> y un texto largo</main><img alt="Foto" src="data:image/png;base64,AA=="><svg viewBox="0 0 9 9"><defs><linearGradient id="g"><stop offset="0"/></linearGradient></defs><rect fill="url(#g)" width="9"/></svg></body></html>'
+        page = standalone(source, 'T'); self.assertStill(page)
+        for kept in ('{scroll-behavior:smooth}', 'content:"\\201C"', 'url(data:image/png;base64,AA==)', '.md\\:b{color:red}', '<main class="a" style="color:red">', '<b>5 &lt; 6</b>', '<img alt="Foto" src="data:image/png;base64,AA==">', 'viewbox="0 0 9 9"', 'fill="url(#g)"'): self.assertIn(kept, page)
+        self.assertIn('Habla de javascript: y de onclick=x()', unescape(page))
 
     def test_nothing_is_kept_and_the_permission_is_checked_every_time(self):
         self.born('persona:8'); aid = self.publish(self.ana); self.share(self.ana, aid, 'persona:8')
