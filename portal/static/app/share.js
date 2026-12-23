@@ -137,7 +137,8 @@ export function init() {
   $("#add-invite").addEventListener("click", () => {
     const input = $("#invite-email");
     if (!input.value || !input.reportValidity()) return;
-    const email = input.value.trim().toLowerCase();
+    const typed = input.value.trim();
+    const email = typed.startsWith("persona:") ? typed : typed.toLowerCase();
     grants = grants.filter((g) => g.email !== email);
     grants.push({ email, role: $("#invite-role").value });
     input.value = "";

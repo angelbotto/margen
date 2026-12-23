@@ -1,0 +1,498 @@
+"""Varias empresas de Colmena: primera cuenta, de quién es cada artefacto, qué se ve desde cada una y cómo se sale."""
+import os
+import sqlite3
+import tempfile
+import time
+import unittest
+import uuid
+from pathlib import Path
+from unittest.mock import patch
+
+from fastapi.testclient import TestClient
+from portal import colmena, companies
+from portal.app import COOKIE, create_app
+from portal.core import Store, digest
+from portal.test_app import HTML, ORIGIN
+from portal.test_colmena import LINK, ColmenaCase
+
+DOWN = Path(__file__).parent / 'migraciones/1306_vuelta.sql'
+NEW = {'identity_spaces', 'artifact_spaces', 'colmena_sessions', 'colmena_logouts', 'access_requests'}
+NOWHERE = ORIGIN + '/a/' + 'f' * 32
+
+
+class CompanyCase(ColmenaCase):
+    def fresh(self): return TestClient(self.app, base_url=ORIGIN, headers={'Origin': ORIGIN})
+
+    def born(self, sub='persona:7', ws='taller', **changes):
+        """Alguien sin cuenta llega de Colmena y crea la suya."""
+        client = self.fresh()
+        self.assertEqual(self.arrive(client, self.begin(client, space=ws), sub=sub, ws=ws, **changes).headers['location'], LINK)
+        done = client.post('/api/auth/colmena/create', json={'id': client.get('/api/auth/colmena/pending').json()['id']})
+        self.assertEqual(done.status_code, 200, done.text)
+        return client
+
+    def come(self, client, sub='persona:7', ws='taller'):
+        response = self.arrive(client, self.begin(client, space=ws), sub=sub, ws=ws)
+        self.assertEqual(response.headers['location'], '/')
+        return client
+
+    def publish(self, client, title='Plan de la empresa', space='Informes', **more):
+        response = client.post('/api/artifacts', json={'title': title, 'space': space, 'html': HTML.replace('informe-prueba', 'doc-' + uuid.uuid4().hex[:8]), **more})
+        self.assertEqual(response.status_code, 200, response.text)
+        return response.json()['id']
+
+    def share(self, client, aid, *who, visibility='invited', **more):
+        response = client.put(f'/api/artifacts/{aid}/access', json={'visibility': visibility, 'grants': [{'email': w, 'role': 'viewer'} for w in who], **more})
+        self.assertEqual(response.status_code, 200, response.text)
+
+    def token(self, **changes): return self.issuer.sign(self.issuer.claims(**{'uso': 'vista', 'name': None, 'email': None, **changes}))
+
+    def call(self, path, url, headers=None, **changes):
+        headers = {'Authorization': 'Bearer ' + self.token(**changes), **(headers or {})}
+        client = TestClient(self.app, base_url=ORIGIN)
+        if path == 'access-request': return client.post('/api/colmena/access-request', json={'url': url}, headers=headers)
+        return client.get('/api/colmena/' + path, params={'url': url}, headers=headers)
+
+    def everywhere(self, aid, **changes): return [self.call(p, ORIGIN + '/a/' + aid, **changes) for p in ('preview', 'preview/page', 'access-request')]
+
+    def assertUnknown(self, aid, **changes):
+        """Responde igual que si no existiera: mismo código, mismo cuerpo y mismas cabeceras."""
+        for path in ('preview', 'preview/page', 'access-request'):
+            real, none = self.call(path, ORIGIN + '/a/' + aid, **changes), self.call(path, NOWHERE, **changes)
+            self.assertEqual((real.status_code, real.content, dict(real.headers)), (404, none.content, dict(none.headers)), path)
+            self.assertEqual(real.json(), {'detail': 'Artefacto no disponible.'}); self.assertEqual(real.headers['cache-control'], 'no-store')
+
+    def uid(self, client): return self.who(client)['id']
+
+    def rows(self, table):
+        with self.store.db(read=True) as db: return [dict(r) for r in db.execute('SELECT * FROM ' + table)]
+
+    def logout(self, token=None, client=None, **changes):
+        token = token or self.issuer.sign(self.issuer.claims(**{'ws': None, 'name': None, 'email': None, 'jti': uuid.uuid4().hex, 'events': {colmena.LOGOUT_EVENT: {}}, **changes}))
+        return (client or TestClient(self.app, base_url=ORIGIN)).post(colmena.LOGOUT, content='logout_token=' + token, headers={'Content-Type': 'application/x-www-form-urlencoded'})
+
+    def age(self, seconds):
+        """Como si la última comprobación con Colmena hubiera sido hace tanto."""
+        colmena._tried.clear()
+        with self.store.db() as db: db.execute('UPDATE colmena_sessions SET checked=?', (int(time.time()) - seconds,))
+
+
+class FirstEntryTests(CompanyCase):
+    def test_a_new_person_gets_an_account_bound_to_the_identity_only(self):
+        client = self.born(email='owner@example.com', name='Ana Ruiz')
+        me = self.who(client)
+        self.assertEqual((me['name'], me['email'], me['verified'], me['emails'], me['admin']), ('Ana Ruiz', None, 1, [], False))
+        self.assertNotEqual(me['id'], self.uid(self.owner))
+        self.assertEqual([(r['subject'], r['user_id']) for r in self.identities()], [('persona:7', me['id'])])
+        self.assertEqual(self.uid(self.come(self.fresh())), me['id'])
+        # Otra persona de la misma empresa es otra cuenta.
+        self.assertNotEqual(self.uid(self.born('persona:8')), me['id'])
+
+    def test_the_list_of_companies_is_closed(self):
+        for listed in ('', 'otra', 'taller-dos', None):
+            with self.subTest(listed), patch.dict(os.environ):
+                os.environ.pop('BOTTIFACT_COLMENA_SPACES')
+                if listed is not None: os.environ['BOTTIFACT_COLMENA_SPACES'] = listed
+                client = self.fresh()
+                self.assertEqual(self.enter(client).headers['location'], LINK)
+                waiting = client.get('/api/auth/colmena/pending').json()
+                self.assertFalse(waiting['create'])
+                self.assertEqual(client.post('/api/auth/colmena/create', json={'id': waiting['id']}).status_code, 403)
+                self.assertIsNone(self.who(client)); self.assertEqual(self.identities(), [])
+        # Lo de siempre sigue: quien ya tiene cuenta la conecta con su clic, aunque su empresa no esté en la lista.
+        with patch.dict(os.environ, {'BOTTIFACT_COLMENA_SPACES': ''}):
+            self.connect(self.other); self.assertEqual(self.uid(self.come(self.fresh())), self.uid(self.other))
+            self.assertUnknown(self.a['id'])
+
+    def test_creating_needs_its_own_pending_entry_and_works_once(self):
+        client = self.fresh(); self.enter(client)
+        waiting = client.get('/api/auth/colmena/pending').json(); cookie = client.cookies.get(colmena.LINK_COOKIE)
+        self.assertEqual(self.fresh().post('/api/auth/colmena/create', json={'id': waiting['id']}).status_code, 410)
+        self.assertEqual(client.post('/api/auth/colmena/create', json={'id': 'x'}).status_code, 410)
+        self.assertEqual(client.post('/api/auth/colmena/create', json={'id': waiting['id']}, headers={'Origin': 'https://evil.test'}).status_code, 403)
+        second = self.fresh(); self.enter(second); other = second.get('/api/auth/colmena/pending').json()
+        self.assertEqual(client.post('/api/auth/colmena/create', json={'id': waiting['id']}).status_code, 200)
+        client.cookies.set(colmena.LINK_COOKIE, cookie)
+        self.assertEqual(client.post('/api/auth/colmena/create', json={'id': waiting['id']}).status_code, 410)
+        self.assertEqual(second.post('/api/auth/colmena/create', json={'id': other['id']}).status_code, 409)
+        self.assertEqual(len(self.identities()), 1)
+
+    def test_a_grant_by_email_never_reaches_it_but_one_by_person_does(self):
+        aid = self.a['id']; path = '/api/artifacts/' + aid
+        client = self.born(email='ana@example.com')
+        self.share(self.owner, aid, 'ana@example.com', domain_grants=[{'domain': 'example.com', 'role': 'viewer'}])
+        self.assertEqual(client.get(path).status_code, 404)
+        self.assertEqual(client.get('/api/artifacts?view=shared').json()['total'], 0)
+        self.assertEqual(self.client('ana@example.com', 'Ana').get(path).status_code, 200)  # quien sí probó el correo
+        self.share(self.owner, aid, 'persona:7', domain_grants=[])
+        self.assertEqual(client.get(path).status_code, 200)
+        self.assertEqual(client.get('/api/artifacts?view=shared').json()['total'], 1)
+        self.assertEqual(self.born('persona:77').get(path).status_code, 404)
+        self.assertEqual(self.other.get(path).status_code, 404)
+        self.assertEqual(self.owner.put(path + '/access', json={'visibility': 'invited', 'grants': [{'email': 'persona:', 'role': 'viewer'}]}).status_code, 422)
+
+    def test_an_account_without_email_does_not_break_the_rest(self):
+        client = self.born(); aid = self.publish(client)
+        self.share(client, aid, 'owner@example.com', comments='readers')
+        version = client.get('/api/artifacts/' + aid).json()['current_version']
+        self.assertEqual(client.post(f'/api/artifacts/{aid}/review', json=self.event(version=version)).status_code, 200)
+        self.share(self.owner, self.a['id'], 'persona:7')
+        self.assertEqual(self.owner.post(self.path + '/review', json=self.event(id='otro-1')).status_code, 200)
+        self.assertEqual(client.get(f'/api/artifacts/{aid}/review').status_code, 200)
+        only = client.get('/api/me/identities').json()['identities'][0]['id']
+        self.assertEqual(client.delete('/api/me/identities/' + only).status_code, 409)
+
+
+class CompanyWallTests(CompanyCase):
+    def setUp(self):
+        super().setUp()
+        self.ana = self.born('persona:7'); self.beto = self.born('persona:8', name='Beto Gil')
+        self.vera = self.born('persona:9', 'vecino', name='Vera Sol')
+        self.doc = self.publish(self.ana)
+
+    def test_what_is_published_from_a_company_belongs_to_it(self):
+        self.assertEqual([(r['artifact'], r['space']) for r in self.rows('artifact_spaces')], [(self.doc, 'taller')])
+        # Una llave creada en esa sesión publica para la misma empresa; una sesión directa, para nadie.
+        key = self.ana.post('/api/tokens', json={}).json()['token']
+        made = TestClient(self.app, base_url=ORIGIN).post('/api/artifacts', json={'title': 'X', 'space': 'Informes', 'html': HTML.replace('informe-prueba', 'llave')}, headers={'Authorization': 'Bearer ' + key}).json()['id']
+        direct = self.publish(self.owner)
+        self.assertEqual({r['artifact'] for r in self.rows('artifact_spaces')}, {self.doc, made})
+        # Una versión nueva no lo cambia de empresa.
+        with self.store.db(read=True) as db: docid = db.execute('SELECT document_id FROM artifacts WHERE id=?', (direct,)).fetchone()[0]
+        self.connect(self.owner, sub='persona:20'); entered = self.come(self.fresh(), 'persona:20')
+        self.assertEqual(entered.post(f'/api/artifacts/{direct}/versions', json={'title': 'X', 'space': 'Informes', 'html': HTML.replace('informe-prueba', docid) + 'dos'}).status_code, 200)
+        self.assertNotIn(direct, {r['artifact'] for r in self.rows('artifact_spaces')})
+
+    def test_a_company_outside_the_list_owns_nothing(self):
+        with patch.dict(os.environ, {'BOTTIFACT_COLMENA_SPACES': 'vecino'}):
+            aid = self.publish(self.ana)
+            self.assertUnknown(self.doc)
+        self.assertNotIn(aid, {r['artifact'] for r in self.rows('artifact_spaces')})
+
+    def test_the_owner_sees_the_card_and_a_colleague_only_whom_to_ask(self):
+        card = self.call('preview', ORIGIN + '/a/' + self.doc)
+        self.assertEqual((card.status_code, card.json()['title'], card.json()['page']), (200, 'Plan de la empresa', True))
+        for response in self.everywhere(self.doc, sub='persona:8'):
+            self.assertIn(response.status_code, (403, 200))
+            self.assertEqual(response.json(), {'owner': {'name': 'Ana Ruiz', 'subject': 'persona:7'}})
+            self.assertNotIn('Plan', response.text); self.assertEqual(response.headers['cache-control'], 'no-store')
+        self.share(self.ana, self.doc, 'persona:8')
+        self.assertEqual([r.status_code for r in self.everywhere(self.doc, sub='persona:8')], [200, 200, 404])
+
+    def test_nothing_crosses_to_another_company(self):
+        self.assertUnknown(self.doc, sub='persona:9', ws='vecino')
+        # Ni con permiso, ni público, ni para su propia dueña mirando desde la otra empresa.
+        self.share(self.ana, self.doc, 'persona:9'); self.assertUnknown(self.doc, sub='persona:9', ws='vecino')
+        self.share(self.ana, self.doc, visibility='public'); self.assertUnknown(self.doc, sub='persona:9', ws='vecino')
+        self.come(self.fresh(), 'persona:7', 'vecino'); self.assertUnknown(self.doc, ws='vecino')
+        self.assertEqual(self.call('preview', ORIGIN + '/a/' + self.doc).status_code, 200)
+
+    def test_personal_is_only_for_its_owner_from_any_company(self):
+        self.come(self.fresh(), 'persona:7', 'vecino')
+        with self.store.db() as db: db.execute('DELETE FROM artifact_spaces WHERE artifact=?', (self.doc,))
+        for name, aid in {'en Personal': self.publish(self.ana, 'Diario', 'Personal'), 'sin empresa': self.doc}.items():
+            with self.subTest(name):
+                self.share(self.ana, aid, 'persona:8', visibility='public')
+                self.assertUnknown(aid, sub='persona:8')
+                self.assertEqual([self.call('preview', ORIGIN + '/a/' + aid, ws=ws).status_code for ws in ('taller', 'vecino')], [200, 200])
+
+    def test_the_company_comes_only_from_the_signed_token(self):
+        self.share(self.ana, self.doc, 'persona:9')
+        for extra in ('?espacio=taller', '?ws=taller', '?space=taller'):
+            url = '/api/colmena/preview' + extra + '&url=' + ORIGIN + '/a/' + self.doc
+            seen = TestClient(self.app, base_url=ORIGIN, cookies={colmena.SPACE_COOKIE: 'taller'}).get(url, headers={'Authorization': 'Bearer ' + self.token(sub='persona:9', ws='vecino')})
+            self.assertEqual(seen.status_code, 404)
+        for changes in ({'aud': 'otra-app'}, {'aud': ['margen-prueba', 'otra-app']}, {'iss': 'https://otro.test/oidc'}, {'iss': self.issuer.url + '/'}, {'uso': None, 'nonce': 'n'}, {'ws': None}):
+            with self.subTest(changes): self.assertEqual({r.status_code for r in self.everywhere(self.doc, **changes)}, {401})
+        # Entrar pidiendo una empresa con un token de otra no abre nada.
+        client = self.fresh(); params = self.begin(client, space='vecino')
+        self.assertIn('error=', self.arrive(client, params, ws='taller').headers['location']); self.assertIsNone(self.who(client))
+
+    def test_someone_unlinked_is_told_to_connect(self):
+        for response in self.everywhere(self.doc, sub='persona:99') + [self.call('preview', NOWHERE, sub='persona:99')]:
+            self.assertEqual((response.status_code, response.json(), response.headers['cache-control']), (401, {'reconnect': True}, 'no-store'))
+
+
+class PageTests(CompanyCase):
+    def setUp(self):
+        super().setUp(); self.ana = self.born()
+
+    def page(self, aid, **changes): return self.call('preview/page', ORIGIN + '/a/' + aid, **changes)
+
+    def test_it_is_self_contained_and_still(self):
+        core = '<style data-nota-fuente="packages/core/styles/artifact.css">' + '.prosa{color:#123456}\n' * 400 + '</style>'
+        body = core + HTML.replace('informe-prueba', 'pagina') + '<p>Un párrafo suficientemente largo para que se muestre el documento.</p><img src="https://red.test/x.png"><a href="https://red.test">Ir</a><script>alert(1)</script>'
+        aid = self.ana.post('/api/artifacts', json={'title': 'Página', 'space': 'Informes', 'html': body}).json()['id']
+        shown = self.page(aid)
+        self.assertEqual((shown.status_code, shown.headers['content-type']), (200, 'text/html; charset=utf-8'))
+        self.assertIn('#123456', shown.text); self.assertIn('Un párrafo', shown.text)
+        for banned in ('<link', '<script', 'preview-styles', 'red.test'): self.assertNotIn(banned, shown.text)
+        policy = shown.headers['content-security-policy']
+        for part in ('sandbox;', "default-src 'none'", "style-src 'unsafe-inline'", 'img-src data:'): self.assertIn(part, policy)
+        self.assertNotIn('allow-', policy); self.assertNotIn("'self'", policy)
+        self.assertTrue(shown.text.startswith('<meta http-equiv="Content-Security-Policy"'))
+        # La miniatura del portal sigue enlazando la hoja compartida.
+        self.assertIn('/api/preview-styles/', self.ana.get(f'/api/artifacts/{aid}/preview').text)
+
+    def test_nothing_is_kept_and_the_permission_is_checked_every_time(self):
+        self.born('persona:8'); aid = self.publish(self.ana); self.share(self.ana, aid, 'persona:8')
+        for path in ('preview', 'preview/page'):
+            self.share(self.ana, aid, 'persona:8')
+            first = self.call(path, ORIGIN + '/a/' + aid, sub='persona:8')
+            self.assertEqual(first.status_code, 200)
+            self.assertIn('no-store', first.headers['cache-control']); self.assertNotIn('etag', first.headers); self.assertNotIn('last-modified', first.headers)
+            self.assertEqual(self.call(path, ORIGIN + '/a/' + aid, headers={'If-None-Match': '*'}, sub='persona:8').status_code, 200)
+            self.share(self.ana, aid, visibility='private')
+            after = self.call(path, ORIGIN + '/a/' + aid, sub='persona:8')
+            self.assertEqual((after.status_code, set(after.json())), (403, {'owner'}))
+        self.assertEqual([self.rows(t) for t in ('artifact_views', 'artifact_visits')], [[], []])
+
+    def test_a_page_too_big_is_no_page(self):
+        text = '🙂' * (colmena.PAGE_LIMIT // 4 + 1)
+        aid = self.ana.post('/api/artifacts', json={'title': 'Grande', 'space': 'Informes', 'html': HTML.replace('informe-prueba', 'grande') + '<p>' + text + '</p>'}).json()['id']
+        self.assertEqual((self.page(aid).status_code, self.page(aid).json()), (404, {'detail': 'Artefacto no disponible.'}))
+        card = self.call('preview', ORIGIN + '/a/' + aid)
+        self.assertEqual(card.status_code, 200); self.assertNotIn('page', card.json())
+
+
+class AccessRequestTests(CompanyCase):
+    def setUp(self):
+        super().setUp()
+        self.ana = self.born(); self.beto = self.born('persona:8', name='Beto Gil'); self.doc = self.publish(self.ana)
+
+    def ask(self, aid, **changes): return self.call('access-request', ORIGIN + '/a/' + aid, **{'sub': 'persona:8', **changes})
+
+    def waiting(self, client=None): return (client or self.ana).get('/api/notifications').json()['requests']
+
+    def test_the_owner_sees_it_until_giving_access(self):
+        self.assertEqual((self.ask(self.doc).status_code, self.ask(self.doc).json()), (200, {'owner': {'name': 'Ana Ruiz', 'subject': 'persona:7'}}))
+        (seen,) = self.waiting()
+        self.assertEqual((seen['artifact'], seen['title'], seen['name'], seen['person'], seen['seen']), (self.doc, 'Plan de la empresa', 'Beto Gil', 'persona:8', 0))
+        self.assertEqual(self.waiting(self.beto), [])
+        self.beto.post('/api/notifications/read', json={'request': seen['id']}); self.assertEqual(self.waiting()[0]['seen'], 0)
+        self.ana.post('/api/notifications/read', json={'request': seen['id']}); self.assertEqual(self.waiting()[0]['seen'], 1)
+        # Repetido en 24 horas no vuelve a avisar; al día siguiente sí.
+        self.assertEqual(self.ask(self.doc).status_code, 200); self.assertEqual(self.waiting()[0]['seen'], 1)
+        with self.store.db() as db: db.execute('UPDATE access_requests SET created=created-?', (companies.DAY + 1,))
+        self.ask(self.doc); self.assertEqual([r['seen'] for r in self.waiting()], [0])
+        for access, sees in (('read', 0), ('review', 0), ('manage', 1)):
+            key = self.ana.post('/api/tokens', json={'access': access}).json()['token']
+            self.assertEqual(len(TestClient(self.app, base_url=ORIGIN).get('/api/notifications', headers={'Authorization': 'Bearer ' + key}).json()['requests']), sees)
+        self.share(self.ana, self.doc, seen['person'])
+        self.assertEqual(self.waiting(), [])
+        self.assertEqual(self.ask(self.doc).status_code, 404)  # ya puede leerlo: no hay nada que pedir
+
+    def test_other_companies_get_the_same_as_nothing_and_leave_no_trace(self):
+        self.born('persona:9', 'vecino')
+        self.assertUnknown(self.doc, sub='persona:9', ws='vecino')
+        with patch.dict(os.environ, {'BOTTIFACT_COLMENA_SPACES': 'vecino'}): self.assertUnknown(self.doc, sub='persona:8')
+        self.assertEqual(self.rows('access_requests'), [])
+
+    def test_limits_by_person_and_by_owner(self):
+        docs = [self.doc] + [self.publish(self.ana, f'Plan {n}') for n in range(3)]
+        with patch.object(companies, 'REQUESTS_BY_PERSON', 2):
+            self.assertEqual([self.ask(d).status_code for d in docs[:3]], [200, 200, 429])
+            self.assertEqual(self.ask(docs[0]).status_code, 200)
+        self.born('persona:10')
+        with patch.object(companies, 'REQUESTS_BY_OWNER', 3):
+            self.assertEqual([self.ask(d, sub='persona:10').status_code for d in docs[:2]], [200, 429])
+        self.assertEqual(len(self.rows('access_requests')), 3)
+        self.assertEqual((companies.REQUESTS_BY_PERSON, companies.REQUESTS_BY_OWNER), (10, 30))
+
+
+class LeavingTests(CompanyCase):
+    def setUp(self):
+        """Una cuenta con dos identidades (una por empresa) y una sesión directa."""
+        super().setUp()
+        self.connect(self.owner, sub='persona:7', ws='taller')
+        self.assertEqual(self.arrive(self.owner, self.begin(self.owner, space='vecino'), sub='persona:70', ws='vecino').headers['location'], LINK)
+        seen = self.owner.get('/api/auth/colmena/pending').json()
+        self.assertEqual(self.owner.post('/api/auth/colmena/link', json={'id': seen['id'], 'account': seen['account']['id']}).status_code, 200)
+        self.here, self.there = self.come(self.fresh(), 'persona:7'), self.come(self.fresh(), 'persona:70', 'vecino')
+        self.docs = {'taller': self.publish(self.here), 'vecino': self.publish(self.there)}
+
+    def sees(self):
+        cards = {ws: self.call('preview', ORIGIN + '/a/' + self.docs[ws], sub=sub, ws=ws).status_code for sub, ws in (('persona:7', 'taller'), ('persona:70', 'vecino'))}
+        return [bool(self.who(c)) for c in (self.here, self.there, self.owner)], cards
+
+    def assertOnlyTallerLeft(self):
+        self.assertEqual(self.sees(), ([False, True, True], {'taller': 401, 'vecino': 200}))
+        self.assertEqual(self.there.get('/api/artifacts/' + self.docs['vecino']).status_code, 200)
+        self.assertEqual(self.owner.get('/api/artifacts/' + self.docs['taller']).status_code, 200)  # sigue siendo su autora
+        self.assertEqual({r['space'] for r in self.rows('artifact_spaces')}, {'taller', 'vecino'})
+        self.assertEqual([(r['subject'], r['space']) for r in self.rows('identity_spaces') if r['subject'] in ('persona:7', 'persona:70')], [('persona:70', 'vecino')])
+
+    def test_logout_closes_only_that_company_and_keeps_the_documents(self):
+        self.born('persona:8'); self.share(self.here, self.docs['taller'], 'persona:8')
+        self.assertEqual(self.sees(), ([True, True, True], {'taller': 200, 'vecino': 200}))
+        key = self.here.post('/api/tokens', json={}).json()['token']; limited = self.here.post('/api/tokens', json={'access': 'read'}).json()['token']
+        connector = self.here.post('/api/creator/connectors', json={'agent': 'Codex', 'label': 'x', 'device': 'y'}).json()['token']
+        own = self.owner.post('/api/tokens', json={}).json()['token']
+        use = lambda t, path='/api/session': TestClient(self.app, base_url=ORIGIN).get(path, headers={'Authorization': 'Bearer ' + t}).status_code
+        self.assertEqual([use(key), use(limited), use(own), use(connector, '/api/connector/pending')], [200] * 4)
+        response = self.logout(sub='persona:7', ws='taller')
+        self.assertEqual((response.status_code, response.headers['cache-control']), (200, 'no-store'))
+        self.assertOnlyTallerLeft()
+        self.assertEqual([use(key), use(limited), use(own), use(connector, '/api/connector/pending')], [401, 401, 200, 401])
+        # Quien ya tenía permiso lo sigue viendo, y quien no, sigue sabiendo a quién pedírselo.
+        self.assertEqual(self.call('preview', ORIGIN + '/a/' + self.docs['taller'], sub='persona:8').status_code, 200)
+        self.born('persona:11')
+        self.assertEqual(self.call('preview', ORIGIN + '/a/' + self.docs['taller'], sub='persona:11').json(), {'owner': {'name': 'Propietaria', 'subject': None}})
+
+    def test_the_same_person_in_two_companies_leaves_one_or_all(self):
+        both = self.come(self.fresh(), 'persona:7', 'vecino')
+        self.logout(sub='persona:7', ws='taller')
+        self.assertEqual([bool(self.who(c)) for c in (self.here, both)], [False, True])
+        again = self.come(self.fresh(), 'persona:7')
+        self.logout(sub='persona:7')
+        self.assertEqual([bool(self.who(c)) for c in (again, both, self.there, self.owner)], [False, False, True, True])
+
+    def test_a_repeated_notice_does_nothing(self):
+        token = self.issuer.sign(self.issuer.claims(ws='taller', jti='uno', events={colmena.LOGOUT_EVENT: {}}))
+        self.logout(token); again = self.come(self.fresh())
+        self.assertEqual(self.logout(token).status_code, 200); self.assertTrue(self.who(again))
+        self.logout(ws='taller', jti='dos'); self.assertIsNone(self.who(again))
+
+    def test_only_a_signed_logout_for_this_app_closes(self):
+        cases = {'otra audiencia': {'aud': 'otra'}, 'otro emisor': {'iss': 'https://otro.test/oidc'}, 'vencido': {'exp': int(time.time()) - 60}, 'sin jti': {'jti': None}, 'sin evento': {'events': None},
+                 'otro evento': {'events': {'otro': {}}}, 'evento raro': {'events': {colmena.LOGOUT_EVENT: True}}, 'con nonce': {'nonce': 'n'}, 'de vista': {'uso': 'vista'}, 'no es persona': {'sub': 'app:7'}, 'espacio raro': {'ws': ''}}
+        for name, changes in cases.items():
+            with self.subTest(name): self.assertEqual(self.logout(**{'ws': 'taller', **changes}).status_code, 400)
+        forged = self.issuer.sign(self.issuer.claims(ws='taller', jti='x', events={colmena.LOGOUT_EVENT: {}}), key=self.issuer.stranger)
+        for token in (forged, '', 'hola'): self.assertEqual(self.logout(token or ' ').status_code, 400)
+        self.assertEqual(self.sees()[0], [True, True, True])
+        colmena.signing_keys.cache_clear(); self.issuer.down = True
+        self.assertEqual(self.logout(ws='taller').status_code, 503)  # para que Colmena lo reintente
+
+    def test_a_pending_connection_dies_with_the_notice(self):
+        client = self.fresh(); self.enter(client, sub='persona:30')
+        waiting = client.get('/api/auth/colmena/pending').json()
+        self.logout(sub='persona:30', ws='taller')
+        self.assertEqual(client.post('/api/auth/colmena/create', json={'id': waiting['id']}).status_code, 410)
+
+    def test_sessions_from_colmena_last_twelve_hours_and_do_not_renew(self):
+        def expires(client):
+            with self.store.db(read=True) as db: return db.execute('SELECT expires FROM sessions WHERE hash=?', (digest(client.cookies.get(COOKIE)),)).fetchone()[0]
+        first = expires(self.here)
+        self.assertLessEqual(first - time.time(), 12 * 3600); self.assertGreater(first - time.time(), 11 * 3600)
+        self.age(400); self.who(self.here); self.here.get('/api/artifacts')
+        self.assertEqual(expires(self.here), first)
+        self.assertGreater(expires(self.owner) - time.time(), 13 * 86400)
+        client = self.fresh(); response = self.arrive(client, self.begin(client))
+        self.assertIn('Max-Age=43200', next(c for c in response.headers.get_list('set-cookie') if c.startswith(COOKIE + '=')))
+        with self.store.db() as db: db.execute('UPDATE sessions SET expires=? WHERE hash=?', (int(time.time()) - 1, digest(self.here.cookies.get(COOKIE))))
+        self.assertIsNone(self.who(self.here))
+
+    def test_membership_is_asked_every_five_minutes_of_use(self):
+        self.assertTrue(self.who(self.here)); self.age(280); self.assertTrue(self.who(self.here)); self.assertEqual(self.issuer.asked, [])
+        self.age(301)
+        for _ in range(3): self.assertTrue(self.who(self.here))
+        self.assertEqual(self.issuer.asked, [{'client_id': 'margen-prueba', 'sub': 'persona:7', 'ws': 'taller'}])
+        self.assertTrue(self.who(self.owner)); self.assertEqual(len(self.issuer.asked), 1)  # la entrada directa no depende de Colmena
+
+    def test_an_inactive_member_leaves_only_that_company(self):
+        self.age(301); self.issuer.membership = {'active': False}
+        self.assertIsNone(self.who(self.here))
+        self.issuer.membership = {}
+        self.assertOnlyTallerLeft()
+
+    def test_an_answer_that_does_not_match_closes_the_session(self):
+        now = int(time.time())
+        for changes in ({'aud': 'otra'}, {'iss': 'https://otro.test/oidc'}, {'exp': now - 60}, {'sub': 'persona:8'}, {'ws': 'vecino'}, {'active': 'true'}, {'active': None}, {'raw': 'hola'},
+                        {'raw': self.issuer.sign(self.issuer.claims(active=True), key=self.issuer.stranger)}):
+            with self.subTest(changes):
+                self.issuer.membership = {}
+                client = self.come(self.fresh()); self.age(301); self.issuer.membership = changes
+                self.assertIsNone(self.who(client))
+        # Se cierra esa sesión; nadie dijo que la persona saliera de la empresa.
+        self.assertIn(('persona:7', 'taller'), [(r['subject'], r['space']) for r in self.rows('identity_spaces')])
+
+    def test_without_an_answer_it_lasts_fifteen_minutes(self):
+        self.issuer.down = True
+        self.age(880); self.assertTrue(self.who(self.here))
+        self.age(901); self.assertIsNone(self.who(self.here)); self.assertTrue(self.who(self.owner))
+        self.issuer.down = False; self.assertIsNone(self.who(self.here))
+
+    def test_a_key_waits_for_the_answer_instead_of_being_deleted(self):
+        key = self.here.post('/api/tokens', json={}).json()['token']
+        use = lambda: TestClient(self.app, base_url=ORIGIN).get('/api/session', headers={'Authorization': 'Bearer ' + key}).status_code
+        self.issuer.down = True; self.age(901); self.assertEqual([use(), use()], [503, 503])
+        self.issuer.down = False; colmena._tried.clear(); self.assertEqual(use(), 200)
+        self.age(301); self.issuer.membership = {'raw': 'hola'}; self.assertEqual([use(), use()], [503, 503])
+        colmena._tried.clear(); self.issuer.membership = {'active': False}; self.assertEqual([use(), use()], [401, 401])
+
+
+class MigrationTests(unittest.TestCase):
+    """Nada de lo que existe cambia al subir, al bajar ni al volver a subir."""
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory(); self.addCleanup(tmp.cleanup)
+        self.root = tmp.name; self.file = Path(tmp.name) / 'bottifact.sqlite3'
+
+    def sql(self, script):
+        db = sqlite3.connect(self.file)
+        try: db.executescript(script)
+        finally: db.close()
+
+    def picture(self):
+        db = sqlite3.connect(self.file)
+        try:
+            schema = {r[0]: r[1] for r in db.execute("SELECT name,sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%%' AND tbl_name NOT IN (%s)" % ','.join('?' * len(NEW)), sorted(NEW))}
+            tables = [r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'artifact_fts%' AND name NOT LIKE 'sqlite_%'") if r[0] not in NEW]
+            return schema, {t: sorted(map(repr, db.execute(f'SELECT * FROM "{t}"'))) for t in tables}
+        finally: db.close()
+
+    def tables(self):
+        db = sqlite3.connect(self.file)
+        try: return {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        finally: db.close()
+
+    def seed(self):
+        app = create_app(self.root, origin=ORIGIN); store = app.state.store
+        def client(email):
+            c = TestClient(app, base_url=ORIGIN, headers={'Origin': ORIGIN}); c.cookies.set(COOKIE, store.session(store.user(email, email.split('@')[0])['id'])); return c
+        owner, links = client('owner@example.com'), {}
+        for n, (visibility, space) in enumerate([('private', 'Personal'), ('invited', 'Informes'), ('unlisted', 'Personal'), ('public', 'Notas'), ('private', 'Informes')]):
+            aid = owner.post('/api/artifacts', json={'title': f'Doc {n}', 'space': space, 'html': HTML.replace('informe-prueba', f'doc-{n}')}).json()['id']
+            body = {'visibility': visibility, 'grants': [{'email': 'other@example.com', 'role': 'commenter'}], 'domain_grants': [{'domain': 'team.test', 'role': 'viewer'}]} if visibility == 'invited' else {'visibility': visibility}
+            self.assertEqual(owner.put(f'/api/artifacts/{aid}/access', json=body).status_code, 200); links[aid] = visibility
+        return links
+
+    def opened(self, links):
+        app = create_app(self.root, origin=ORIGIN); store = app.state.store
+        out = {}
+        for email in ('owner@example.com', 'other@example.com', 'x@team.test', None):
+            c = TestClient(app, base_url=ORIGIN)
+            if email: c.cookies.set(COOKIE, store.session(store.user(email, 'x')['id']))
+            out[email] = [c.get('/api/artifacts/' + aid).status_code for aid in links]
+        return out
+
+    def test_up_down_up_changes_nothing_that_existed(self):
+        links = self.seed(); before_open = self.opened(links)
+        self.assertEqual(before_open, {'owner@example.com': [200] * 5, 'other@example.com': [404, 200, 200, 200, 404], 'x@team.test': [404, 200, 200, 200, 404], None: [404, 404, 200, 200, 404]})
+        self.sql(DOWN.read_text())  # así era la base antes de esta versión
+        self.assertFalse(NEW & self.tables())
+        before = self.picture()
+        self.assertEqual([len(before[1][t]) for t in ('artifacts', 'grants', 'domain_grants')], [5, 1, 1])
+        Store(self.root); self.assertLessEqual(NEW, self.tables()); self.assertEqual(self.picture(), before)
+        Store(self.root); self.assertEqual(self.picture(), before)
+        self.sql(DOWN.read_text()); self.assertFalse(NEW & self.tables()); self.assertEqual(self.picture(), before)
+        Store(self.root); self.assertEqual(self.picture(), before)
+        db = sqlite3.connect(self.file); self.assertEqual(db.execute('SELECT count(*) FROM artifact_spaces').fetchone()[0], 0); db.close()
+        self.assertEqual(self.opened(links), before_open)
+
+    def test_down_closes_what_the_old_version_could_not_watch(self):
+        store = Store(self.root); origin = {'issuer': 'https://colmena.test/oidc', 'subject': 'persona:7', 'space': 'taller'}
+        direct = store.user('owner@example.com', 'x')['id']
+        with store.db() as db:
+            db.execute("INSERT INTO users VALUES('nueva',NULL,'Ana',1)"); db.execute("INSERT INTO users VALUES('visita',NULL,'V',0)")
+            db.execute("INSERT INTO external_identities VALUES('https://colmena.test/oidc','persona:7','nueva',1)")
+        store.session('nueva', origin); kept = store.session(direct)
+        self.sql(DOWN.read_text())
+        state = self.picture()[1]
+        self.assertEqual(len(state['sessions']), 1); self.assertIn(digest(kept), state['sessions'][0])
+        verified = lambda: {r[0]: r[1] for r in sqlite3.connect(self.file).execute('SELECT id,verified FROM users')}
+        self.assertEqual(verified(), {'nueva': 0, 'visita': 0, direct: 1})
+        Store(self.root); self.assertEqual(verified(), {'nueva': 1, 'visita': 0, direct: 1})
+
+
+if __name__ == '__main__': unittest.main()

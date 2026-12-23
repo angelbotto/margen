@@ -219,7 +219,7 @@ def enqueue(db,a,event,permissions):
         u=dict(row);p=permissions(db,a,u)
         if u['id']==event['actor'] or not p['review']:continue
         if version_state(db,event['version'])=='draft' and not p['edit']:continue
-        mentioned=u['email'].lower() in mentions
+        mentioned=(u['email'] or '').lower() in mentions
         if u['id'] not in participants and not mentioned:continue
         db.execute('INSERT OR IGNORE INTO notifications(user,artifact,thread,event,kind,created) VALUES(?,?,?,?,?,?)',
                    (u['id'],a['id'],event['thread'],event['id'],'mention' if mentioned else event['kind'],event['time']))

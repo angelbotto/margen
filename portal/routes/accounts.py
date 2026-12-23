@@ -8,7 +8,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse, RedirectResponse
 
 from portal.core import COOKIE, digest
-from portal import keys
+from portal import companies, keys
 from portal.domain_access import verified_emails
 from portal.review_identity import identity_text
 
@@ -75,10 +75,14 @@ def router(ctx):
 
     @router.post('/api/tokens')
     async def new_token(request: Request):
+        with store.db(read=True) as db: origin = companies.born(db, companies.credential(request))
         u = account(request, True);body = await payload(request)
         label = identity_text(clean(body.get('label','Agente'),80), 'Agente')
-        if 'access' in body: return keys.create(store, u['id'], label, body['access'], body.get('days', keys.DAYS))
-        return {'token':store.token(u['id'], label)}
+        made = keys.create(store, u['id'], label, body['access'], body.get('days', keys.DAYS)) if 'access' in body else {'token':store.token(u['id'], label)}
+        # Una llave creada en una sesión de Colmena se cierra con ella: si no, sobreviviría a la salida de la empresa.
+        if origin:
+            with store.db() as db: companies.tag(db, digest(made['token']), origin)
+        return made
 
     @router.get('/api/tokens')
     def tokens(request: Request):

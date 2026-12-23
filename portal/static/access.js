@@ -148,7 +148,7 @@
     if (!denied) actions.append(action("Volver a intentar", retry, "primary"));
     else if (user?.verified) {
       const account = el("div", null, "access-account");
-      account.append(icon("mail"), el("span", user.email));
+      account.append(icon("mail"), el("span", user.email || user.name));
       card.append(account);
       actions.append(
         action("Entrar con otra cuenta", changeAccount, "primary"),

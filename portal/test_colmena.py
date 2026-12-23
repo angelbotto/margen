@@ -8,6 +8,7 @@ import threading
 import time
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from types import SimpleNamespace
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 
@@ -25,11 +26,13 @@ SPACE_COOKIE = colmena.SPACE_COOKIE
 
 
 class Issuer:
-    """Emisor OIDC mínimo: jwks y token. `codes` guarda qué token y qué reto PKCE corresponde a cada código."""
+    """Emisor OIDC mínimo: jwks, token y membresía. `codes` guarda qué token y qué reto PKCE corresponde a cada código;
+    `membership` cambia los reclamos con los que contesta si alguien sigue en su empresa."""
     def __init__(self):
         self.key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
         self.stranger = rsa.generate_private_key(public_exponent=65537, key_size=2048)
         self.codes, self.requests, self.down = {}, [], False
+        self.membership, self.asked = {}, []
         issuer = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -43,6 +46,11 @@ class Issuer:
             def do_GET(self):
                 # Como Cloudflare delante de Colmena: el agente por defecto de urllib no pasa.
                 if self.headers.get('user-agent', '').startswith('Python-urllib'): return self.answer(403, {})
+                if not issuer.down and self.path.startswith('/oidc/membership?'):
+                    asked = {k: v[0] for k, v in parse_qs(urlsplit(self.path).query).items()}; issuer.asked.append(asked)
+                    data = (issuer.membership.get('raw') or issuer.sign({k: v for k, v in issuer.claims(**{'name': None, 'email': None, 'sub': asked['sub'], 'ws': asked['ws'], 'active': True, **issuer.membership}).items()})).encode()
+                    self.send_response(200); self.send_header('Content-Type', 'application/jwt'); self.send_header('Content-Length', str(len(data)))
+                    self.end_headers(); self.wfile.write(data); return
                 if issuer.down or self.path != '/oidc/jwks': return self.answer(503 if issuer.down else 404, {})
                 jwk = jwt.algorithms.RSAAlgorithm.to_jwk(issuer.key.public_key(), as_dict=True)
                 self.answer(200, {'keys': [{**jwk, 'kid': 'k1', 'use': 'sig', 'alg': 'RS256'}]})
@@ -79,10 +87,10 @@ class ColmenaCase(unittest.TestCase):
         cls.addClassCleanup(cls.issuer.server.shutdown)
 
     def setUp(self):
-        env = patch.dict(os.environ, {'BOTTIFACT_COLMENA_ISSUER': self.issuer.url, 'BOTTIFACT_COLMENA_CLIENT': CLIENT})
+        env = patch.dict(os.environ, {'BOTTIFACT_COLMENA_ISSUER': self.issuer.url, 'BOTTIFACT_COLMENA_CLIENT': CLIENT, 'BOTTIFACT_COLMENA_SPACES': 'taller, vecino'})
         env.start(); self.addCleanup(env.stop)
         colmena.signing_keys.cache_clear()
-        self.issuer.down = False; self.issuer.requests.clear()
+        self.issuer.down = False; self.issuer.requests.clear(); self.issuer.membership = {}; self.issuer.asked.clear(); colmena._tried.clear()
         self.setUpPortal(); self.addCleanup(self.tmp.cleanup)
         self.browser = TestClient(self.app, base_url=ORIGIN, headers={'Origin': ORIGIN})
 
@@ -102,6 +110,12 @@ class ColmenaCase(unittest.TestCase):
 
     def identities(self):
         with self.store.db(read=True) as db: return [dict(r) for r in db.execute('SELECT * FROM external_identities')]
+
+    def place(self, aid, space='taller', shelf='Informes'):
+        """Lo deja como si se hubiera publicado desde esa empresa."""
+        with self.store.db() as db:
+            db.execute('INSERT OR REPLACE INTO artifact_spaces VALUES(?,?,?)', (aid, self.issuer.url, space))
+            db.execute('UPDATE artifacts SET space=? WHERE id=?', (shelf, aid))
 
     def connect(self, client, **changes):
         """Todo el camino: llega de Colmena, ve la página y hace clic."""
@@ -267,6 +281,7 @@ class OffTests(unittest.TestCase):
             with self.subTest(env), patch.dict(os.environ, env):
                 self.assertFalse(self.owner.get('/api/auth/options').json()['colmena'])
                 for method, path in [('GET', '/auth/colmena?espacio=taller'), ('GET', '/auth/colmena/callback'), ('GET', LINK), ('GET', '/api/auth/colmena/pending'), ('POST', '/api/auth/colmena/link'),
+                                     ('POST', '/api/auth/colmena/create'), ('POST', colmena.LOGOUT), ('GET', '/api/colmena/preview/page'), ('POST', '/api/colmena/access-request'),
                                      ('GET', '/api/me/identities'), ('DELETE', '/api/me/identities/x'), ('GET', '/api/colmena/preview'), ('GET', '/api/me/channel-hooks'), ('POST', '/api/me/channel-hooks'),
                                      ('POST', '/api/me/channel-hooks/x/test'), ('PATCH', '/api/me/channel-hooks/x'), ('DELETE', '/api/me/channel-hooks/x')]:
                     self.assertEqual(self.owner.request(method, path, json={} if method != 'GET' else None, follow_redirects=False).status_code, 404, path)
@@ -281,26 +296,29 @@ class PreviewTests(ColmenaCase):
         super().setUp()
         self.connect(self.other)
         self.url = ORIGIN + '/a/' + self.a['id']
+        self.place(self.a['id'])
 
     def ask(self, url=None, token=None, client=None, **changes):
-        token = token or self.issuer.sign(self.issuer.claims(**{'uso': 'vista', 'ws': None, 'name': None, 'email': None, **changes}))
+        token = token or self.issuer.sign(self.issuer.claims(**{'uso': 'vista', 'name': None, 'email': None, **changes}))
         return (client or TestClient(self.app, base_url=ORIGIN)).get('/api/colmena/preview', params={'url': url or self.url}, headers={'Authorization': 'Bearer ' + token})
 
-    def test_card_for_who_can_read_and_the_same_404_for_the_rest(self):
+    def test_card_for_who_can_read_and_the_same_404_for_what_cannot_be_named(self):
         with self.store.db() as db: before = db.execute('SELECT count(*) FROM sessions').fetchone()[0]
-        hidden = self.ask()
+        hidden = self.ask(ORIGIN + '/a/' + 'f' * 32)
+        denied = self.ask()
+        self.assertEqual((denied.status_code, denied.json()), (403, {'owner': {'name': 'Propietaria', 'subject': None}}))
         self.access()
         self.assertEqual(self.owner.post(self.path + '/review', json=self.event()).status_code, 200)
         self.assertEqual(self.other.post(self.path + '/review', json=self.event(id='nota-propia', entry_type='note')).status_code, 200)
-        self.owner.post(self.path + '/versions', json={'title': 'Informe privado', 'html': HTML + '<p>Dos</p>'})
+        self.owner.post(self.path + '/versions', json={'title': 'Informe privado', 'space': 'Informes', 'html': HTML + '<p>Dos</p>'})
         self.owner.post(self.path + '/versions', json={'title': 'Borrador', 'html': HTML + '<p>Tres</p>', 'mode': 'draft'})
         shown = self.ask()
         self.assertEqual(shown.status_code, 200, shown.text)
         body = shown.json()
         self.assertRegex(body.pop('updated'), r'^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$')
-        self.assertEqual(body, {'title': 'Informe privado', 'description': 'Cifra de ejemplo Dos', 'version': 2, 'open_comments': 1})
+        self.assertEqual(body, {'title': 'Informe privado', 'description': 'Cifra de ejemplo Dos', 'version': 2, 'open_comments': 1, 'page': True})
         self.assertEqual(shown.headers['cache-control'], 'no-store'); self.assertNotIn('set-cookie', shown.headers)
-        cases = {'sin permiso': hidden, 'no existe': self.ask(ORIGIN + '/a/' + 'f' * 32), 'sin vínculo': self.ask(sub='persona:99'), 'otro sitio': self.ask('https://evil.test/a/' + self.a['id']),
+        cases = {'otro sitio': self.ask('https://evil.test/a/' + self.a['id']),
                  'otra ruta': self.ask(ORIGIN + '/api/artifacts/' + self.a['id']), 'url rota': self.ask('http://['), 'sin url': self.ask(' ')}
         for name, response in cases.items():
             with self.subTest(name):
@@ -312,20 +330,21 @@ class PreviewTests(ColmenaCase):
     def test_a_public_artifact_still_needs_the_link_and_a_draft_has_no_card(self):
         self.access(visibility='public', grants=[])
         self.assertEqual(self.ask().status_code, 200)
-        self.assertEqual(self.ask(sub='persona:99').status_code, 404)
+        self.assertEqual((self.ask(sub='persona:99').status_code, self.ask(sub='persona:99').json()), (401, {'reconnect': True}))
         draft = self.other.post('/api/artifacts', json={'title': 'Sin publicar', 'html': HTML.replace('informe-prueba', 'otro'), 'mode': 'draft'}).json()
+        self.place(draft['id'])
         self.assertEqual(self.ask(ORIGIN + '/a/' + draft['id']).status_code, 404)
 
     def test_cookies_do_not_count_and_removing_the_link_hides_the_card(self):
-        self.assertEqual(self.ask(client=self.owner).status_code, 404)  # la sesión es de la dueña; el token, no
+        self.assertEqual(self.ask(client=self.owner).status_code, 403)  # la sesión es de la dueña; el token, no
         self.assertEqual(self.owner.get('/api/colmena/preview', params={'url': self.url}).status_code, 401)
         self.access(); self.assertEqual(self.ask().status_code, 200)
         self.other.delete('/api/me/identities/' + self.other.get('/api/me/identities').json()['identities'][0]['id'])
-        self.assertEqual(self.ask().status_code, 404)
+        self.assertEqual(self.ask().status_code, 401)
 
     def test_only_preview_tokens_open_it(self):
         self.access()
-        for name, changes in {'de entrar': {'uso': None, 'nonce': 'n', 'ws': 'taller'}, 'otro uso': {'uso': 'otro'}, 'vencido': {'exp': int(time.time()) - 60}, 'otra audiencia': {'aud': 'x'},
+        for name, changes in {'de entrar': {'uso': None, 'nonce': 'n', 'ws': 'taller'}, 'otro uso': {'uso': 'otro'}, 'sin espacio': {'ws': None}, 'espacio raro': {'ws': ['taller']}, 'vencido': {'exp': int(time.time()) - 60}, 'otra audiencia': {'aud': 'x'},
                               'otro emisor': {'iss': 'https://otro.example/oidc'}, 'no es persona': {'sub': '7'}}.items():
             with self.subTest(name): self.assertEqual((self.ask(**changes).status_code), 401)
         for token in ('hola', self.issuer.sign(self.issuer.claims(uso='vista'), algorithm='none'), self.owner.post('/api/tokens', json={}).json()['token']):
@@ -333,9 +352,11 @@ class PreviewTests(ColmenaCase):
 
     def test_limits_go_by_person_and_by_failed_address(self):
         self.access()
+        # Reloj quieto: en una máquina ocupada estos pedidos tardan más que la ventana de un minuto.
+        frozen = patch('portal.auth.time', SimpleNamespace(time=lambda now=time.time(): now)); frozen.start(); self.addCleanup(frozen.stop)
         for _ in range(120): self.assertEqual(self.ask().status_code, 200)
         self.assertEqual(self.ask().status_code, 429)
-        self.assertEqual(self.ask(sub='persona:99').status_code, 404)  # la misma dirección sigue sirviendo a los demás
+        self.assertEqual(self.ask(sub='persona:99').status_code, 401)  # la misma dirección sigue sirviendo a los demás
         for _ in range(30): self.assertEqual(self.ask(token='hola').status_code, 401)
         self.assertEqual(self.ask(token='hola').status_code, 429)
 

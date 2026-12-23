@@ -10,7 +10,7 @@ from starlette.concurrency import run_in_threadpool
 
 from portal.core import MAX_BODY, PORTAL_CSP
 from portal.observability import access_log
-from portal import keys
+from portal import colmena, companies, keys
 
 
 def install(app, ctx):
@@ -26,10 +26,14 @@ def install(app, ctx):
             if access_log.handlers:
                 access_log.info(json.dumps({'at': round(time.time(), 3), 'method': request.method, 'denied': re.sub(r'[0-9a-f]{32}', '{aid}', request.scope['path'])[:200], 'status': denied[0], 'key': denied[2]}, separators=(',', ':')))
             return JSONResponse({'detail': denied[1]}, status_code=denied[0], headers={'Cache-Control': 'private, no-store'})
+        hashed = '' if request.scope['path'].startswith('/static/') else companies.credential(request)
+        if hashed and not await run_in_threadpool(colmena.still_member, ctx.store, hashed):
+            return JSONResponse({'detail': 'No pudimos comprobar tu acceso con Colmena. Intenta en unos minutos.'}, status_code=503, headers={'Cache-Control': 'private, no-store'})
         # Cabeceras y Origin no se aceptan como prueba de identidad.
         if request.method in ('POST', 'PUT', 'DELETE', 'PATCH'):
             auth = request.headers.get('authorization', '')
-            if not auth.startswith('Bearer ') and request.headers.get('origin') not in ctx.origins:
+            # El cierre que avisa Colmena llega de servidor a servidor y se prueba con su firma.
+            if request.scope['path'] != colmena.LOGOUT and not auth.startswith('Bearer ') and request.headers.get('origin') not in ctx.origins:
                 return JSONResponse({'detail': 'Origen no permitido.'}, status_code=403)
             try: size = int(request.headers.get('content-length', '0'))
             except ValueError: size = -1

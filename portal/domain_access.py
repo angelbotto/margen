@@ -9,6 +9,8 @@ DOMAIN = re.compile(
     r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?"
 )
 
+PERSON = re.compile(r"persona:[^\s:]{1,200}")
+
 
 def normalize_domain(value):
     if not isinstance(value, str):
@@ -51,7 +53,9 @@ def verified_emails(user):
 def identity_bindings(user):
     emails = verified_emails(user)
     domains = sorted({verified_domain({"verified": True, "email": e}) for e in emails} - {""})
-    return {"identity_emails": json.dumps(emails), "identity_domains": json.dumps(domains)}
+    return {"identity_emails": json.dumps(emails), "identity_domains": json.dumps(domains),
+            "identity_user": user["id"] if user and user.get("verified") else "",
+            "identity_issuer": os.environ.get("BOTTIFACT_COLMENA_ISSUER", "").rstrip("/")}
 
 
 # Collapse grants before joining artifacts: multiple matching addresses/domains
@@ -61,7 +65,8 @@ _IDENTITY_GRANTS_TEMPLATE = """
 identity_personal AS (
     SELECT artifact, CASE MIN(CASE role WHEN 'viewer' THEN 1 WHEN 'commenter' THEN 2 ELSE 3 END)
         WHEN 1 THEN 'viewer' WHEN 2 THEN 'commenter' ELSE 'editor' END AS role
-    FROM grants WHERE {scope}email IN (SELECT value FROM json_each(:identity_emails)) GROUP BY artifact
+    FROM grants WHERE {scope}(email IN (SELECT value FROM json_each(:identity_emails))
+        OR email IN (SELECT subject FROM external_identities WHERE user_id=:identity_user AND issuer=:identity_issuer)) GROUP BY artifact
 ), identity_domains AS (
     SELECT artifact, CASE MAX(CASE role WHEN 'commenter' THEN 2 ELSE 1 END)
         WHEN 2 THEN 'commenter' ELSE 'viewer' END AS role

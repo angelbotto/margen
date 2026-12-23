@@ -698,7 +698,7 @@ const VERBS = [
   [(a) => a === "organize", "organizó", "folder"],
   [(a) => a === "import-private", "importó", "file"],
 ];
-const ACCOUNT_VERBS = { "merge-alias": "unió dos accesos de su cuenta", "link-identity": "conectó su cuenta de Colmena", "unlink-identity": "quitó una conexión con Colmena" };
+const ACCOUNT_VERBS = { "merge-alias": "unió dos accesos de su cuenta", "link-identity": "conectó su cuenta de Colmena", "create-from-identity": "creó su cuenta desde Colmena", "unlink-identity": "quitó una conexión con Colmena" };
 async function drawActivity() {
   const chips = h("div", { class: "ui-chips", role: "group", "aria-label": "Filtrar actividad" }, ACTIVITY.map(([key, label]) =>
     h("button", { class: "ui-chip", type: "button", "aria-pressed": String(S.act === key), onclick: () => { S.act = key; drawActivity(); } }, label)));

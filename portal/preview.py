@@ -59,3 +59,8 @@ def preview_html(source,title):
     text=re.sub(r'<[^>]+>','',text).strip()
     if len(text)<40:result='<html><body style="padding:64px;background:#f8f5ef;color:#272520;font:32px Georgia"><small>DOCUMENTO INTERACTIVO</small><h1>'+html.escape(title)+'</h1><p>Abre el artefacto para explorar su contenido.</p></body></html>'
     return result+override
+
+
+def standalone(source,title):
+    """La misma vista para mostrarla fuera del portal: la política va también dentro, por si quien la sirve pierde las cabeceras."""
+    return '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; img-src data:">'+preview_html(source,title)

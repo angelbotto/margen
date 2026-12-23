@@ -10,9 +10,9 @@ from functools import lru_cache
 from fastapi import APIRouter, HTTPException, Request
 
 from portal.channel_hooks import enqueue as enqueue_channel
-from portal import audience as audience_rules
+from portal import audience as audience_rules, companies
 from portal.context_graph import cited_version_readable
-from portal.domain_access import access_revision, access_state, state_revision, parse_grants as parse_domain_grants
+from portal.domain_access import PERSON, access_revision, access_state, state_revision, parse_grants as parse_domain_grants
 from portal.knowledge import enrich
 from portal.search import index_document
 from portal.workflows import metadata, provenance
@@ -68,6 +68,7 @@ async def publish(ctx, request, aid=None, body=None):
             aid = uuid.uuid4().hex
             db.execute('INSERT INTO artifacts(id,owner,title,space,document_id,updated,visibility) VALUES(?,?,?,?,?,?,?)',
                        (aid,u['id'],title,space,docid,int(time.time()),visibility))
+            companies.published(db,request,aid)
         file = store.files/(sha+'.html')
         if not file.exists():
             temporary = store.files/(uuid.uuid4().hex+'.tmp');temporary.write_bytes(data);temporary.replace(file)
@@ -154,8 +155,10 @@ def router(ctx):
         unique = {}
         for g in grants:
             if not isinstance(g,dict): raise HTTPException(422,'Invitado inválido.')
-            email = clean(g.get('email'),254).lower();r = g.get('role')
-            if not EMAIL.fullmatch(email) or r not in ['viewer','commenter','editor']: raise HTTPException(422,'Invitado o permiso inválido.')
+            email = clean(g.get('email'),254);r = g.get('role')
+            # `persona:<sub>` nombra a alguien por su cuenta de Colmena; distingue mayúsculas, un correo no.
+            if not PERSON.fullmatch(email):email = email.lower()
+            if not (EMAIL.fullmatch(email) or PERSON.fullmatch(email)) or r not in ['viewer','commenter','editor']: raise HTTPException(422,'Invitado o permiso inválido.')
             unique[email] = r
         with store.db() as db:
             db.execute('BEGIN IMMEDIATE')

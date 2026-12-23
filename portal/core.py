@@ -101,6 +101,8 @@ class Store:
             migrate_readership(db)
             from portal.colmena import migrate as migrate_colmena
             migrate_colmena(db)
+            from portal.companies import migrate as migrate_companies
+            migrate_companies(db)
             from portal.channel_hooks import migrate as migrate_channel_hooks
             migrate_channel_hooks(db)
             from portal.audience import migrate as migrate_audience
@@ -133,12 +135,12 @@ class Store:
                 changed_before = db.total_changes
                 for table, column in [('sessions','user_id'), ('tokens','user_id'), ('limited_keys','user_id'), ('logins','user_id'), ('artifacts','owner'), ('events','actor'), ('audit','actor'), ('access_changes','actor'), ('creator_jobs','owner'), ('creator_decisions','owner'), ('creator_rules','owner'), ('creator_connectors','owner'), ('creator_decision_history','actor'), ('review_threads','actor'), ('editor_drafts','owner'), ('editor_sources','actor'), ('external_identities','user_id'), ('channel_hooks','owner')]:
                     db.execute(f'UPDATE {table} SET {column}=? WHERE {column}=?', (uid, old['id']))
-                for table in ['review_reads','thread_reads','notifications','notification_settings','reader_saves','reader_likes']:
+                for table in ['review_reads','thread_reads','notifications','notification_settings','reader_saves','reader_likes','access_requests']:
                     # Las claves únicas del usuario canónico prevalecen; el historial original queda auditable.
                     db.execute(f'UPDATE OR IGNORE {table} SET user=? WHERE user=?',(uid,old['id']))
                 # Account actions represent one person, not historical alias activity.
                 # Only duplicate rows remain after UPDATE OR IGNORE above.
-                for table in ['reader_saves', 'reader_likes']:
+                for table in ['reader_saves', 'reader_likes', 'access_requests']:
                     db.execute(f'DELETE FROM {table} WHERE user=?', (old['id'],))
                 # The canonical account keeps its own preferences; an alias's move over only if it has none.
                 if db.execute("SELECT 1 FROM sqlite_master WHERE name='reader_preferences'").fetchone():
@@ -185,11 +187,14 @@ class Store:
             db.execute('INSERT INTO users VALUES(?,?,?,1)', (uid, email, clean(name, 80)))
             return dict(db.execute('SELECT * FROM users WHERE id=?', (uid,)).fetchone())
 
-    def session(self, user_id):
+    def session(self, user_id, origin=None):
+        """Sesión nueva. `origin` es la identidad de Colmena de la que nace: dura poco y se cierra con ella."""
+        from portal.companies import SESSION, tag
         token = secrets.token_urlsafe(32)
         with self.db() as db:
             db.execute('DELETE FROM sessions WHERE expires<?', (int(time.time()),))
-            db.execute('INSERT INTO sessions VALUES(?,?,?)', (digest(token), user_id, int(time.time()) + 86400 * 14))
+            db.execute('INSERT INTO sessions VALUES(?,?,?)', (digest(token), user_id, int(time.time()) + (SESSION if origin else 86400 * 14)))
+            if origin: tag(db, digest(token), origin)
         return token
 
     def token(self, user_id, label='Agente'):
