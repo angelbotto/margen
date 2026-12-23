@@ -61,12 +61,16 @@ def identity_bindings(user):
 # Collapse grants before joining artifacts: multiple matching addresses/domains
 # must not duplicate rows, counts or keyset cursors. Any personal grant takes
 # precedence; conflicting personal roles use the most restrictive explicit role.
+# A `persona:` grant on a company's artifact counts only while that identity is
+# still in that company, however the person signed in.
 _IDENTITY_GRANTS_TEMPLATE = """
 identity_personal AS (
     SELECT artifact, CASE MIN(CASE role WHEN 'viewer' THEN 1 WHEN 'commenter' THEN 2 ELSE 3 END)
         WHEN 1 THEN 'viewer' WHEN 2 THEN 'commenter' ELSE 'editor' END AS role
     FROM grants WHERE {scope}(email IN (SELECT value FROM json_each(:identity_emails))
-        OR email IN (SELECT subject FROM external_identities WHERE user_id=:identity_user AND issuer=:identity_issuer)) GROUP BY artifact
+        OR (email IN (SELECT subject FROM external_identities WHERE user_id=:identity_user AND issuer=:identity_issuer)
+            AND NOT EXISTS(SELECT 1 FROM artifact_spaces h WHERE h.artifact=grants.artifact AND NOT EXISTS(
+                SELECT 1 FROM identity_spaces s WHERE s.issuer=h.issuer AND s.issuer=:identity_issuer AND s.subject=grants.email AND s.space=h.space)))) GROUP BY artifact
 ), identity_domains AS (
     SELECT artifact, CASE MAX(CASE role WHEN 'commenter' THEN 2 ELSE 1 END)
         WHEN 2 THEN 'commenter' ELSE 'viewer' END AS role

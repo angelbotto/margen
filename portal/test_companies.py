@@ -8,6 +8,7 @@ import unittest
 import uuid
 from html import unescape
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
@@ -308,6 +309,25 @@ class PageTests(CompanyCase):
             self.assertEqual((after.status_code, after.text[:9]), (403, '{"owner":'))
         self.assertEqual([self.rows(t) for t in ('artifact_views', 'artifact_visits')], [[], []])
 
+    def test_a_file_that_cannot_be_read_leaves_the_card_without_page(self):
+        aid = self.publish(self.ana); file = self.store.files / (self.rows('versions')[-1]['sha'] + '.html'); good = file.read_bytes()
+        for name, spoil in {'falta': file.unlink, 'bytes raros': lambda: file.write_bytes(b'\xff\xfe\xff')}.items():
+            with self.subTest(name):
+                spoil()
+                with self.assertLogs('margen.colmena', 'ERROR') as seen, patch('portal.colmena.report') as reported:
+                    card, page = self.call('preview', ORIGIN + '/a/' + aid), self.page(aid)
+                self.assertEqual((card.status_code, card.json()['title'], 'page' in card.json()), (200, 'Plan de la empresa', False))
+                self.assertEqual((page.status_code, page.json()), (404, {'detail': 'Artefacto no disponible.'}))
+                self.assertEqual((len(seen.output), reported.call_count), (2, 2)); self.assertNotIn('Plan', ''.join(seen.output))
+        file.write_bytes(good); self.assertEqual(self.page(aid).status_code, 200)  # el fallo no queda guardado
+
+    def test_more_than_eight_documents_stay_in_memory(self):
+        docs = [self.publish(self.ana, f'Plan {n}') for n in range(12)]
+        with patch('portal.colmena.standalone', wraps=standalone) as made:
+            for _ in range(2):
+                for aid in docs: self.assertEqual(self.page(aid).status_code, 200)
+        self.assertEqual(made.call_count, 12)
+
     def test_a_page_too_big_is_no_page(self):
         text = '🙂' * (colmena.PAGE_LIMIT // 4 + 1)
         aid = self.ana.post('/api/artifacts', json={'title': 'Grande', 'space': 'Informes', 'html': HTML.replace('informe-prueba', 'grande') + '<p>' + text + '</p>'}).json()['id']
@@ -417,7 +437,7 @@ class LeavingTests(CompanyCase):
 
     def test_only_a_signed_logout_for_this_app_closes(self):
         cases = {'otra audiencia': {'aud': 'otra'}, 'otro emisor': {'iss': 'https://otro.test/oidc'}, 'vencido': {'exp': int(time.time()) - 60}, 'sin jti': {'jti': None}, 'sin evento': {'events': None},
-                 'otro evento': {'events': {'otro': {}}}, 'evento raro': {'events': {colmena.LOGOUT_EVENT: True}}, 'con nonce': {'nonce': 'n'}, 'de vista': {'uso': 'vista'}, 'no es persona': {'sub': 'app:7'}, 'espacio raro': {'ws': ''}}
+                 'otro evento': {'events': {'otro': {}}}, 'evento raro': {'events': {colmena.LOGOUT_EVENT: True}}, 'con nonce': {'nonce': 'n'}, 'de vista': {'uso': 'vista'}, 'de membresía': {'uso': 'membresia', 'active': False}, 'no es persona': {'sub': 'app:7'}, 'espacio raro': {'ws': ''}}
         for name, changes in cases.items():
             with self.subTest(name): self.assertEqual(self.logout(**{'ws': 'taller', **changes}).status_code, 400)
         forged = self.issuer.sign(self.issuer.claims(ws='taller', jti='x', events={colmena.LOGOUT_EVENT: {}}), key=self.issuer.stranger)
@@ -425,6 +445,14 @@ class LeavingTests(CompanyCase):
         self.assertEqual(self.sees()[0], [True, True, True])
         colmena.signing_keys.cache_clear(); self.issuer.down = True
         self.assertEqual(self.logout(ws='taller').status_code, 503)  # para que Colmena lo reintente
+
+    def test_invalid_notices_run_out_and_valid_ones_do_not_count(self):
+        frozen = patch('portal.auth.time', SimpleNamespace(time=lambda now=time.time(): now)); frozen.start(); self.addCleanup(frozen.stop)
+        for _ in range(35): self.assertEqual(self.logout(sub='persona:99', ws='taller').status_code, 200)
+        self.assertEqual([self.logout('hola').status_code for _ in range(31)], [400] * 30 + [429])
+        # Agotado el cupo ni se mira el token; Colmena lo reintenta.
+        late = self.logout(sub='persona:7', ws='taller')
+        self.assertEqual(late.status_code, 429); self.assertIn('retry-after', late.headers); self.assertTrue(self.who(self.here))
 
     def test_a_pending_connection_dies_with_the_notice(self):
         client = self.fresh(); self.enter(client, sub='persona:30')
@@ -460,7 +488,7 @@ class LeavingTests(CompanyCase):
 
     def test_an_answer_that_does_not_match_closes_the_session(self):
         now = int(time.time())
-        for changes in ({'aud': 'otra'}, {'iss': 'https://otro.test/oidc'}, {'exp': now - 60}, {'sub': 'persona:8'}, {'ws': 'vecino'}, {'active': 'true'}, {'active': None}, {'raw': 'hola'}, {'raw': ['hola']}, {'raw': 7},
+        for changes in ({'aud': 'otra'}, {'iss': 'https://otro.test/oidc'}, {'exp': now - 60}, {'sub': 'persona:8'}, {'ws': 'vecino'}, {'active': 'true'}, {'active': None}, {'uso': None}, {'uso': 'vista'}, {'uso': None, 'nonce': 'n'}, {'raw': 'hola'}, {'raw': ['hola']}, {'raw': 7},
                         {'raw': self.issuer.sign(self.issuer.claims(active=True), key=self.issuer.stranger)}):
             with self.subTest(changes):
                 self.issuer.membership = {}
@@ -482,6 +510,46 @@ class LeavingTests(CompanyCase):
         self.issuer.down = False; colmena._tried.clear(); self.assertEqual(use(), 200)
         self.age(301); self.issuer.membership = {'raw': 'hola'}; self.assertEqual([use(), use()], [503, 503])
         colmena._tried.clear(); self.issuer.membership = {'active': False}; self.assertEqual([use(), use()], [401, 401])
+
+
+class SharedThenLeftTests(CompanyCase):
+    """Lo que le compartieron como `persona:<sub>` vale mientras siga en la empresa del documento, entre por donde entre."""
+    def setUp(self):
+        super().setUp()
+        self.beto = self.born('persona:8', name='Beto Gil'); self.doc = self.publish(self.beto)
+        self.connect(self.other)  # persona:7 en taller, con su propia entrada por correo
+        self.share(self.beto, self.doc, 'persona:7')
+
+    def reads(self, aid=None, client=None):
+        """Por el enlace, en la lista de compartidos y en la búsqueda: las tres salen de consultas distintas."""
+        aid, client = aid or self.doc, client or self.client('other@example.com', 'Otra')
+        listed = [aid in [a['id'] for a in client.get('/api/artifacts?view=shared' + q).json()['artifacts']] for q in ('', '&q=Plan')]
+        return [client.get('/api/artifacts/' + aid).status_code, *listed]
+
+    def test_a_notice_from_colmena_ends_it_in_every_session(self):
+        self.assertEqual(self.reads(), [200, True, True])
+        self.logout(sub='persona:7', ws='taller')
+        self.assertEqual(self.reads(), [404, False, False]); self.assertEqual(self.reads(client=self.other), [404, False, False])
+        self.assertEqual(self.beto.get('/api/artifacts/' + self.doc).status_code, 200)
+        # El permiso queda guardado: si vuelve a la empresa, vuelve a servir.
+        self.come(self.fresh()); self.assertEqual(self.reads(), [200, True, True])
+
+    def test_an_inactive_membership_ends_it_too(self):
+        here = self.come(self.fresh()); self.assertEqual(self.reads(), [200, True, True])
+        self.age(301); self.issuer.membership = {'active': False}; self.assertIsNone(self.who(here))
+        self.assertEqual(self.reads(), [404, False, False])
+
+    def test_another_company_does_not_replace_the_one_of_the_document(self):
+        self.come(self.fresh(), 'persona:7', 'vecino')
+        self.logout(sub='persona:7', ws='vecino'); self.assertEqual(self.reads(), [200, True, True])
+        self.come(self.fresh(), 'persona:7', 'vecino')
+        self.logout(sub='persona:7', ws='taller'); self.assertEqual(self.reads(), [404, False, False])
+
+    def test_what_no_company_owns_and_grants_by_email_stay(self):
+        personal = self.publish(self.owner, 'Plan propio'); self.share(self.owner, personal, 'persona:7')
+        mail = self.publish(self.beto, 'Plan por correo'); self.share(self.beto, mail, 'other@example.com')
+        self.logout(sub='persona:7')
+        self.assertEqual([self.reads(a) for a in (personal, mail, self.doc)], [[200, True, True], [200, True, True], [404, False, False]])
 
 
 class MigrationTests(unittest.TestCase):

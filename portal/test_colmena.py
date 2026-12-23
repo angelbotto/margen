@@ -31,8 +31,8 @@ class Issuer:
     def __init__(self):
         self.key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
         self.stranger = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-        self.codes, self.requests, self.down = {}, [], False
-        self.membership, self.asked = {}, []
+        self.codes, self.requests, self.down, self.kid = {}, [], False, 'k1'
+        self.membership, self.asked, self.keys_asked = {}, [], 0
         issuer = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -48,11 +48,12 @@ class Issuer:
                 if self.headers.get('user-agent', '').startswith('Python-urllib'): return self.answer(403, {})
                 if not issuer.down and self.path.startswith('/oidc/membership?'):
                     asked = {k: v[0] for k, v in parse_qs(urlsplit(self.path).query).items()}; issuer.asked.append(asked)
-                    data = (issuer.membership.get('raw') or issuer.sign(issuer.claims(**{'name': None, 'email': None, 'jti': 'j', 'sub': asked['sub'], 'ws': asked['ws'], 'active': True, **issuer.membership})))
+                    data = (issuer.membership.get('raw') or issuer.sign(issuer.claims(**{'name': None, 'email': None, 'jti': 'j', 'sub': asked['sub'], 'ws': asked['ws'], 'uso': 'membresia', 'active': True, **issuer.membership})))
                     return self.answer(200, data if isinstance(data, list) else {'token': data})
                 if issuer.down or self.path != '/oidc/jwks': return self.answer(503 if issuer.down else 404, {})
+                issuer.keys_asked += 1
                 jwk = jwt.algorithms.RSAAlgorithm.to_jwk(issuer.key.public_key(), as_dict=True)
-                self.answer(200, {'keys': [{**jwk, 'kid': 'k1', 'use': 'sig', 'alg': 'RS256'}]})
+                self.answer(200, {'keys': [{**jwk, 'kid': issuer.kid, 'use': 'sig', 'alg': 'RS256'}]})
 
             def do_POST(self):
                 form = {k: v[0] for k, v in parse_qs(self.rfile.read(int(self.headers['content-length'])).decode()).items()}
@@ -229,7 +230,7 @@ class EntryTests(ColmenaCase):
             return (head + b'.' + part(hmac.digest(pem, head, 'sha256'))).decode()
         cases = {'otra audiencia': {'aud': 'otro'}, 'audiencia en lista': {'aud': [CLIENT, 'otro']}, 'otro emisor': {'iss': 'https://otro.example/oidc'}, 'emisor con barra': {'iss': self.issuer.url + '/'},
                  'vencido': {'exp': int(time.time()) - 60}, 'sin vencimiento': {'exp': None}, 'sin nonce': {'nonce': None}, 'otro nonce': {'nonce': 'otro'}, 'nonce raro': {'nonce': 7},
-                 'de vista previa': {'uso': 'vista'}, 'uso vacío': {'uso': ''}, 'no es persona': {'sub': 'app:7'}, 'persona vacía': {'sub': 'persona:'}, 'otro espacio': {'ws': 'ajeno'}, 'sin espacio': {'ws': None}}
+                 'de vista previa': {'uso': 'vista'}, 'uso vacío': {'uso': ''}, 'de membresía': {'uso': 'membresia', 'active': True}, 'no es persona': {'sub': 'app:7'}, 'persona vacía': {'sub': 'persona:'}, 'otro espacio': {'ws': 'ajeno'}, 'sin espacio': {'ws': None}}
         made = {name: (lambda p, c=c: self.issuer.sign(self.issuer.claims(**{'nonce': p['nonce'], **c}))) for name, c in cases.items()}
         made |= {'alg none': lambda p: self.issuer.sign(self.issuer.claims(nonce=p['nonce']), algorithm='none'),
                  'HS256 con la llave pública': lambda p: hs256(self.issuer.claims(nonce=p['nonce'])),
@@ -343,7 +344,7 @@ class PreviewTests(ColmenaCase):
 
     def test_only_preview_tokens_open_it(self):
         self.access()
-        for name, changes in {'de entrar': {'uso': None, 'nonce': 'n', 'ws': 'taller'}, 'otro uso': {'uso': 'otro'}, 'sin espacio': {'ws': None}, 'espacio raro': {'ws': ['taller']}, 'vencido': {'exp': int(time.time()) - 60}, 'otra audiencia': {'aud': 'x'},
+        for name, changes in {'de entrar': {'uso': None, 'nonce': 'n', 'ws': 'taller'}, 'otro uso': {'uso': 'otro'}, 'de membresía': {'uso': 'membresia', 'active': True}, 'sin espacio': {'ws': None}, 'espacio raro': {'ws': ['taller']}, 'vencido': {'exp': int(time.time()) - 60}, 'otra audiencia': {'aud': 'x'},
                               'otro emisor': {'iss': 'https://otro.example/oidc'}, 'no es persona': {'sub': '7'}}.items():
             with self.subTest(name): self.assertEqual((self.ask(**changes).status_code), 401)
         for token in ('hola', self.issuer.sign(self.issuer.claims(uso='vista'), algorithm='none'), self.owner.post('/api/tokens', json={}).json()['token']):
@@ -358,6 +359,25 @@ class PreviewTests(ColmenaCase):
         self.assertEqual(self.ask(sub='persona:99').status_code, 401)  # la misma dirección sigue sirviendo a los demás
         for _ in range(30): self.assertEqual(self.ask(token='hola').status_code, 401)
         self.assertEqual(self.ask(token='hola').status_code, 429)
+
+    def minute(self): colmena.signing_keys(self.issuer.url)._last_successful_fetch -= 60
+
+    def test_an_unknown_key_downloads_the_keys_once_a_minute(self):
+        self.access(); self.assertEqual(self.ask().status_code, 200)
+        before = self.issuer.keys_asked
+        strange = lambda n: self.issuer.sign(self.issuer.claims(uso='vista'), kid=f'raro-{n}')
+        self.assertEqual([self.ask(token=strange(n)).status_code for n in range(10)], [401] * 10)
+        self.assertEqual(self.issuer.keys_asked - before, 0)  # se acaban de bajar
+        self.assertEqual(self.ask().status_code, 200)  # las conocidas siguen sirviendo
+        self.minute()
+        self.ask(token=strange(10)); self.ask(token=strange(11))
+        self.assertEqual(self.issuer.keys_asked - before, 1)
+
+    def test_a_new_key_is_picked_up_after_a_minute(self):
+        self.access(); self.assertEqual(self.ask().status_code, 200)
+        old = self.issuer.key; self.addCleanup(lambda: (setattr(self.issuer, 'key', old), setattr(self.issuer, 'kid', 'k1')))
+        self.issuer.key, self.issuer.kid = self.issuer.stranger, 'k2'; self.minute()
+        self.assertEqual(self.ask(token=self.issuer.sign(self.issuer.claims(uso='vista'), kid='k2')).status_code, 200)
 
     def test_an_unreachable_issuer_is_not_an_invalid_token(self):
         colmena.signing_keys.cache_clear(); self.issuer.down = True

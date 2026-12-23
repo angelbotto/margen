@@ -10,6 +10,7 @@ import hashlib
 import hmac
 import http.client
 import json
+import logging
 import os
 import re
 import secrets
@@ -28,11 +29,13 @@ from starlette.concurrency import run_in_threadpool
 from portal import auth, companies
 from portal.core import ROOT, digest, permissions, snapshot, threads
 from portal.domain_access import PERSON
+from portal.observability import report
 from portal.preview import standalone
 from portal.review_identity import identity_text
 from portal.settings import validate_origin
 from portal.workflows import version_state
 
+log = logging.getLogger('margen.colmena')
 LINK_COOKIE = '__Host-bottifact-colmena'
 # La lee access.js para recordar el espacio en localStorage; no es una credencial.
 SPACE_COOKIE = '__Host-margen-colmena-espacio'
@@ -41,6 +44,8 @@ LOGOUT = '/auth/colmena/backchannel-logout'
 LOGOUT_EVENT = 'http://schemas.openid.net/event/backchannel-logout'
 # Cada cuánto se le pregunta a Colmena si la persona sigue en la empresa, y cuánto se aguanta sin respuesta.
 RECHECK, GRACE, RETRY = 300, 900, 30
+# Cada cuánto, como mucho, una llave desconocida hace bajar otra vez el JWKS.
+REFRESH = 60
 PAGE_LIMIT = 1_500_000
 PAGE_CSP = "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'"
 NO_STORE = {'Cache-Control': 'no-store'}
@@ -63,7 +68,8 @@ def required():
 @lru_cache(maxsize=4)
 def signing_keys(issuer):
     # Cloudflare rechaza con 403 el agente por defecto de urllib.
-    return jwt.PyJWKClient(issuer + '/jwks', cache_keys=True, lifespan=300, timeout=10, headers={'User-Agent': 'Margen/1.0'})
+    # El `kid` lo escribe quien manda el token: uno desconocido vuelve a bajar el JWKS sólo cada REFRESH segundos.
+    return jwt.PyJWKClient(issuer + '/jwks', cache_keys=True, lifespan=300, timeout=10, cooldown_duration=REFRESH, headers={'User-Agent': 'Margen/1.0'})
 
 
 def signed(token, *needed):
@@ -95,7 +101,7 @@ def membership(origin):
     try: claims = signed(json.loads(answer)['token'], 'ws')
     except jwt.PyJWKClientConnectionError: return None
     except (jwt.PyJWTError, ValueError, KeyError, TypeError): return 'invalid'
-    same = claims['sub'] == origin['subject'] and claims['ws'] == origin['space']
+    same = claims.get('uso') == 'membresia' and claims['sub'] == origin['subject'] and claims['ws'] == origin['space']
     return claims['active'] if same and isinstance(claims.get('active'), bool) else 'invalid'
 
 
@@ -265,9 +271,11 @@ def router(ctx):
     async def backchannel_logout(request: Request):
         """OpenID Connect Back-Channel Logout: Colmena avisa que alguien salió de una empresa, o de todas si no dice cuál."""
         form = urllib.parse.parse_qs((await request.body()).decode('ascii', 'replace'))
-        return await run_in_threadpool(leave, form.get('logout_token', [''])[0])
+        return await run_in_threadpool(leave, form.get('logout_token', [''])[0], 'colmena-logout:' + auth.client_ip(request))
 
-    def leave(token):
+    def leave(token, rejected):
+        # Sólo cuentan los inválidos: los avisos buenos llegan todos desde el servidor de Colmena.
+        auth.limit(store, rejected, 30, 60, count=False)
         try:
             claims = signed(token, 'jti')
             event = claims['events'].get(LOGOUT_EVENT) if isinstance(claims.get('events'), dict) else None
@@ -276,6 +284,7 @@ def router(ctx):
         except jwt.PyJWKClientConnectionError:
             return JSONResponse({'error': 'temporarily_unavailable'}, status_code=503, headers=NO_STORE)
         except jwt.PyJWTError:
+            auth.limit(store, rejected, 30, 60)
             return JSONResponse({'error': 'invalid_request'}, status_code=400, headers=NO_STORE)
         with store.db() as db:
             db.execute('BEGIN IMMEDIATE')
@@ -349,14 +358,22 @@ def router(ctx):
     def refused(status, owner=None):
         return JSONResponse({401: {'reconnect': True}, 403: owner, 404: {'detail': 'Artefacto no disponible.'}}[status], status_code=status, headers=NO_STORE)
 
-    @lru_cache(maxsize=8)
+    @lru_cache(maxsize=64)
     def page_of(sha, title):
         # El contenido no cambia para el mismo sha; el permiso se revisa antes, en cada pedido.
         page = standalone((store.files / (sha + '.html')).read_text(), title).encode()
         return page if len(page) <= PAGE_LIMIT else None
 
     def current_page(db, a):
-        return page_of(db.execute('SELECT sha FROM versions WHERE id=?', (a['current_version'],)).fetchone()['sha'], a['title'])
+        """La página, o None si no hay. La ficha también la arma entera: el tope es sobre la página ya filtrada, y el
+        tamaño del archivo no lo dice. Queda guardada para el pedido de la página, que llega enseguida."""
+        sha = db.execute('SELECT sha FROM versions WHERE id=?', (a['current_version'],)).fetchone()['sha']
+        # Se atrapa aquí y no en page_of para que un fallo pasajero del disco no quede guardado.
+        try: return page_of(sha, a['title'])
+        except (OSError, UnicodeDecodeError) as error:
+            log.error('No se pudo leer la versión %s de %s: %s', a['current_version'], a['id'], type(error).__name__)
+            report(error)
+            return None
 
     @router.get('/api/colmena/preview')
     def preview(request: Request):
