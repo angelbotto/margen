@@ -98,17 +98,24 @@ Colmena is a team chat that can act as an OpenID Connect provider. Connecting it
 ```dotenv
 BOTTIFACT_COLMENA_ISSUER=https://colmena.example.com/oidc
 BOTTIFACT_COLMENA_CLIENT=your-client-id
+BOTTIFACT_COLMENA_SPACES=one,two
 ```
 
-Both variables are required. Without them the routes answer `404` and no button or setting appears. There is no client secret: Margen is a public client with PKCE. The issuer must use HTTPS (plain HTTP is accepted only for loopback, for local tests) and must match the `iss` of the tokens exactly; use an issuer without a trailing slash. Register this redirect URI in Colmena:
+The first two variables are required. Without them the routes answer `404` and no button or setting appears. There is no client secret: Margen is a public client with PKCE. The issuer must use HTTPS (plain HTTP is accepted only for loopback, for local tests) and must match the `iss` of the tokens exactly; use an issuer without a trailing slash. Register this redirect URI in Colmena:
 
 ```text
 https://artifacts.example.com/auth/colmena/callback
 ```
 
-The Margen server must reach `<issuer>/token` and `<issuer>/jwks`. Signing keys are RS256 and each needs a `kid`.
+And this back-channel logout URI:
 
-Entering with Colmena never creates an account and never matches people by email. The first time, each person signs in to Margen the usual way and presses **Conectar**, so keep Google or email codes enabled. See [portal operations](portal-operations.md#colmena) for how links, cards and notices behave.
+```text
+https://artifacts.example.com/auth/colmena/backchannel-logout
+```
+
+The Margen server must reach `<issuer>/token`, `<issuer>/jwks` and `<issuer>/membership`. Without the last one, sessions opened from Colmena close after fifteen minutes. Signing keys are RS256 and each needs a `kid`.
+
+`BOTTIFACT_COLMENA_SPACES` lists the Colmena spaces whose people can create their own account and see link cards; without it, none can. Entering never matches people by email: whoever already has an account signs in the usual way and presses **Conectar**, so keep Google or email codes enabled. See [portal operations](portal-operations.md#colmena) for how links, cards and notices behave.
 
 Apply environment changes by recreating containers (a plain restart does not reload `.env`):
 
@@ -153,6 +160,7 @@ Creating files remains local. Publishing requires explicit instruction or the us
 | `BOTTIFACT_GOOGLE_ENABLED`, `_ID`, `_SECRET` | Enable native Google OIDC and configure its client |
 | `BOTTIFACT_EMAIL_PROVIDER`, `_URL`, `_FROM`, `_KEY` | Email code/digest provider settings |
 | `BOTTIFACT_COLMENA_ISSUER`, `BOTTIFACT_COLMENA_CLIENT` | Optional Colmena sign-in, link cards and channel notices; both or neither |
+| `BOTTIFACT_COLMENA_SPACES` | Colmena spaces that can create accounts and see link cards, separated by commas; none by default |
 | `BOTTIFACT_DATA` | Container data path; keep `/data` with the supplied Compose file |
 | `BOTTIFACT_BACKUPS` | Container backup path; keep `/backups` |
 | `BOTTIFACT_RELEASES` | Bundled portable downloads; keep `/releases` |

@@ -14,9 +14,30 @@ The artifact iframe has an opaque origin and a restricted CSP. Credentials stay 
 
 Optional; it exists only when `BOTTIFACT_COLMENA_ISSUER` and `BOTTIFACT_COLMENA_CLIENT` are both set ([setup](self-hosting.md#colmena-optional)).
 
-**Signing in.** An external identity is the pair issuer and subject, stored in `external_identities`. The email Colmena reports is shown to the person and never used to find an account. An identity without a link leads to a confirmation page: the person signs in to Margen if needed, sees both accounts and presses **Conectar**. That request lasts ten minutes, works once and only in the browser that started it. Whoever controls the linked Colmena account can enter the Margen account, so remove the link in **Ajustes → Agentes** when that changes. Removing it blocks the next sign-in and does not close open sessions. Linking and unlinking are recorded in the audit log.
+**Companies.** `BOTTIFACT_COLMENA_SPACES` is the closed list of Colmena spaces this portal serves, separated by commas (`one,two`). It is empty by default: nobody can create an account from Colmena and link cards answer `404`. The company is always the `ws` claim of a verified token, never a URL, a parameter or a cookie. An existing account can still be linked with its own click from any space.
 
-**Link cards.** `GET /api/colmena/preview?url=` accepts only a preview token signed by Colmena (`uso: "vista"`), never a session or an agent token. It returns title, description, version, open comments and date when the linked person can read the artifact. A missing artifact, one without permission, an unpublished draft and a person without a link all return the same `404`. It records no visit. If the signing keys cannot be reached it returns `503`.
+**Signing in.** An external identity is the pair issuer and subject, stored in `external_identities`. The email Colmena reports is shown to the person and never used to find an account. An identity without a link leads to a confirmation page with two ways on: sign in to Margen and press **Conectar**, or, if the space is on the list, create a new account. A new account has no email: grants by email or domain do not reach it, and a grant to `persona:<sub>` does. The request lasts ten minutes, works once and only in the browser that started it. Whoever controls the linked Colmena account can enter the Margen account, so remove the link in **Ajustes → Agentes** when that changes. The only link of an account without email cannot be removed. Removing a link blocks the next sign-in and does not close open sessions.
+
+**Leaving a company.** A session born in Colmena remembers its identity and space, lasts twelve hours at most and is never extended. While it is used, Margen asks `GET <issuer>/membership?client_id=&sub=&ws=` every five minutes and expects a JWT (the response body, signed with the `jwks` keys) with `aud`, `sub`, `ws`, `active` and a short `exp`.
+
+- `active: false`, or a signed OpenID Connect back-channel logout at `POST /auth/colmena/backchannel-logout`, closes the sessions of that identity in that space, and the agent keys and connectors created in them. A logout without `ws` covers every space of that identity. A repeated `jti` does nothing.
+- An answer that does not match closes that session. Without an answer the session goes on until fifteen minutes have passed since the last check, and then closes. An agent key is refused with `503` instead of deleted, and works again when Colmena answers.
+- Other identities of the same account, direct sign-ins (email or Google) and their keys are not touched. Documents are kept: same author, same company, same audience. Link cards for that person answer `401` until they enter from Colmena again.
+
+**Which company a document belongs to.** A document created in a session born in a listed company, or with an agent key created there, belongs to it (`artifact_spaces`); a later version does not move it. Everything else, including all documents from before this feature, is personal. So is any document on the **Personal** shelf, which is also the default when a publisher sends no `space`.
+
+**Link cards.** `GET /api/colmena/preview?url=`, `GET /api/colmena/preview/page?url=` and `POST /api/colmena/access-request` accept only a preview token signed by Colmena (`uso: "vista"`), never a session or an agent token. Permission is checked on every request, nothing is cacheable and no visit is recorded.
+
+| Answer | When |
+| --- | --- |
+| `200` | The person can read it: title, description, version, open comments and date, plus `page: true` when there is a first page |
+| `401 {"reconnect": true}` | The identity is not linked to an account, or has not entered from that space |
+| `403 {"owner": {"name", "subject"}}` | It belongs to that company and the person cannot read it. Nothing else about the document is said |
+| `404` | It does not exist, is a draft, belongs to another company, is personal to someone else, or the space is not listed. The answer is the same in every case |
+
+The page is the static thumbnail with its styles inside, no scripts, no links and no network, up to 1.5 MB. An access request appears to the owner in **Comentarios → Para ti** until the person can read the document: ten a day per person, thirty a day per owner, and one per document and person every 24 hours. If the signing keys cannot be reached the answer is `503`.
+
+**Going back.** The feature only adds tables. To return to an earlier version, stop the portal and the worker, back up, and run `portal/migraciones/1306_vuelta.sql`. It closes the sessions and keys born in Colmena and forgets which company each document belonged to; documents, permissions and shelves stay as they were.
 
 **Channel notices.** Each person can send notices about one space of their own library to one Colmena channel, from **Ajustes → Agentes**. A new published version and a comment by someone else send the title and the link. The title is sent for private artifacts too; drafts, private notes and the text of comments are never sent.
 

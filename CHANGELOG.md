@@ -12,6 +12,9 @@
 - Optional sign-in with Colmena (OpenID Connect with PKCE). Accounts are linked only after the person confirms, by issuer and subject, never by email; the link can be removed in Ajustes → Agentes.
 - Link cards for Colmena channels, only for people who can read the artifact.
 - Notices to a Colmena channel when you publish a version or someone comments, for one space of your library, without the comment text.
+- Several companies: people from the spaces in `BOTTIFACT_COLMENA_SPACES` can create their own account, each document belongs to the company it was published from, and nothing about it is shown to another one.
+- Leaving a company closes its sessions and keys at once (back-channel logout) or within five minutes of use (membership check). Sessions from Colmena last twelve hours.
+- Link cards gain a static first page, and people without permission can ask the owner for access.
 - Off unless `BOTTIFACT_COLMENA_ISSUER` and `BOTTIFACT_COLMENA_CLIENT` are both set.
 
 ## Unreleased — Starting styles, Producto by default
