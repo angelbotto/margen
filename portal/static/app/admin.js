@@ -7,6 +7,9 @@ const KEY_ABOUT = {
   review: "Puede leer, comentar, responder, resolver comentarios y ver tus avisos. Lo que escriba sale con tu nombre: guárdala solo en un equipo que uses tú. No puede publicar, cambiar quién ve, borrar ni crear llaves.",
   manage: "Puede lo mismo que la de comentar. Además ve quién leyó cada artefacto y con quién lo compartes, con sus correos, y puede dejarlo privado o invitar personas a ver o comentar. No puede abrirlo a cualquiera, agregar dominios ni editores, publicar, borrar ni crear llaves. Cada cambio queda registrado. Guárdala solo en un equipo que uses tú.",
 };
+// ?llave=manage&nombre=…: otra aplicación abre esta página con el permiso que necesita ya elegido. Se lee al cargar, antes de que
+// el menú reescriba la dirección. Solo llena el formulario: la llave la crea la persona.
+const ASKED = new URLSearchParams(location.search), askedAccess = Object.hasOwn(KEY_ACCESS, ASKED.get("llave") ?? "") ? ASKED.get("llave") : null;
 // Una llave para otra aplicación tuya: hace solo lo que dice su permiso, y vence.
 function limitedKeyForm(ui, done) {
   const form = make("div", undefined, "connection-form limited-key"), row = make("div", undefined, "connection-form-row");
@@ -14,9 +17,11 @@ function limitedKeyForm(ui, done) {
   const can = make("select"), about = make("p", undefined, "install-help");
   can.setAttribute("aria-label", "Qué puede hacer");
   for (const [value, title] of Object.entries(KEY_ACCESS)) { const option = make("option", title); option.value = value; can.append(option); }
+  if (askedAccess) can.value = askedAccess;
   const explain = () => { about.textContent = KEY_ABOUT[can.value]; };
   can.addEventListener("change", explain); explain();
   name.id = "limited-key-name"; nameLabel.htmlFor = name.id; name.placeholder = "Ej. Herdr · Mac mini"; name.maxLength = 80; name.autocomplete = "off";
+  if (askedAccess) name.value = (ASKED.get("nombre") ?? "").slice(0, 80);
   days.setAttribute("aria-label", "Cuánto dura");
   for (const [value, title] of [[30, "30 días"], [90, "90 días"], [365, "1 año"]]) { const option = make("option", title); option.value = value; days.append(option); }
   days.value = "90"; create.prepend(ui.icon("key")); row.append(name, can, days, create);

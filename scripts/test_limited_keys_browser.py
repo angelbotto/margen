@@ -52,4 +52,16 @@ class LimitedKeysBrowserTests(unittest.TestCase):
         self.assertEqual(self.errors, [])
 
 
+    def test_link_opens_with_the_access_already_chosen(self):
+        for query, access, name in [('&llave=manage&nombre=Herdr%20%C2%B7%20MacBook', 'manage', 'Herdr · MacBook'), ('&llave=todo&nombre=X', 'read', ''), ('&llave=constructor', 'read', ''), ('', 'read', '')]:
+            with self.subTest(query=query):
+                page = harness.BrowserTests.page(self, self.fixture.owner); page.goto(ORIGIN + '/?view=settings&section=agentes' + query)
+                form = page.locator('.limited-key'); form.wait_for()
+                self.assertEqual(form.get_by_label('Qué puede hacer').input_value(), access); self.assertEqual(form.get_by_label('Llave para otra aplicación tuya').input_value(), name)
+                self.assertEqual('No puede abrirlo a cualquiera' in form.text_content(), access == 'manage')
+                self.assertEqual(self.fixture.owner.get('/api/tokens').json()['tokens'], [])
+                page.context.close()
+        self.assertEqual(self.errors, [])
+
+
 if __name__ == '__main__': unittest.main()
