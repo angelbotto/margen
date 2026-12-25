@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 import re
+import secrets
 import threading
 import time
 import unittest
@@ -27,12 +28,15 @@ SPACE_COOKIE = colmena.SPACE_COOKIE
 
 class Issuer:
     """Emisor OIDC mínimo: jwks, token y membresía. `codes` guarda qué token y qué reto PKCE corresponde a cada código;
-    `membership` cambia los reclamos con los que contesta si alguien sigue en su empresa."""
+    `membership` cambia los reclamos con los que contesta si alguien sigue en su empresa.
+    `passes` son los pases que entregó al entrar cada persona y `proofs`, las cabeceras con las que le preguntaron; con `gives` en
+    False es un Colmena anterior, que no los entrega."""
     def __init__(self):
         self.key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
         self.stranger = rsa.generate_private_key(public_exponent=65537, key_size=2048)
         self.codes, self.requests, self.down, self.kid = {}, [], False, 'k1'
         self.membership, self.asked, self.keys_asked = {}, [], 0
+        self.passes, self.proofs, self.gives = {}, [], True
         issuer = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -48,6 +52,8 @@ class Issuer:
                 if self.headers.get('user-agent', '').startswith('Python-urllib'): return self.answer(403, {})
                 if not issuer.down and self.path.startswith('/oidc/membership?'):
                     asked = {k: v[0] for k, v in parse_qs(urlsplit(self.path).query).items()}; issuer.asked.append(asked)
+                    proof = self.headers.get('authorization'); issuer.proofs.append(proof)
+                    if proof is not None and issuer.passes.get(proof.removeprefix('Bearer ')) != (asked['client_id'], asked['sub'], asked['ws']): return self.answer(401, {'error': 'invalid_token'})
                     data = (issuer.membership.get('raw') or issuer.sign(issuer.claims(**{'name': None, 'email': None, 'jti': 'j', 'aud': asked['client_id'], 'sub': asked['sub'], 'ws': asked['ws'], 'uso': 'membresia', 'active': True, **issuer.membership})))
                     return self.answer(200, data if isinstance(data, list) else {'token': data})
                 if issuer.down or self.path != '/oidc/jwks': return self.answer(503 if issuer.down else 404, {})
@@ -61,7 +67,12 @@ class Issuer:
                 token, challenge = issuer.codes.pop(form.get('code'), (None, None))
                 proof = base64.urlsafe_b64encode(hashlib.sha256(form.get('code_verifier', '').encode()).digest()).rstrip(b'=').decode()
                 if self.path != '/oidc/token' or not token or proof != challenge: return self.answer(400, {'error': 'invalid_grant'})
-                self.answer(200, {'id_token': token, 'access_token': 'no-sirve', 'token_type': 'Bearer', 'expires_in': 300})
+                body = {'id_token': token, 'access_token': 'no-sirve', 'token_type': 'Bearer', 'expires_in': 300}
+                if issuer.gives:
+                    said = jwt.decode(token, options={'verify_signature': False}) if token.count('.') == 2 else {}
+                    body['membership_token'] = issuer.gives if isinstance(issuer.gives, str) else 'pase-' + secrets.token_urlsafe(24)
+                    issuer.passes[body['membership_token']] = (said.get('aud'), said.get('sub'), said.get('ws'))
+                self.answer(200, body)
 
         self.server = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
         self.url = f'http://127.0.0.1:{self.server.server_port}/oidc'
@@ -91,6 +102,7 @@ class ColmenaCase(unittest.TestCase):
         env.start(); self.addCleanup(env.stop)
         colmena.signing_keys.cache_clear()
         self.issuer.down = False; self.issuer.requests.clear(); self.issuer.membership = {}; self.issuer.asked.clear(); colmena._tried.clear()
+        self.issuer.passes.clear(); self.issuer.proofs.clear(); self.issuer.gives = True
         self.setUpPortal(); self.addCleanup(self.tmp.cleanup)
         self.browser = TestClient(self.app, base_url=ORIGIN, headers={'Origin': ORIGIN})
 

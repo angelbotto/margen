@@ -16,6 +16,7 @@ import re
 import secrets
 import threading
 import time
+import urllib.error
 import urllib.parse
 import uuid
 from datetime import datetime, timezone
@@ -41,6 +42,7 @@ LINK_COOKIE = '__Host-bottifact-colmena'
 SPACE_COOKIE = '__Host-margen-colmena-espacio'
 SPACE = companies.SPACE
 LOGOUT = '/auth/colmena/backchannel-logout'
+BEARER = re.compile(r'[A-Za-z0-9._~+/=-]{1,1024}')
 LOGOUT_EVENT = 'http://schemas.openid.net/event/backchannel-logout'
 # Cada cuánto se le pregunta a Colmena si la persona sigue en la empresa, y cuánto se aguanta sin respuesta.
 RECHECK, GRACE, RETRY = 300, 900, 30
@@ -101,11 +103,15 @@ def verified_claims(token, preview=False):
 
 
 def membership(origin):
-    """Si la persona sigue en esa empresa: True o False; None si Colmena no contesta; 'invalid' si la respuesta no cuadra."""
+    """Si la persona sigue en esa empresa: True o False; None si Colmena no contesta; 'invalid' si la respuesta no cuadra
+    o si Colmena rechaza el pase con el que Margen se identifica, el que entregó cuando entró esa persona."""
     if not configured() or configured()[0] != origin['issuer']: return None
     issuer = configured()[0]
     query = urllib.parse.urlencode({'client_id': companies.client_of(origin['space']), 'sub': origin['subject'], 'ws': origin['space']})
-    try: answer = auth.remote(issuer + '/membership?' + query, timeout=5)
+    # Sin pase no va la cabecera: vacía, Colmena la rechaza.
+    proof = {'Authorization': 'Bearer ' + origin['membership_token']} if origin['membership_token'] else None
+    try: answer = auth.remote(issuer + '/membership?' + query, headers=proof, timeout=5)
+    except urllib.error.HTTPError as error: return 'invalid' if error.code == 401 else None
     except (OSError, http.client.HTTPException): return None
     try: claims = signed(json.loads(answer)['token'], 'ws')
     except jwt.PyJWKClientConnectionError: return None
@@ -196,19 +202,21 @@ def router(ctx):
         issuer, client = configured()[0], companies.client_of(extra['espacio'])
         try:
             if request.query_params.get('error'): raise ValueError('Cancelled')
-            token = auth.remote_json(issuer + '/token', dict(grant_type='authorization_code', code=request.query_params.get('code', ''),
-                                     redirect_uri=origin + '/auth/colmena/callback', client_id=client, code_verifier=extra['verifier']), form=True)['id_token']
-            claims = verified_claims(token)
+            answer = auth.remote_json(issuer + '/token', dict(grant_type='authorization_code', code=request.query_params.get('code', ''),
+                                     redirect_uri=origin + '/auth/colmena/callback', client_id=client, code_verifier=extra['verifier']), form=True)
+            claims = verified_claims(answer['id_token'])
             if not hmac.compare_digest(claims['nonce'], row['proof']) or claims['ws'] != extra['espacio']: raise ValueError('Unverified')
         except Exception:
             return failed(row['next'])
-        born = {'issuer': issuer, 'subject': claims['sub'], 'space': claims['ws']}
+        # Es una llave: se queda en el servidor. Un Colmena anterior no la entrega y se sigue preguntando sin ella.
+        proof = answer.get('membership_token')
+        born = {'issuer': issuer, 'subject': claims['sub'], 'space': claims['ws'], 'membership_token': proof if isinstance(proof, str) and BEARER.fullmatch(proof) else None}
         with store.db() as db:
             linked = db.execute('SELECT user_id FROM external_identities WHERE issuer=? AND subject=?', (issuer, claims['sub'])).fetchone()
             if linked: companies.seen(db, *born.values())
             else:
                 browser = secrets.token_urlsafe(32)
-                shown = {'issuer': issuer, 'subject': claims['sub'], 'espacio': claims['ws'],
+                shown = {'issuer': issuer, 'subject': claims['sub'], 'espacio': claims['ws'], 'membership_token': born['membership_token'],
                          'name': identity_text(claims.get('name'), '')[:80], 'email': identity_text(claims.get('email'), '')[:254]}
                 db.execute('INSERT INTO auth_challenges VALUES(?,?,?,?,?,?,0,?,?)', (digest(browser), 'colmena-link', '', '', digest(browser),
                            int(time.time()) + 600, row['next'], json.dumps(shown)))
@@ -247,7 +255,7 @@ def router(ctx):
             found = db.execute('SELECT user_id FROM external_identities WHERE issuer=? AND subject=?', (extra['issuer'], extra['subject'])).fetchone()
             if found and found['user_id'] != u['id']: raise HTTPException(409, 'Esa cuenta de Colmena ya está conectada a otra cuenta de Margen.')
             db.execute('INSERT OR IGNORE INTO external_identities VALUES(?,?,?,?)', (extra['issuer'], extra['subject'], u['id'], int(time.time())))
-            companies.seen(db, extra['issuer'], extra['subject'], extra['espacio'])
+            companies.seen(db, extra['issuer'], extra['subject'], extra['espacio'], extra.get('membership_token'))
             db.execute('DELETE FROM auth_challenges WHERE id=?', (row['id'],))
             db.execute('INSERT INTO audit(actor,action,artifact,at) VALUES(?,?,NULL,?)', (u['id'], 'link-identity', int(time.time())))
         response = remember(JSONResponse({'next': row['next']}), extra['espacio'])
@@ -269,10 +277,10 @@ def router(ctx):
             uid, now = uuid.uuid4().hex, int(time.time())
             db.execute('INSERT INTO users VALUES(?,NULL,?,1)', (uid, extra['name'] or 'Persona de Colmena'))
             db.execute('INSERT INTO external_identities VALUES(?,?,?,?)', (extra['issuer'], extra['subject'], uid, now))
-            companies.seen(db, extra['issuer'], extra['subject'], extra['espacio'])
+            companies.seen(db, extra['issuer'], extra['subject'], extra['espacio'], extra.get('membership_token'))
             db.execute('DELETE FROM auth_challenges WHERE id=?', (row['id'],))
             db.execute('INSERT INTO audit(actor,action,artifact,at) VALUES(?,?,NULL,?)', (uid, 'create-from-identity', now))
-        born = {'issuer': extra['issuer'], 'subject': extra['subject'], 'space': extra['espacio']}
+        born = {'issuer': extra['issuer'], 'subject': extra['subject'], 'space': extra['espacio'], 'membership_token': extra.get('membership_token')}
         response = remember(ctx.set_session(JSONResponse({'next': row['next']}), uid, born), extra['espacio'])
         response.delete_cookie(LINK_COOKIE, secure=True, httponly=True, samesite='lax', path='/')
         return response

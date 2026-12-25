@@ -514,6 +514,81 @@ class LeavingTests(CompanyCase):
         colmena._tried.clear(); self.issuer.membership = {'active': False}; self.assertEqual([use(), use()], [401, 401])
 
 
+class MembershipTokenTests(CompanyCase):
+    """Margen se identifica al preguntar quién sigue en la empresa, con el pase que Colmena entregó al entrar esa persona (BOT-1665)."""
+    def passes(self): return [r['membership_token'] for r in self.rows('colmena_sessions')]
+
+    def key(self, client):
+        made = client.post('/api/tokens', json={}).json()['token']
+        return lambda: TestClient(self.app, base_url=ORIGIN).get('/api/session', headers={'Authorization': 'Bearer ' + made}).status_code
+
+    def test_each_session_asks_with_its_own(self):
+        here, again, there = self.born('persona:7'), self.come(self.fresh()), self.born('persona:8', 'vecino')
+        given = list(self.issuer.passes); self.assertEqual(len(given), 3)
+        self.age(301)
+        for client in (here, again, there): self.assertTrue(self.who(client))
+        # Las dos de la misma persona siguen con el de su última entrada.
+        self.assertEqual(self.issuer.proofs, ['Bearer ' + given[n] for n in (1, 1, 2)])
+
+    def test_it_never_reaches_the_browser(self):
+        client = self.fresh(); said = []
+        def keep(response): said.append(response.text + repr(response.headers)); return response
+        keep(self.enter(client)); waiting = keep(client.get('/api/auth/colmena/pending')).json()
+        keep(client.post('/api/auth/colmena/create', json={'id': waiting['id']}))
+        for path in ('/api/session', '/api/me/identities', '/api/tokens'): keep(client.get(path))
+        keep(client.post('/api/tokens', json={})); keep(client.post('/api/creator/connectors', json={'agent': 'Claude', 'label': 'a', 'device': 'b'}))
+        given, = self.issuer.passes
+        self.assertEqual(self.passes(), [given] * 3); self.assertNotIn(given, ''.join(said))
+
+    def test_a_rejected_one_means_entering_again(self):
+        client = self.born(); self.issuer.passes.clear(); self.age(301)
+        self.assertIsNone(self.who(client))
+        # Se cierra la sesión; nadie dijo que la persona saliera de la empresa.
+        self.assertEqual([(r['subject'], r['space']) for r in self.rows('identity_spaces')], [('persona:7', 'taller')])
+        self.assertTrue(self.who(self.come(client)))
+
+    def test_a_key_works_again_when_its_person_enters(self):
+        client = self.born(); use = self.key(client)
+        self.come(self.fresh(), 'persona:7', 'vecino'); self.age(301); self.assertEqual(use(), 200)  # entrar a otra empresa no le cambia el suyo
+        self.issuer.passes.clear(); self.age(301); self.assertEqual([use(), use()], [503, 503])
+        self.come(self.fresh()); colmena._tried.clear(); self.assertEqual(use(), 200)
+
+    def test_connecting_again_also_renews_the_keys(self):
+        self.connect(self.owner); use = self.key(self.come(self.fresh()))
+        self.assertEqual(self.owner.delete('/api/me/identities/' + self.owner.get('/api/me/identities').json()['identities'][0]['id']).status_code, 200)
+        self.issuer.passes.clear(); self.connect(self.owner)
+        self.age(301); self.assertEqual(use(), 200); self.assertEqual(self.issuer.proofs, ['Bearer ' + p for p in self.issuer.passes])
+
+    def test_an_error_that_is_not_a_rejection_waits(self):
+        client = self.born(); self.issuer.down = True; self.age(301); self.assertTrue(self.who(client))
+        self.issuer.down = False; colmena._tried.clear(); self.assertTrue(self.who(client))
+
+    def test_without_one_it_asks_without_the_header(self):
+        for gives in (False, 'con espacio', 'con\nsalto', 'x' * 1025):
+            with self.subTest(gives):
+                self.issuer.gives = gives; self.issuer.proofs.clear()
+                client = self.born('persona:' + str(len(self.identities()) + 20)); self.age(301)
+                self.assertTrue(self.who(client)); self.assertEqual((self.issuer.proofs, set(self.passes())), ([None], {None}))
+
+    def test_an_older_colmena_does_not_erase_the_one_there_is(self):
+        client = self.born(); given, = self.issuer.passes
+        self.issuer.gives = False; self.come(self.fresh())
+        self.age(301); self.assertTrue(self.who(client)); self.assertEqual(self.issuer.proofs, ['Bearer ' + given])
+
+    def test_after_moving_to_another_app_people_enter_again(self):
+        client = self.born(); use = self.key(client)
+        with patch.dict(os.environ, {'BOTTIFACT_COLMENA_SPACES': 'taller=app-nueva,vecino'}):
+            self.age(301); self.assertIsNone(self.who(client)); self.assertEqual(use(), 503)
+            self.arrive(client, self.begin(client), aud='app-nueva'); colmena._tried.clear()
+            self.assertTrue(self.who(client)); self.assertEqual(use(), 200)
+
+    def test_a_connection_begun_before_the_update_still_ends(self):
+        client = self.fresh(); self.enter(client)
+        with self.store.db() as db: db.execute("UPDATE auth_challenges SET extra=json_remove(extra,'$.membership_token') WHERE kind='colmena-link'")
+        self.assertEqual(client.post('/api/auth/colmena/create', json={'id': client.get('/api/auth/colmena/pending').json()['id']}).status_code, 200)
+        self.assertTrue(self.who(client)); self.assertEqual(self.passes(), [None])
+
+
 class SharedThenLeftTests(CompanyCase):
     """Lo que le compartieron como `persona:<sub>` vale mientras siga en la empresa del documento, entre por donde entre."""
     def setUp(self):

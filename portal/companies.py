@@ -20,7 +20,8 @@ def migrate(db):
     db.executescript('''
     CREATE TABLE IF NOT EXISTS identity_spaces(issuer TEXT NOT NULL,subject TEXT NOT NULL,space TEXT NOT NULL,created INTEGER NOT NULL,PRIMARY KEY(issuer,subject,space));
     CREATE TABLE IF NOT EXISTS artifact_spaces(artifact TEXT PRIMARY KEY REFERENCES artifacts(id),issuer TEXT NOT NULL,space TEXT NOT NULL);
-    CREATE TABLE IF NOT EXISTS colmena_sessions(hash TEXT PRIMARY KEY,issuer TEXT NOT NULL,subject TEXT NOT NULL,space TEXT NOT NULL,checked INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS colmena_sessions(hash TEXT PRIMARY KEY,issuer TEXT NOT NULL,subject TEXT NOT NULL,space TEXT NOT NULL,checked INTEGER NOT NULL,
+      membership_token TEXT);
     CREATE TABLE IF NOT EXISTS colmena_logouts(jti TEXT PRIMARY KEY,expires INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS access_requests(id INTEGER PRIMARY KEY,artifact TEXT NOT NULL REFERENCES artifacts(id),user TEXT NOT NULL REFERENCES users(id),
       created INTEGER NOT NULL,seen INTEGER NOT NULL DEFAULT 0,UNIQUE(artifact,user));
@@ -64,8 +65,10 @@ def spaces_of(db, issuer, subject, client):
     return [r['space'] for r in rows if client_of(r['space']) == client]
 
 
-def seen(db, issuer, subject, space):
+def seen(db, issuer, subject, space, membership_token=None):
     db.execute('INSERT OR IGNORE INTO identity_spaces VALUES(?,?,?,?)', (issuer, subject, space, int(time.time())))
+    # Sus llaves de agente no pueden volver a entrar solas: siguen con el pase de la última entrada.
+    if membership_token: db.execute('UPDATE colmena_sessions SET membership_token=? WHERE issuer=? AND subject=? AND space=?', (membership_token, issuer, subject, space))
 
 
 def credential(request):
@@ -85,8 +88,8 @@ def tag(db, hashed, origin):
     # Las que ya no existen (salió, venció, se revocó) no dejan rastro.
     db.execute('''DELETE FROM colmena_sessions WHERE hash NOT IN (SELECT hash FROM sessions UNION ALL SELECT hash FROM tokens
       UNION ALL SELECT hash FROM limited_keys UNION ALL SELECT token_hash FROM creator_connectors WHERE revoked=0)''')
-    db.execute('INSERT INTO colmena_sessions VALUES(?,?,?,?,?)',
-               (hashed, origin['issuer'], origin['subject'], origin['space'], origin.get('checked', int(time.time()))))
+    db.execute('INSERT INTO colmena_sessions VALUES(?,?,?,?,?,?)',
+               (hashed, origin['issuer'], origin['subject'], origin['space'], origin.get('checked', int(time.time())), origin.get('membership_token')))
 
 
 def close(db, hashes):

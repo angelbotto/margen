@@ -14,7 +14,7 @@
 - Notices to a Colmena channel when you publish a version or someone comments, for one space of your library, without the comment text.
 - Several companies: people from the spaces in `BOTTIFACT_COLMENA_SPACES` can create their own account, each document belongs to the company it was published from, and nothing about it is shown to another one.
 - Each company can use its own Colmena app (`BOTTIFACT_COLMENA_SPACES=one,two=two-client-id`): what Colmena signs for one company's app is not accepted for another.
-- Leaving a company closes its sessions and keys at once (back-channel logout) or within five minutes of use (membership check). Sessions from Colmena last twelve hours.
+- Leaving a company closes its sessions and keys at once (back-channel logout) or within five minutes of use (membership check, with the credential Colmena gives on each sign-in). Sessions from Colmena last twelve hours.
 - Link cards gain a static first page, and people without permission can ask the owner for access.
 - Off unless `BOTTIFACT_COLMENA_ISSUER` and `BOTTIFACT_COLMENA_CLIENT` are both set.
 
