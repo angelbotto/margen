@@ -155,6 +155,7 @@ body.portal-app {
 .notice .ic{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;flex:none;background:var(--ui-surface-2);color:var(--ui-ink-2)}
 .notice.unread .ic{background:var(--ui-accent-soft);color:var(--ui-accent)}
 .notice .bd{flex:1;min-width:0;overflow-wrap:anywhere}
+.notice small{display:block;color:var(--ui-ink-3);font-size:var(--t-sm)}
 .notice time{color:var(--ui-ink-3);font-size:var(--t-sm);white-space:nowrap}
 .notices-empty{padding:16px;color:var(--ui-ink-3)}
 .notices-digest{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0}

@@ -220,7 +220,7 @@ class AccountTests(HookCase):
         for ip in ('127.0.0.1', '10.0.0.5', '192.168.1.9', '172.16.0.1', '169.254.169.254', '100.100.1.1', '0.0.0.0', '224.0.0.1', '::1', 'fd00::1', 'fe80::1', '::ffff:10.0.0.5', '2002:7f00:1::', '64:ff9b::a00:5'):
             with self.subTest(ip), patch('portal.channel_hooks.socket.getaddrinfo', return_value=PUBLIC + address(ip)), self.assertRaises(channel_hooks.NotPublic):
                 channel_hooks.public_addresses('colmena.example')
-        for problem in ({'return_value': address('10.0.0.5')}, {'side_effect': socket.gaierror}):
+        for problem in ({'return_value': address('10.0.0.5')}, {'side_effect': socket.gaierror}, {'side_effect': UnicodeError}):  # el último: https://a..b
             with patch('portal.channel_hooks.socket.getaddrinfo', **problem): self.assertEqual(self.owner.post('/api/me/channel-hooks', json={'space': 'Personal', 'url': URL}).status_code, 422)
         self.assertEqual(self.owner.get('/api/me/channel-hooks').json()['hooks'], [])
 

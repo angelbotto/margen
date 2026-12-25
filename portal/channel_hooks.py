@@ -51,7 +51,8 @@ class NotPublic(Exception):
 
 def public_addresses(host):
     """Direcciones del servidor; ninguna puede ser de una red interna, ni siquiera escrita dentro de una IPv6."""
-    found = list(dict.fromkeys(info[4][0] for info in socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)))
+    try: found = list(dict.fromkeys(info[4][0] for info in socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)))
+    except UnicodeError: raise OSError('Invalid host name') from None  # a..b no llega a buscarse
     for value in found:
         ip = ipaddress.ip_address(value.split('%')[0])
         inner = [ip]

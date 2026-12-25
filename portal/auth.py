@@ -19,6 +19,7 @@ from starlette.concurrency import run_in_threadpool
 
 AUTH_COOKIE = '__Host-bottifact-auth'
 COLMENA_LINK = '/auth/colmena/link'
+COLMENA_DONE = '/auth/colmena/done'
 
 
 def target(value):
@@ -31,8 +32,8 @@ def target(value):
         return "/"
     if parts.scheme or parts.netloc:
         return "/"
-    if parts.path == COLMENA_LINK:
-        return COLMENA_LINK
+    if parts.path in (COLMENA_LINK, COLMENA_DONE):
+        return parts.path
     if not re.fullmatch(r"/(?:a/[a-f0-9]{32})?", parts.path):
         return "/"
     fields = urllib.parse.parse_qs(parts.query)
@@ -46,14 +47,18 @@ def target(value):
     return parts.path + ("?" + urllib.parse.urlencode(query) if query else "")
 
 
-def remote_json(url, data=None, headers=None, form=False):
+def remote(url, data=None, headers=None, form=False, timeout=15):
     body = None if data is None else urllib.parse.urlencode(data).encode() if form else json.dumps(data).encode()
     req = urllib.request.Request(url, data=body, headers={'Content-Type': 'application/x-www-form-urlencoded' if form else 'application/json', 'User-Agent': 'Margen/1.0', **(headers or {})})
     # No reenviar credenciales a redirecciones de un proveedor.
     class NoRedirect(urllib.request.HTTPRedirectHandler):
         def redirect_request(self, *args, **kwargs): return None
-    with urllib.request.build_opener(NoRedirect).open(req, timeout=15) as response:
-        return json.load(response)
+    with urllib.request.build_opener(NoRedirect).open(req, timeout=timeout) as response:
+        return response.read()
+
+
+def remote_json(url, data=None, headers=None, form=False):
+    return json.loads(remote(url, data, headers, form))
 
 
 def send_code(email, code):
@@ -104,8 +109,8 @@ def bind(response, value, cookie=AUTH_COOKIE):
     return response
 
 
-def enter(ctx, uid, destination):
-    response = ctx.set_session(RedirectResponse(destination, status_code=303), uid)
+def enter(ctx, uid, destination, origin=None):
+    response = ctx.set_session(RedirectResponse(destination, status_code=303), uid, origin)
     response.delete_cookie(AUTH_COOKIE, secure=True, httponly=True, samesite='lax', path='/')
     return response
 

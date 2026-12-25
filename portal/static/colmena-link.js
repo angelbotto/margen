@@ -67,6 +67,13 @@
           const result = await api("/api/auth/colmena/link", { id: pending.id, account: account.id });
           location.replace(target(result.next));
         });
+      // A new account has no email here, so nothing shared with that address applies to it.
+      $("#link-create").hidden = !pending.create;
+      $("#link-create").onclick = () =>
+        busy($("#link-create"), async () => {
+          const result = await api("/api/auth/colmena/create", { id: pending.id });
+          location.replace(target(result.next));
+        });
       $("#link-switch").onclick = () =>
         busy($("#link-switch"), async () => {
           await api("/api/logout", {});

@@ -127,7 +127,7 @@ async function noticeBadge() {
   if (!state.user?.verified) return;
   const data = await api("/api/notifications");
   $("#notification-count").textContent =
-    data.items.filter((n) => !n.seen).length || "";
+    [...data.items, ...data.requests].filter((n) => !n.seen).length || "";
 }
 // Comentarios → Para ti: menciones, respuestas, asignados y comentarios nuevos. El resumen por correo vive en Ajustes → Avisos.
 const NOTICE = {
@@ -143,7 +143,7 @@ async function renderNotifications() {
   if (state.view !== "notifications") return;
   root.className = "notices";
   root.replaceChildren();
-  const unread = data.items.filter((n) => !n.seen).length;
+  const unread = [...data.items, ...data.requests].filter((n) => !n.seen).length;
   $("#notification-count").textContent = unread || "";
   const read = h("button", { type: "button", class: "ui-btn", disabled: !unread }, icon("check"), "Marcar todo como leído");
   read.addEventListener("click", safe(async () => {
@@ -152,6 +152,18 @@ async function renderNotifications() {
   }));
   root.append(h("div", { class: "notices-bar" }, h("span", { class: "ui-muted" }, unread ? (unread === 1 ? "1 aviso sin leer" : unread + " avisos sin leer") : "Estás al día."), read));
   const list = h("div", { class: "ui-card notices-list" });
+  // Pedidos de acceso desde Colmena: se van solos cuando la persona ya puede leerlo.
+  for (const r of data.requests) {
+    const link = h("a", { class: "notice" + (r.seen ? "" : " unread"), href: "/a/" + r.artifact },
+      r.seen ? null : h("span", { class: "dot", "aria-hidden": "true" }),
+      h("span", { class: "ic" }, icon("team")),
+      h("span", { class: "bd" }, h("span", null, r.name + " pide acceso a ", h("b", null, r.title)), h("small", null, "Para dárselo, escribe " + r.person + " en Compartir.")),
+      h("time", { datetime: new Date(r.created).toISOString() }, when(r.created / 1000)));
+    link.addEventListener("click", () => {
+      fetch("/api/notifications/read", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ request: r.id }), keepalive: true }).catch(() => {});
+    });
+    list.append(link);
+  }
   for (const n of data.items) {
     const [ic, verb] = NOTICE[n.kind] || ["bell", "Novedad en"];
     const link = h("a", { class: "notice" + (n.seen ? "" : " unread"), href: "/a/" + n.artifact + "?thread=" + encodeURIComponent(n.thread) },
@@ -170,7 +182,7 @@ async function renderNotifications() {
     });
     list.append(link);
   }
-  if (!data.items.length) list.append(h("p", { class: "notices-empty" }, "No tienes avisos pendientes."));
+  if (!data.items.length && !data.requests.length) list.append(h("p", { class: "notices-empty" }, "No tienes avisos pendientes."));
   root.append(list, h("p", { class: "notices-digest ui-fine" }, icon("mail"), "Resumen por correo: ", h("b", null, data.frequency === "daily" ? "una vez al día" : "apagado"), ". ",
     h("a", { href: "/?view=settings&section=avisos", "data-settings": "avisos" }, "Cambiar en Ajustes")));
 }

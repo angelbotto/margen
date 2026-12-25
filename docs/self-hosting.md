@@ -98,23 +98,39 @@ Colmena is a team chat that can act as an OpenID Connect provider. Connecting it
 ```dotenv
 BOTTIFACT_COLMENA_ISSUER=https://colmena.example.com/oidc
 BOTTIFACT_COLMENA_CLIENT=your-client-id
+BOTTIFACT_COLMENA_SPACES=one,two=client-id-of-two
 ```
 
-Both variables are required. Without them the routes answer `404` and no button or setting appears. There is no client secret: Margen is a public client with PKCE. The issuer must use HTTPS (plain HTTP is accepted only for loopback, for local tests) and must match the `iss` of the tokens exactly; use an issuer without a trailing slash. Register this redirect URI in Colmena:
+The first two variables are required. Without them the routes answer `404` and no button or setting appears. There is no client secret: Margen is a public client with PKCE. The issuer must use HTTPS (plain HTTP is accepted only for loopback, for local tests) and must match the `iss` of the tokens exactly; use an issuer without a trailing slash. A private Colmena app only serves the person who registered it. To open it to a whole company, an administrator of that company turns it on in Colmena, in **Ajustes → Tecnología → Apps**, and you add its space to `BOTTIFACT_COLMENA_SPACES`; each company is turned on and off separately. A company can also register the app itself (an administrator who did not register the shared one, because Colmena accepts one app per site from each person): write its space as `space=client-id`, and Margen uses that app for its sign-in, cards, membership checks and logout notices, and refuses what was signed for any other company's app. Spaces without `=` use `BOTTIFACT_COLMENA_CLIENT`. A badly written list (a repeated space, capital letters, an empty client) stops the server at startup. Register this redirect URI in Colmena:
 
 ```text
 https://artifacts.example.com/auth/colmena/callback
 ```
 
-The Margen server must reach `<issuer>/token` and `<issuer>/jwks`. Signing keys are RS256 and each needs a `kid`.
+And this back-channel logout URI:
 
-Entering with Colmena never creates an account and never matches people by email. The first time, each person signs in to Margen the usual way and presses **Conectar**, so keep Google or email codes enabled. See [portal operations](portal-operations.md#colmena) for how links, cards and notices behave.
+```text
+https://artifacts.example.com/auth/colmena/backchannel-logout
+```
+
+The Margen server must reach `<issuer>/token`, `<issuer>/jwks` and `<issuer>/membership`. Without the last one, sessions opened from Colmena close after fifteen minutes. Signing keys are RS256 and each needs a `kid`.
+
+`BOTTIFACT_COLMENA_SPACES` lists the Colmena spaces whose people can create their own account and see link cards; without it, none can. Entering never matches people by email: whoever already has an account signs in the usual way and presses **Conectar**, so keep Google or email codes enabled. See [portal operations](portal-operations.md#colmena) for how links, cards and notices behave.
 
 Apply environment changes by recreating containers (a plain restart does not reload `.env`):
 
 ```bash
 docker compose up -d --force-recreate app worker
 ```
+
+To move a company to another app, stop Margen first, because Colmena keeps only one app per site turned on in each company. Before that, register and install the new app, and agree on the moment with whoever registered the old one, the only person who can turn it off:
+
+1. Stop Margen: `docker compose stop app worker`.
+2. In Colmena, turn the old app off for that company and the new one on.
+3. Change `BOTTIFACT_COLMENA_SPACES`.
+4. Start it again with the command above.
+
+With Margen running, turning the old app off closes the company's sessions and deletes the agent keys and connectors created in them; turning it back on does not restore them. If instead the list names another app, or you remove `=client-id` or the whole entry, sessions close within five minutes of use and keys and connectors answer `503` until you put the variable back or, if the app it names is on in that company, their person enters from Colmena again. With a Colmena that does not give a `membership_token`, that mistake deletes them too when the app it names is off in that company. Do not remove anyone from the company while the change is under way: that notice could be lost, and documents shared with that person would stay open to their email or Google sign-in. After the change, sessions opened with the old app close within five minutes of use and its agent keys and connectors answer `503`, because Colmena gave their `membership_token` for the old app; both come back when the person enters from Colmena again (without a `membership_token` they go on while the person stays in the company). People press **Conectar** again to see link cards, and Margen answers `400` to late notices from the old app.
 
 ### Administrator aliases
 
@@ -153,6 +169,7 @@ Creating files remains local. Publishing requires explicit instruction or the us
 | `BOTTIFACT_GOOGLE_ENABLED`, `_ID`, `_SECRET` | Enable native Google OIDC and configure its client |
 | `BOTTIFACT_EMAIL_PROVIDER`, `_URL`, `_FROM`, `_KEY` | Email code/digest provider settings |
 | `BOTTIFACT_COLMENA_ISSUER`, `BOTTIFACT_COLMENA_CLIENT` | Optional Colmena sign-in, link cards and channel notices; both or neither |
+| `BOTTIFACT_COLMENA_SPACES` | Colmena spaces that can create accounts and see link cards, separated by commas, each with its own app if written as `space=client-id`; none by default |
 | `BOTTIFACT_DATA` | Container data path; keep `/data` with the supplied Compose file |
 | `BOTTIFACT_BACKUPS` | Container backup path; keep `/backups` |
 | `BOTTIFACT_RELEASES` | Bundled portable downloads; keep `/releases` |

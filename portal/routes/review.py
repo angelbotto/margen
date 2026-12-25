@@ -28,7 +28,7 @@ def router(ctx):
         if not (u and u['verified'] and p['comment']) or u.get('access'):return []  # una llave limitada no ve correos
         rows=db.execute("""SELECT * FROM users WHERE verified=1 AND id!=? AND (id=? OR lower(email) IN (SELECT lower(email) FROM grants WHERE artifact=?)
                            OR id IN (SELECT DISTINCT actor FROM events WHERE artifact=?))""",(u['id'],a['owner'],a['id'],a['id'])).fetchall()
-        people=[{'name':r['name'],'email':r['email']} for r in rows if permissions(db,a,dict(r))['review']]
+        people=[{'name':r['name'],'email':r['email']} for r in rows if r['email'] and permissions(db,a,dict(r))['review']]
         return sorted(people,key=lambda x:x['name'].lower())[:50]
 
     @router.post('/api/artifacts/{aid}/review')

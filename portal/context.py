@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from fastapi import HTTPException
 
 from portal import core, keys
+from portal.companies import SESSION
 from portal.core import COOKIE, digest
 
 
@@ -53,8 +54,8 @@ class Ctx:
         if browser and u['agent']: raise HTTPException(403, 'Esta acción requiere tu sesión en el portal.')
         return u
 
-    def set_session(self, response, uid):
-        response.set_cookie(COOKIE, self.store.session(uid), max_age=86400 * 14, secure=True, httponly=True, samesite='lax', path='/')
+    def set_session(self, response, uid, origin=None):
+        response.set_cookie(COOKIE, self.store.session(uid, origin), max_age=SESSION if origin else 86400 * 14, secure=True, httponly=True, samesite='lax', path='/')
         return response
 
     def versioned(self, html):

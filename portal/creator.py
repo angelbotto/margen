@@ -7,6 +7,7 @@ import time
 import uuid
 from datetime import date
 from fastapi import APIRouter, HTTPException, Request
+from portal import companies
 from portal.workflows import context_for, prompt_bundle, compare, version_state
 
 STATES = {
@@ -507,6 +508,8 @@ def router(ctx):
 
     @router.post("/api/creator/connectors")
     async def connector_create(request: Request):
+        with store.db(read=True) as db:
+            born = companies.born(db, companies.credential(request))
         u = account(request, True)
         b = await payload(request)
         token = secrets.token_urlsafe(40)
@@ -526,6 +529,8 @@ def router(ctx):
                     hashlib.sha256(token.encode()).hexdigest(),
                 ),
             )
+            if born:
+                companies.tag(db, hashlib.sha256(token.encode()).hexdigest(), born)
         return {
             "id": key,
             "token": token,

@@ -192,7 +192,7 @@ const SETTINGS = {
     const out = h("button", { type: "button", class: "ui-btn" }, icon("logout"), "Salir");
     out.addEventListener("click", safe(async () => { await api("/api/logout", { method: "POST", body: "{}" }); location.assign("/login"); }));
     return [card("Cuenta",
-      h("div", { class: "srow" }, avatar(u.name, u.id, true), h("span", { class: "bd" }, h("b", null, u.name || u.email), h("small", null, u.email))),
+      h("div", { class: "srow" }, avatar(u.name, u.id, true), h("span", { class: "bd" }, h("b", null, u.name || u.email), h("small", null, u.email || "Entras con Colmena"))),
       row("Apariencia de Margen", "La biblioteca y los menús. Cada documento conserva su propio diseño.", appearance),
       row("Cerrar sesión", "En este navegador.", out))];
   },

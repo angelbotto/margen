@@ -20,7 +20,7 @@ def send_digest(email,text,key):
 
 def digests(store,origin,permissions,send=send_digest):
     now=int(time.time())
-    with store.db() as db:users=[dict(r) for r in db.execute("SELECT u.*,s.last_sent FROM users u JOIN notification_settings s ON s.user=u.id WHERE s.frequency='daily' AND u.verified=1 AND s.last_sent<?",(now-86400,))]
+    with store.db() as db:users=[dict(r) for r in db.execute("SELECT u.*,s.last_sent FROM users u JOIN notification_settings s ON s.user=u.id WHERE s.frequency='daily' AND u.verified=1 AND u.email IS NOT NULL AND s.last_sent<?",(now-86400,))]
     for user in users:
         with store.db() as db:
             batch=db.execute('SELECT * FROM delivery_batches WHERE user=? AND sent=0 ORDER BY created LIMIT 1',(user['id'],)).fetchone()

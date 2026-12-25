@@ -2,6 +2,7 @@
 import json
 import time
 from fastapi import APIRouter, HTTPException, Request
+from portal import companies
 from portal.channel_hooks import enqueue as enqueue_channel
 from portal.search import index_document
 from portal.domain_access import identity_bindings, IDENTITY_GRANTS_CTE
@@ -195,7 +196,8 @@ def router(ctx):
                 event=db.execute('SELECT version FROM events WHERE id=?',(row['event'],)).fetchone()
                 if version_state(db,event['version'])=='draft' and not permissions(db,a,u)['edit']:continue
                 items.append({k:row[k] for k in ['id','artifact','thread','kind','created','seen','title']})
-        return {'items':items,'frequency':setting['frequency'] if setting else 'off'}
+            requests=companies.requests_for(db,u)
+        return {'items':items,'requests':requests,'frequency':setting['frequency'] if setting else 'off'}
 
     @router.put('/api/notifications/settings')
     async def notification_settings(request:Request):
@@ -209,7 +211,10 @@ def router(ctx):
     async def read_notification(request:Request):
         u=account(request);body=await payload(request)
         with store.db() as db:
-            if body.get('all') is True:db.execute('UPDATE notifications SET seen=1 WHERE user=?',(u['id'],))
+            if body.get('all') is True:
+                db.execute('UPDATE notifications SET seen=1 WHERE user=?',(u['id'],))
+                db.execute('UPDATE access_requests SET seen=1 WHERE artifact IN (SELECT id FROM artifacts WHERE owner=?)',(u['id'],))
+            elif isinstance(body.get('request'),int):db.execute('UPDATE access_requests SET seen=1 WHERE id=? AND artifact IN (SELECT id FROM artifacts WHERE owner=?)',(body['request'],u['id']))
             elif isinstance(body.get('id'),int):db.execute('UPDATE notifications SET seen=1 WHERE user=? AND id=?',(u['id'],body['id']))
             else:raise HTTPException(422,'Aviso inválido.')
         return {'ok':True}
