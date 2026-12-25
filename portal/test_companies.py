@@ -13,7 +13,6 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-import jwt
 from fastapi.testclient import TestClient
 from portal import colmena, companies
 from portal.app import COOKIE, create_app
@@ -578,17 +577,27 @@ class OwnAppTests(CompanyCase):
                 self.assertIn('/login?error=colmena_session', self.arrive(client, self.begin(client, space=space), ws=space, aud=app).headers['location'])
                 self.assertEqual(self.call('preview', NOWHERE, ws=space, aud=app).status_code, 401)
                 self.assertEqual(self.logout(ws=space, aud=app).status_code, 400)
-        self.assertEqual(self.call('preview', NOWHERE, ws='vecino', aud=self.OWN).status_code, 401)  # la app sí; falta la cuenta
+        answer = self.call('preview', NOWHERE, ws='vecino', aud=self.OWN)
+        self.assertEqual((answer.status_code, answer.json()), (401, {'reconnect': True}))  # la app sí; falta la cuenta
         self.assertEqual(self.identities(), [])
         for app in ('otra', [CLIENT], None): self.assertEqual(self.logout(aud=app).status_code, 400)
 
     def test_a_deeply_nested_token_is_refused_without_an_error(self):
         part = lambda raw: base64.urlsafe_b64encode(raw).rstrip(b'=').decode()
-        head = part(json.dumps({'alg': 'RS256', 'kid': 'x'}).encode())
-        token = '.'.join([head, part(b'{"a":' + b'[' * 5800 + b']' * 5), 'eA'])
-        self.assertLess(len(token), 8192)
-        with patch('portal.colmena.jwt.decode', side_effect=RecursionError), self.assertRaises(jwt.InvalidTokenError): colmena.signed(token)
-        self.assertEqual(self.logout(token).status_code, 400)
+        head, deep = json.dumps({'alg': 'RS256', 'kid': 'x'}).encode(), b'{"a":' + b'[' * 5800 + b']' * 5
+        for token in ('.'.join([part(head), part(deep), 'eA']), '.'.join([part(deep), part(b'{}'), 'eA'])):
+            self.assertLess(len(token), 8192); self.assertEqual(self.logout(token).status_code, 400)
+        # El tope de profundidad depende de la versión de Python: aquí se fuerza en los dos lugares que leen sin firma.
+        for reader in ('decode', 'get_unverified_header'):
+            with self.subTest(reader), patch('portal.colmena.jwt.' + reader, side_effect=RecursionError):
+                self.assertEqual(self.logout().status_code, 400)
+
+    def test_cards_and_a_named_notice_work_with_the_own_app(self):
+        there = self.born('persona:8', 'vecino', aud=self.OWN)
+        doc = self.publish(there, 'Plan de vecino')
+        self.assertEqual(self.call('preview', ORIGIN + '/a/' + doc, sub='persona:8', ws='vecino', aud=self.OWN).status_code, 200)
+        self.assertEqual(self.logout(sub='persona:8', ws='vecino', aud=self.OWN).status_code, 200)
+        self.assertIsNone(self.who(there))
 
     def test_membership_is_asked_for_the_app_of_that_company(self):
         here, there = self.born('persona:7', aud=CLIENT), self.born('persona:7' + '0', 'vecino', aud=self.OWN)

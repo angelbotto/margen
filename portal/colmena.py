@@ -77,11 +77,11 @@ def signed(token, *needed):
     """Reclamos de un token firmado por Colmena para esta aplicación sobre una persona. Quien llama revisa para qué sirve.
     Cada empresa registra su propia app: un token sólo vale para la empresa que nombra si es para la app de esa empresa."""
     issuer = configured()[0]
-    if not token or len(token) > 8192 or jwt.get_unverified_header(token).get('alg') != 'RS256':
-        raise jwt.InvalidTokenError('Unsupported token')
+    if not token or len(token) > 8192: raise jwt.InvalidTokenError('Unsupported token')
     # Lo que dice sin comprobar sólo escoge qué app exigir; la firma cubre los dos datos.
-    try: said = jwt.decode(token, options={'verify_signature': False})
+    try: head, said = jwt.get_unverified_header(token), jwt.decode(token, options={'verify_signature': False})
     except RecursionError: raise jwt.InvalidTokenError('Nested token') from None
+    if head.get('alg') != 'RS256': raise jwt.InvalidTokenError('Unsupported token')
     space, client = said.get('ws'), said.get('aud')
     if space is not None: client = companies.client_of(space) if isinstance(space, str) else None
     elif not isinstance(client, str) or client not in companies.clients(): client = None
