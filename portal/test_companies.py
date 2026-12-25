@@ -551,7 +551,23 @@ class MembershipTokenTests(CompanyCase):
         client = self.born(); use = self.key(client)
         self.come(self.fresh(), 'persona:7', 'vecino'); self.age(301); self.assertEqual(use(), 200)  # entrar a otra empresa no le cambia el suyo
         self.issuer.passes.clear(); self.age(301); self.assertEqual([use(), use()], [503, 503])
-        self.come(self.fresh()); colmena._tried.clear(); self.assertEqual(use(), 200)
+        self.come(self.fresh()); self.assertEqual(use(), 200)
+
+    def test_entering_while_it_asks_keeps_the_session(self):
+        client = self.born(); use = self.key(client); ask, late = colmena.membership, []
+        def slow(origin):
+            answer = ask(origin)
+            if not late: late.append(answer); self.come(self.fresh())
+            return answer
+        for check in (lambda: bool(self.who(client)), lambda: use() == 200):
+            self.issuer.passes.clear(); late.clear(); self.age(301)
+            with patch('portal.colmena.membership', slow): self.assertTrue(check())
+            self.assertEqual(late, ['invalid'])
+
+    def test_a_list_with_the_wrong_app_does_not_delete_keys(self):
+        client = self.born(); use = self.key(client)
+        with patch.dict(os.environ, {'BOTTIFACT_COLMENA_SPACES': 'taller=equivocada,vecino'}): self.age(301); self.assertEqual(use(), 503)
+        colmena._tried.clear(); self.assertEqual(use(), 200)
 
     def test_connecting_again_also_renews_the_keys(self):
         self.connect(self.owner); use = self.key(self.come(self.fresh()))
@@ -579,7 +595,7 @@ class MembershipTokenTests(CompanyCase):
         client = self.born(); use = self.key(client)
         with patch.dict(os.environ, {'BOTTIFACT_COLMENA_SPACES': 'taller=app-nueva,vecino'}):
             self.age(301); self.assertIsNone(self.who(client)); self.assertEqual(use(), 503)
-            self.arrive(client, self.begin(client), aud='app-nueva'); colmena._tried.clear()
+            self.arrive(client, self.begin(client), aud='app-nueva')
             self.assertTrue(self.who(client)); self.assertEqual(use(), 200)
 
     def test_a_connection_begun_before_the_update_still_ends(self):

@@ -134,11 +134,17 @@ def still_member(store, hashed):
     with _checking[int(hashed[:8], 16) % len(_checking)]:
         origin, now = current(), int(time.time())
         if not origin or now - origin['checked'] < RECHECK: return True
-        overdue, recent = now - origin['checked'] >= GRACE, _tried.get(hashed, 0) > now - RETRY
+        # Con un pase nuevo (su persona acaba de entrar) se pregunta ya, sin esperar el reintento.
+        last, used = _tried.get(hashed, (0, None))
+        overdue, recent = now - origin['checked'] >= GRACE, last > now - RETRY and used == origin['membership_token']
         if recent and not overdue: return True
         if len(_tried) > 10000: _tried.clear()
-        if not recent: _tried[hashed] = now
+        if not recent: _tried[hashed] = (now, origin['membership_token'])
         answer = None if recent else membership(origin)
+        if answer == 'invalid':
+            # Rechazó el pase de antes, pero su persona entró mientras se preguntaba: vale el nuevo.
+            fresh = current()
+            if fresh and fresh['membership_token'] != origin['membership_token']: origin, answer = fresh, membership(fresh)
         if answer is None and not overdue: return True
         with store.db() as db:
             if answer is True: db.execute('UPDATE colmena_sessions SET checked=? WHERE hash=?', (now, hashed))
