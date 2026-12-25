@@ -101,7 +101,7 @@ BOTTIFACT_COLMENA_CLIENT=your-client-id
 BOTTIFACT_COLMENA_SPACES=one,two=client-id-of-two
 ```
 
-The first two variables are required. Without them the routes answer `404` and no button or setting appears. There is no client secret: Margen is a public client with PKCE. The issuer must use HTTPS (plain HTTP is accepted only for loopback, for local tests) and must match the `iss` of the tokens exactly; use an issuer without a trailing slash. A private Colmena app only serves the person who registered it. To open it to a whole company, an administrator of that company turns it on in Colmena, in **Ajustes → Tecnología → Apps**, and you add its space to `BOTTIFACT_COLMENA_SPACES`; each company is turned on and off separately. A company can also register the app itself: write its space as `space=client-id`, and Margen uses that app for its sign-in, cards, membership checks and logout notices, and refuses what was signed for any other company's app. Spaces without `=` use `BOTTIFACT_COLMENA_CLIENT`. A badly written list (a repeated space, capital letters, an empty client) stops the server at startup. Register this redirect URI in Colmena:
+The first two variables are required. Without them the routes answer `404` and no button or setting appears. There is no client secret: Margen is a public client with PKCE. The issuer must use HTTPS (plain HTTP is accepted only for loopback, for local tests) and must match the `iss` of the tokens exactly; use an issuer without a trailing slash. A private Colmena app only serves the person who registered it. To open it to a whole company, an administrator of that company turns it on in Colmena, in **Ajustes → Tecnología → Apps**, and you add its space to `BOTTIFACT_COLMENA_SPACES`; each company is turned on and off separately. A company can also register the app itself (an administrator who did not register the shared one, because Colmena accepts one app per site from each person): write its space as `space=client-id`, and Margen uses that app for its sign-in, cards, membership checks and logout notices, and refuses what was signed for any other company's app. Spaces without `=` use `BOTTIFACT_COLMENA_CLIENT`. A badly written list (a repeated space, capital letters, an empty client) stops the server at startup. Register this redirect URI in Colmena:
 
 ```text
 https://artifacts.example.com/auth/colmena/callback
@@ -123,7 +123,7 @@ Apply environment changes by recreating containers (a plain restart does not rel
 docker compose up -d --force-recreate app worker
 ```
 
-To move a company to another app, stop Margen first, because Colmena keeps only one app per site turned on in each company:
+To move a company to another app, stop Margen first, because Colmena keeps only one app per site turned on in each company. Before that, register and install the new app, and agree on the moment with whoever registered the old one, the only person who can turn it off:
 
 1. Stop Margen: `docker compose stop app worker`.
 2. In Colmena, turn the old app off for that company and the new one on.
