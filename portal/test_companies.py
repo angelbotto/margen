@@ -1,4 +1,6 @@
 """Varias empresas de Colmena: primera cuenta, de quién es cada artefacto, qué se ve desde cada una y cómo se sale."""
+import base64
+import json
 import os
 import re
 import sqlite3
@@ -11,6 +13,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
+import jwt
 from fastapi.testclient import TestClient
 from portal import colmena, companies
 from portal.app import COOKIE, create_app
@@ -578,6 +581,14 @@ class OwnAppTests(CompanyCase):
         self.assertEqual(self.call('preview', NOWHERE, ws='vecino', aud=self.OWN).status_code, 401)  # la app sí; falta la cuenta
         self.assertEqual(self.identities(), [])
         for app in ('otra', [CLIENT], None): self.assertEqual(self.logout(aud=app).status_code, 400)
+
+    def test_a_deeply_nested_token_is_refused_without_an_error(self):
+        part = lambda raw: base64.urlsafe_b64encode(raw).rstrip(b'=').decode()
+        head = part(json.dumps({'alg': 'RS256', 'kid': 'x'}).encode())
+        token = '.'.join([head, part(b'{"a":' + b'[' * 5800 + b']' * 5), 'eA'])
+        self.assertLess(len(token), 8192)
+        with patch('portal.colmena.jwt.decode', side_effect=RecursionError), self.assertRaises(jwt.InvalidTokenError): colmena.signed(token)
+        self.assertEqual(self.logout(token).status_code, 400)
 
     def test_membership_is_asked_for_the_app_of_that_company(self):
         here, there = self.born('persona:7', aud=CLIENT), self.born('persona:7' + '0', 'vecino', aud=self.OWN)
