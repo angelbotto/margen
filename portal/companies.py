@@ -4,10 +4,12 @@ La empresa siempre es el par (emisor, espacio) de un token ya verificado, nunca 
 fila en `artifact_spaces` es Personal: en Colmena sólo se le muestra a su dueño.
 """
 import os
+import re
 import time
 
 from portal.core import COOKIE, digest, permissions
 
+SPACE, CLIENT = re.compile(r'[a-z0-9-]{1,63}'), re.compile(r'[A-Za-z0-9._-]{1,200}')
 SESSION = 12 * 3600
 DAY = 86400
 REQUESTS_BY_PERSON, REQUESTS_BY_OWNER = 10, 30
@@ -27,9 +29,39 @@ def migrate(db):
     db.execute('UPDATE users SET verified=1 WHERE verified=0 AND email IS NULL AND id IN (SELECT user_id FROM external_identities)')
 
 
+def listed():
+    """{espacio: app} de BOTTIFACT_COLMENA_SPACES («uno,dos=app-de-dos»). Quien no dice su app usa BOTTIFACT_COLMENA_CLIENT."""
+    out = {}
+    for entry in os.environ.get('BOTTIFACT_COLMENA_SPACES', '').split(','):
+        if not entry.strip(): continue
+        space, own, client = (part.strip() for part in entry.partition('='))
+        if not SPACE.fullmatch(space) or space in out or (own and not CLIENT.fullmatch(client)):
+            raise ValueError('BOTTIFACT_COLMENA_SPACES: cada empresa va una vez, como espacio o espacio=app')
+        out[space] = client or os.environ.get('BOTTIFACT_COLMENA_CLIENT', '')
+    return out
+
+
 def allowed():
     """Los espacios de Colmena que esta instalación atiende. Sin la variable, ninguno."""
-    return {s.strip() for s in os.environ.get('BOTTIFACT_COLMENA_SPACES', '').split(',') if s.strip()}
+    return set(listed())
+
+
+def client_of(space):
+    """La app de Colmena de esa empresa."""
+    return listed().get(space) or os.environ.get('BOTTIFACT_COLMENA_CLIENT', '')
+
+
+def clients():
+    return {os.environ.get('BOTTIFACT_COLMENA_CLIENT', ''), *listed().values()} - {''}
+
+
+def spaces_of(db, issuer, subject, client):
+    """Las empresas de esa persona que entran por esa app, también las que tienen una conexión a medias."""
+    rows = db.execute('''SELECT space FROM colmena_sessions WHERE issuer=:i AND subject=:s
+      UNION SELECT space FROM identity_spaces WHERE issuer=:i AND subject=:s
+      UNION SELECT json_extract(extra,'$.espacio') FROM auth_challenges WHERE kind='colmena-link'
+        AND json_extract(extra,'$.issuer')=:i AND json_extract(extra,'$.subject')=:s''', {'i': issuer, 's': subject}).fetchall()
+    return [r['space'] for r in rows if client_of(r['space']) == client]
 
 
 def seen(db, issuer, subject, space):
@@ -63,12 +95,10 @@ def close(db, hashes):
         db.execute('UPDATE creator_connectors SET revoked=1 WHERE token_hash=?', (hashed,))
 
 
-def revoke(db, issuer, subject, space=None):
-    """Alguien salió de una empresa (o de todas, sin `space`). Sus otras identidades y su entrada directa no se tocan."""
-    where, values = 'issuer=? AND subject=?', [issuer, subject]
-    pending = "kind='colmena-link' AND json_extract(extra,'$.issuer')=? AND json_extract(extra,'$.subject')=?"
-    if space is not None:
-        where += ' AND space=?'; pending += " AND json_extract(extra,'$.espacio')=?"; values.append(space)
+def revoke(db, issuer, subject, space):
+    """Alguien salió de una empresa. Sus otras identidades y su entrada directa no se tocan."""
+    where, values = 'issuer=? AND subject=? AND space=?', (issuer, subject, space)
+    pending = "kind='colmena-link' AND json_extract(extra,'$.issuer')=? AND json_extract(extra,'$.subject')=? AND json_extract(extra,'$.espacio')=?"
     close(db, [r['hash'] for r in db.execute(f'SELECT hash FROM colmena_sessions WHERE {where}', values).fetchall()])
     db.execute(f'DELETE FROM identity_spaces WHERE {where}', values)
     db.execute(f'DELETE FROM auth_challenges WHERE {pending}', values)

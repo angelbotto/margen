@@ -17,7 +17,7 @@ from portal.app import COOKIE, create_app
 from portal.core import Store, digest
 from portal.preview import Still, standalone
 from portal.test_app import HTML, ORIGIN
-from portal.test_colmena import LINK, ColmenaCase
+from portal.test_colmena import CLIENT, LINK, ColmenaCase
 
 DOWN = Path(__file__).parent / 'migraciones/1306_vuelta.sql'
 NEW = {'identity_spaces', 'artifact_spaces', 'colmena_sessions', 'colmena_logouts', 'access_requests'}
@@ -550,6 +550,57 @@ class SharedThenLeftTests(CompanyCase):
         mail = self.publish(self.beto, 'Plan por correo'); self.share(self.beto, mail, 'other@example.com')
         self.logout(sub='persona:7')
         self.assertEqual([self.reads(a) for a in (personal, mail, self.doc)], [[200, True, True], [200, True, True], [404, False, False]])
+
+
+class OwnAppTests(CompanyCase):
+    """Cada empresa registra su propia app en Colmena: lo que se firma para una no sirve para la otra."""
+    OWN = 'app-de-vecino'
+
+    def setUp(self):
+        super().setUp()
+        listed = patch.dict(os.environ, {'BOTTIFACT_COLMENA_SPACES': f'taller, vecino={self.OWN}'}); listed.start(); self.addCleanup(listed.stop)
+
+    def test_each_company_enters_with_its_own_app(self):
+        for space, app in (('taller', CLIENT), ('vecino', self.OWN), ('fuera-de-la-lista', CLIENT)):
+            with self.subTest(space):
+                client = self.fresh(); p = self.begin(client, space=space)
+                self.assertEqual(p['client_id'], app)
+                self.assertEqual(self.arrive(client, p, ws=space, aud=app).headers['location'], LINK)
+                self.assertEqual(self.issuer.requests[-1][1]['client_id'], app)
+
+    def test_a_token_for_the_app_of_another_company_is_refused(self):
+        for space, app in (('taller', self.OWN), ('vecino', CLIENT), ('fuera-de-la-lista', self.OWN), ('vecino', [self.OWN]), ('vecino', None)):
+            with self.subTest(space=space, app=app):
+                client = self.fresh()
+                self.assertIn('/login?error=colmena_session', self.arrive(client, self.begin(client, space=space), ws=space, aud=app).headers['location'])
+                self.assertEqual(self.call('preview', NOWHERE, ws=space, aud=app).status_code, 401)
+                self.assertEqual(self.logout(ws=space, aud=app).status_code, 400)
+        self.assertEqual(self.call('preview', NOWHERE, ws='vecino', aud=self.OWN).status_code, 401)  # la app sí; falta la cuenta
+        self.assertEqual(self.identities(), [])
+        for app in ('otra', [CLIENT], None): self.assertEqual(self.logout(aud=app).status_code, 400)
+
+    def test_membership_is_asked_for_the_app_of_that_company(self):
+        here, there = self.born('persona:7', aud=CLIENT), self.born('persona:7' + '0', 'vecino', aud=self.OWN)
+        self.age(301); self.issuer.asked.clear()
+        self.assertTrue(self.who(here)); self.assertTrue(self.who(there))
+        self.assertEqual([(a['ws'], a['client_id']) for a in self.issuer.asked], [('taller', CLIENT), ('vecino', self.OWN)])
+        self.age(301); self.issuer.membership = {'aud': CLIENT}
+        self.assertTrue(self.who(here)); self.assertIsNone(self.who(there))
+
+    def test_a_notice_without_company_closes_only_what_uses_that_app(self):
+        here = self.born('persona:7')
+        there = self.fresh(); self.arrive(there, self.begin(there, space='vecino'), ws='vecino', aud=self.OWN)
+        waiting = self.fresh(); self.enter(waiting, sub='persona:30')
+        self.assertEqual(self.logout(sub='persona:30', aud=self.OWN).status_code, 200)
+        self.assertEqual(waiting.get('/api/auth/colmena/pending').status_code, 200)
+        self.logout(sub='persona:30', aud=CLIENT); self.assertEqual(waiting.get('/api/auth/colmena/pending').status_code, 404)
+        self.logout(sub='persona:7', aud=self.OWN)
+        self.assertEqual([bool(self.who(c)) for c in (here, there)], [True, False])
+        self.assertEqual([r['space'] for r in self.rows('identity_spaces') if r['subject'] == 'persona:7'], ['taller'])
+
+    def test_a_badly_written_list_does_not_start(self):
+        for listed in ('vecino=', '=app', 'uno,uno=app', 'Uno', 'uno=a b', 'uno=a=b'):
+            with self.subTest(listed), patch.dict(os.environ, {'BOTTIFACT_COLMENA_SPACES': listed}), self.assertRaises(ValueError): companies.listed()
 
 
 class MigrationTests(unittest.TestCase):

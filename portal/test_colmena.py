@@ -48,7 +48,7 @@ class Issuer:
                 if self.headers.get('user-agent', '').startswith('Python-urllib'): return self.answer(403, {})
                 if not issuer.down and self.path.startswith('/oidc/membership?'):
                     asked = {k: v[0] for k, v in parse_qs(urlsplit(self.path).query).items()}; issuer.asked.append(asked)
-                    data = (issuer.membership.get('raw') or issuer.sign(issuer.claims(**{'name': None, 'email': None, 'jti': 'j', 'sub': asked['sub'], 'ws': asked['ws'], 'uso': 'membresia', 'active': True, **issuer.membership})))
+                    data = (issuer.membership.get('raw') or issuer.sign(issuer.claims(**{'name': None, 'email': None, 'jti': 'j', 'aud': asked['client_id'], 'sub': asked['sub'], 'ws': asked['ws'], 'uso': 'membresia', 'active': True, **issuer.membership})))
                     return self.answer(200, data if isinstance(data, list) else {'token': data})
                 if issuer.down or self.path != '/oidc/jwks': return self.answer(503 if issuer.down else 404, {})
                 issuer.keys_asked += 1

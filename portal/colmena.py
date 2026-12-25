@@ -39,7 +39,7 @@ log = logging.getLogger('margen.colmena')
 LINK_COOKIE = '__Host-bottifact-colmena'
 # La lee access.js para recordar el espacio en localStorage; no es una credencial.
 SPACE_COOKIE = '__Host-margen-colmena-espacio'
-SPACE = re.compile(r'[a-z0-9-]{1,63}')
+SPACE = companies.SPACE
 LOGOUT = '/auth/colmena/backchannel-logout'
 LOGOUT_EVENT = 'http://schemas.openid.net/event/backchannel-logout'
 # Cada cuánto se le pregunta a Colmena si la persona sigue en la empresa, y cuánto se aguanta sin respuesta.
@@ -74,10 +74,17 @@ def signing_keys(issuer):
 
 
 def signed(token, *needed):
-    """Reclamos de un token firmado por Colmena para esta aplicación sobre una persona. Quien llama revisa para qué sirve."""
-    issuer, client = configured()
+    """Reclamos de un token firmado por Colmena para esta aplicación sobre una persona. Quien llama revisa para qué sirve.
+    Cada empresa registra su propia app: un token sólo vale para la empresa que nombra si es para la app de esa empresa."""
+    issuer = configured()[0]
     if not token or len(token) > 8192 or jwt.get_unverified_header(token).get('alg') != 'RS256':
         raise jwt.InvalidTokenError('Unsupported token')
+    # Lo que dice sin comprobar sólo escoge qué app exigir; la firma cubre los dos datos.
+    said = jwt.decode(token, options={'verify_signature': False})
+    space, client = said.get('ws'), said.get('aud')
+    if space is not None: client = companies.client_of(space) if isinstance(space, str) else None
+    elif not isinstance(client, str) or client not in companies.clients(): client = None
+    if not client: raise jwt.InvalidAudienceError('Unknown app')
     claims = jwt.decode(token, signing_keys(issuer).get_signing_key_from_jwt(token).key, algorithms=['RS256'], audience=client, issuer=issuer,
                         leeway=15, options={'require': ['iss', 'aud', 'sub', 'iat', 'exp', *needed], 'strict_aud': True})
     if not PERSON.fullmatch(claims['sub']): raise jwt.InvalidTokenError('Not a person')
@@ -95,8 +102,8 @@ def verified_claims(token, preview=False):
 def membership(origin):
     """Si la persona sigue en esa empresa: True o False; None si Colmena no contesta; 'invalid' si la respuesta no cuadra."""
     if not configured() or configured()[0] != origin['issuer']: return None
-    issuer, client = configured()
-    query = urllib.parse.urlencode({'client_id': client, 'sub': origin['subject'], 'ws': origin['space']})
+    issuer = configured()[0]
+    query = urllib.parse.urlencode({'client_id': companies.client_of(origin['space']), 'sub': origin['subject'], 'ws': origin['space']})
     try: answer = auth.remote(issuer + '/membership?' + query, timeout=5)
     except (OSError, http.client.HTTPException): return None
     try: claims = signed(json.loads(answer)['token'], 'ws')
@@ -143,6 +150,7 @@ def router(ctx):
     if configured():
         parsed = urllib.parse.urlsplit(configured()[0])
         validate_origin(parsed.scheme + '://' + parsed.netloc)
+        companies.listed()  # una lista mal escrita no deja arrancar
     link_html, done_html = [ctx.versioned((ROOT / 'static' / name).read_text()) for name in ('colmena.html', 'colmena-done.html')]
 
     def failed(destination):
@@ -164,7 +172,7 @@ def router(ctx):
     def start(request: Request):
         space = request.query_params.get('espacio', '')
         if not SPACE.fullmatch(space): raise HTTPException(422, 'Falta el espacio de Colmena desde el que entras.')
-        issuer, client = configured()
+        issuer, client = configured()[0], companies.client_of(space)
         auth.limit(store, 'colmena:' + auth.client_ip(request), 30, 600)
         state, browser, nonce, verifier = [secrets.token_urlsafe(32) for _ in range(4)]
         proof = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b'=').decode()
@@ -183,8 +191,8 @@ def router(ctx):
             row = challenge(db, 'colmena', cid, request.cookies.get(auth.AUTH_COOKIE, ''))
             if row: db.execute('DELETE FROM auth_challenges WHERE id=?', (cid,))
         if not row: return failed('/')
-        issuer, client = configured()
         extra = json.loads(row['extra'])
+        issuer, client = configured()[0], companies.client_of(extra['espacio'])
         try:
             if request.query_params.get('error'): raise ValueError('Cancelled')
             token = auth.remote_json(issuer + '/token', dict(grant_type='authorization_code', code=request.query_params.get('code', ''),
@@ -270,7 +278,7 @@ def router(ctx):
 
     @router.post(LOGOUT)
     async def backchannel_logout(request: Request):
-        """OpenID Connect Back-Channel Logout: Colmena avisa que alguien salió de una empresa, o de todas si no dice cuál."""
+        """OpenID Connect Back-Channel Logout: Colmena avisa que alguien salió de una empresa, o de la app si no dice cuál."""
         form = urllib.parse.parse_qs((await request.body()).decode('ascii', 'replace'))
         return await run_in_threadpool(leave, form.get('logout_token', [''])[0], 'colmena-logout:' + auth.client_ip(request))
 
@@ -292,7 +300,9 @@ def router(ctx):
             db.execute('DELETE FROM colmena_logouts WHERE expires<?', (int(time.time()),))
             # Un aviso repetido se da por recibido y no cierra lo que la persona haya abierto después.
             if db.execute('INSERT OR IGNORE INTO colmena_logouts VALUES(?,?)', (digest(claims['iss'] + '\n' + claims['jti']), int(claims['exp']) + 60)).rowcount:
-                companies.revoke(db, claims['iss'], claims['sub'], claims.get('ws'))
+                # Sin empresa, el aviso vale para todas las que usan esa app, no para las que tienen otra.
+                for space in [claims['ws']] if 'ws' in claims else companies.spaces_of(db, claims['iss'], claims['sub'], claims['aud']):
+                    companies.revoke(db, claims['iss'], claims['sub'], space)
         return Response(status_code=200, headers=NO_STORE)
 
     def identity_id(row): return digest(row['issuer'] + '\n' + row['subject'])[:32]

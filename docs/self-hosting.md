@@ -98,10 +98,10 @@ Colmena is a team chat that can act as an OpenID Connect provider. Connecting it
 ```dotenv
 BOTTIFACT_COLMENA_ISSUER=https://colmena.example.com/oidc
 BOTTIFACT_COLMENA_CLIENT=your-client-id
-BOTTIFACT_COLMENA_SPACES=one,two
+BOTTIFACT_COLMENA_SPACES=one,two=client-id-of-two
 ```
 
-The first two variables are required. Without them the routes answer `404` and no button or setting appears. There is no client secret: Margen is a public client with PKCE. The issuer must use HTTPS (plain HTTP is accepted only for loopback, for local tests) and must match the `iss` of the tokens exactly; use an issuer without a trailing slash. A private Colmena app only serves the person who registered it. To open it to a whole company, an administrator of that company turns it on in Colmena, in **Ajustes → Tecnología → Apps**, and you add its space to `BOTTIFACT_COLMENA_SPACES`; each company is turned on and off separately. Register this redirect URI in Colmena:
+The first two variables are required. Without them the routes answer `404` and no button or setting appears. There is no client secret: Margen is a public client with PKCE. The issuer must use HTTPS (plain HTTP is accepted only for loopback, for local tests) and must match the `iss` of the tokens exactly; use an issuer without a trailing slash. A private Colmena app only serves the person who registered it. To open it to a whole company, an administrator of that company turns it on in Colmena, in **Ajustes → Tecnología → Apps**, and you add its space to `BOTTIFACT_COLMENA_SPACES`; each company is turned on and off separately. A company can also register the app itself: write its space as `space=client-id`, and Margen uses that app for its sign-in, cards, membership checks and notices, and refuses what was signed for any other company's app. Spaces without `=` use `BOTTIFACT_COLMENA_CLIENT`. A badly written list stops the server at startup. Register this redirect URI in Colmena:
 
 ```text
 https://artifacts.example.com/auth/colmena/callback
@@ -160,7 +160,7 @@ Creating files remains local. Publishing requires explicit instruction or the us
 | `BOTTIFACT_GOOGLE_ENABLED`, `_ID`, `_SECRET` | Enable native Google OIDC and configure its client |
 | `BOTTIFACT_EMAIL_PROVIDER`, `_URL`, `_FROM`, `_KEY` | Email code/digest provider settings |
 | `BOTTIFACT_COLMENA_ISSUER`, `BOTTIFACT_COLMENA_CLIENT` | Optional Colmena sign-in, link cards and channel notices; both or neither |
-| `BOTTIFACT_COLMENA_SPACES` | Colmena spaces that can create accounts and see link cards, separated by commas; none by default |
+| `BOTTIFACT_COLMENA_SPACES` | Colmena spaces that can create accounts and see link cards, separated by commas, each with its own app if written as `space=client-id`; none by default |
 | `BOTTIFACT_DATA` | Container data path; keep `/data` with the supplied Compose file |
 | `BOTTIFACT_BACKUPS` | Container backup path; keep `/backups` |
 | `BOTTIFACT_RELEASES` | Bundled portable downloads; keep `/releases` |
