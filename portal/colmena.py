@@ -57,6 +57,7 @@ NO_STORE = {'Cache-Control': 'no-store'}
 def migrate(db):
     db.execute('''CREATE TABLE IF NOT EXISTS external_identities(issuer TEXT NOT NULL,subject TEXT NOT NULL,
       user_id TEXT NOT NULL REFERENCES users(id),created INTEGER NOT NULL,PRIMARY KEY(issuer,subject))''')
+    db.execute('CREATE INDEX IF NOT EXISTS external_identity_user ON external_identities(user_id,issuer)')
 
 
 def configured():
@@ -125,11 +126,20 @@ _checking = [threading.Lock() for _ in range(64)]
 _tried = {}
 
 
+def expel(store, origin, before):
+    """Colmena contestó que ya no está. Si entró de nuevo mientras se preguntaba, esa respuesta es vieja: se descarta y se vuelve a preguntar después."""
+    with store.db() as db:
+        db.execute('BEGIN IMMEDIATE')
+        if companies.known(db, origin) == before: companies.revoke(db, origin['issuer'], origin['subject'], origin['space'])
+
+
 def still_member(store, hashed):
     """Antes de cada pedido con una credencial nacida de Colmena. Si la persona salió, la cierra y el pedido sigue sin sesión.
     False: es una llave y no se pudo comprobar; se rechaza sin borrarla, para que una caída de Colmena no desconecte agentes."""
     def current():
         with store.db(read=True) as db: return companies.born(db, hashed)
+    def known(origin):
+        with store.db(read=True) as db: return companies.known(db, origin)
     origin = current()
     if not origin or time.time() - origin['checked'] < RECHECK: return True
     with _checking[int(hashed[:8], 16) % len(_checking)]:
@@ -141,17 +151,20 @@ def still_member(store, hashed):
         if recent and not overdue: return True
         if len(_tried) > 10000: _tried.clear()
         if not recent: _tried[hashed] = (now, origin['membership_token'])
+        before = known(origin)
         answer = None if recent else membership(origin)
         if answer == 'invalid':
             # Rechazó el pase de antes, pero su persona entró mientras se preguntaba: vale el nuevo.
             fresh = current()
-            if fresh and fresh['membership_token'] != origin['membership_token']: origin, answer = fresh, membership(fresh)
+            if fresh and fresh['membership_token'] != origin['membership_token']: origin, before = fresh, known(fresh); answer = membership(fresh)
         if answer is None and not overdue: return True
+        if answer is False:
+            expel(store, origin, before); _tried.pop(hashed, None)
+            return True
         with store.db() as db:
             if answer is True:
                 db.execute('UPDATE colmena_sessions SET checked=? WHERE hash=?', (now, hashed))
                 companies.confirmed(db, origin, now)
-            elif answer is False: companies.revoke(db, origin['issuer'], origin['subject'], origin['space'])
             elif db.execute('SELECT 1 FROM sessions WHERE hash=?', (hashed,)).fetchone(): companies.close(db, [hashed])
             else:
                 if answer: db.execute('UPDATE colmena_sessions SET checked=0 WHERE hash=?', (hashed,))  # no cuadra: sin margen de espera
@@ -178,12 +191,14 @@ def refresh(store, user_id):
             if len(_tried) > 10000: _tried.clear()
             token = origin['membership_token']
             _tried[key] = (now, token)
+            with store.db(read=True) as db: before = companies.known(db, origin)
             answer = membership(origin)
             if answer == 'invalid':
                 # Sin margen de espera, salvo que haya entrado mientras se preguntaba: su pase nuevo ya la confirmó.
                 with store.db() as db: db.execute('UPDATE identity_checks SET checked=0 WHERE issuer=? AND subject=? AND space=? AND membership_token IS ? AND checked=?', (*key, token, origin['checked']))
-            elif answer is not None:
-                with store.db() as db: companies.confirmed(db, origin, now) if answer else companies.revoke(db, *key)
+            elif answer:
+                with store.db() as db: companies.confirmed(db, origin, now)
+            elif answer is False: expel(store, origin, before)
 
 
 def refresh_holder(store, hashed):

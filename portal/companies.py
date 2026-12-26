@@ -96,13 +96,20 @@ def confirmed(db, origin, now):
     db.execute('UPDATE identity_checks SET checked=MAX(checked,?) WHERE issuer=? AND subject=? AND space=?', (now, origin['issuer'], origin['subject'], origin['space']))
 
 
+def known(db, origin):
+    """Lo que se sabe de esa membresía. Cambia con cada ingreso y cada confirmación."""
+    row = db.execute('SELECT checked,membership_token FROM identity_checks WHERE issuer=? AND subject=? AND space=?', (origin['issuer'], origin['subject'], origin['space'])).fetchone()
+    return tuple(row) if row else None
+
+
 def due(db, user_id, issuer, before):
-    """Las membresías de esa cuenta sin confirmar desde `before` de las que depende algo que le compartieron como `persona:`."""
+    """Las membresías de esa cuenta sin confirmar desde `before` de las que depende algo que le compartieron como `persona:`.
+    CROSS JOIN fija el orden: primero las identidades de la cuenta, no todas las del emisor."""
     return [dict(r) for r in db.execute('''SELECT s.issuer,s.subject,s.space,COALESCE(c.checked,0) AS checked,c.membership_token
-      FROM external_identities e JOIN identity_spaces s ON s.issuer=e.issuer AND s.subject=e.subject
+      FROM external_identities e CROSS JOIN identity_spaces s ON s.issuer=e.issuer AND s.subject=e.subject
       LEFT JOIN identity_checks c ON c.issuer=s.issuer AND c.subject=s.subject AND c.space=s.space
       WHERE e.user_id=? AND e.issuer=? AND COALESCE(c.checked,0)<=? AND EXISTS(SELECT 1 FROM grants g JOIN artifact_spaces h ON h.artifact=g.artifact
-        WHERE g.email=s.subject AND h.issuer=s.issuer AND h.space=s.space)''', (user_id, issuer, before))]
+        JOIN artifacts d ON d.id=g.artifact WHERE g.email=s.subject AND h.issuer=s.issuer AND h.space=s.space AND NOT personal_shelf(d.space))''', (user_id, issuer, before))]
 
 
 def holder(db, hashed):
@@ -126,12 +133,18 @@ def born(db, hashed):
     return dict(row) if row else None
 
 
+def subject_in(db, origin):
+    return db.execute('SELECT 1 FROM identity_spaces WHERE issuer=? AND subject=? AND space=?', (origin['issuer'], origin['subject'], origin['space'])).fetchone()
+
+
 def tag(db, hashed, origin):
-    """Une una credencial nueva a la identidad de la que nace. False si esa identidad ya salió de la empresa: quien llama no la deja viva."""
+    """Une una credencial nueva a la identidad de la que nace. False si esa identidad ya salió de la empresa: quien llama no la deja viva.
+    Una llave depende de que siga abierta la sesión que la crea, que la salida cierra; una sesión, de la membresía."""
     # Las que ya no existen (salió, venció, se revocó) no dejan rastro.
     db.execute('''DELETE FROM colmena_sessions WHERE hash NOT IN (SELECT hash FROM sessions UNION ALL SELECT hash FROM tokens
       UNION ALL SELECT hash FROM limited_keys UNION ALL SELECT token_hash FROM creator_connectors WHERE revoked=0)''')
-    if not db.execute('SELECT 1 FROM identity_spaces WHERE issuer=? AND subject=? AND space=?', (origin['issuer'], origin['subject'], origin['space'])).fetchone(): return False
+    alive = born(db, origin['hash']) if 'hash' in origin else subject_in(db, origin)
+    if not alive: return False
     db.execute('INSERT INTO colmena_sessions VALUES(?,?,?,?,?,?)',
                (hashed, origin['issuer'], origin['subject'], origin['space'], origin.get('checked', int(time.time())), origin.get('membership_token')))
     return True

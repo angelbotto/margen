@@ -1,5 +1,7 @@
 """Quien sale de una empresa pierde lo compartido como `persona:`, aunque el aviso no llegue o llegue mientras entra (BOT-1761)."""
+import base64
 import os
+import threading
 import time
 import unittest
 from unittest.mock import patch
@@ -86,6 +88,53 @@ class MembershipOfADirectSessionTests(DirectCase):
                 self.age(301); client.get('/api/session'); self.assertEqual(self.reads(), GONE)
                 self.come(self.fresh())
 
+    def test_a_no_that_arrives_after_they_entered_again_does_not_close_the_new_entry(self):
+        for direct in (True, False):
+            here, ask, entered = self.come(self.fresh()), colmena.membership, []
+            def slow(origin):
+                self.issuer.membership = {'active': False}; answer = ask(origin); self.assertIs(answer, False)
+                self.issuer.membership = {}
+                if not entered: entered.append(self.come(self.fresh()))
+                return answer
+            with self.subTest(direct=direct), patch('portal.colmena.membership', slow):
+                self.age(301); (self.mail if direct else here).get('/api/session')
+                self.assertEqual(self.uid(entered[0]), self.uid(self.mail))
+                with self.store.db(read=True) as db: self.assertTrue(companies.subject_of(db, self.uid(self.mail), self.issuer.url, 'taller'))
+            self.assertEqual(self.reads(), SEES)
+        # Sin otro ingreso de por medio, la salida sí cuenta.
+        self.age(301); self.issuer.membership = {'active': False}; self.assertEqual([self.reads(), self.who(here)], [GONE, None])
+
+    def test_two_requests_at_once_ask_only_once(self):
+        ask, asked, waiting, release = colmena.membership, [], threading.Event(), threading.Event()
+        def slow(origin): asked.append(origin['subject']); waiting.set(); self.assertTrue(release.wait(10)); return ask(origin)
+        due, both = companies.due, threading.Barrier(2)
+        first = threading.local()
+        def together(*a):
+            found = due(*a)
+            if not getattr(first, 'done', False): first.done = True; both.wait(10)
+            return found
+        uid = self.uid(self.mail); self.age(301); errors = []
+        def one():
+            try: colmena.refresh(self.store, uid)
+            except Exception as error: errors.append(error)
+        # Sin el reintento de treinta segundos: lo que evita la segunda pregunta es volver a leer con el turno tomado.
+        with patch('portal.colmena.membership', slow), patch('portal.companies.due', together), patch('portal.colmena.RETRY', -1):
+            threads = [threading.Thread(target=one) for _ in range(2)]
+            for t in threads: t.start()
+            self.assertTrue(waiting.wait(10)); release.set()
+            for t in threads: t.join(10)
+        self.assertEqual((errors, asked), ([], ['persona:7'])); self.assertEqual(self.reads(), SEES)
+
+    def test_a_document_in_personal_is_not_a_reason_to_ask(self):
+        with self.store.db() as db: db.execute("UPDATE artifacts SET space='Personal' WHERE id=?", (self.doc,))
+        self.age(301); self.assertEqual(self.reads(), SEES); self.assertEqual(self.issuer.asked, [])
+
+    def test_only_their_own_identities_are_read(self):
+        with self.store.db(read=True) as db:
+            seen = []; db.set_trace_callback(seen.append); companies.due(db, 'x', self.issuer.url, 0); db.set_trace_callback(None)
+            plan = [r['detail'] for r in db.execute('EXPLAIN QUERY PLAN ' + seen[-1])]
+        self.assertIn('external_identity_user', plan[0])
+
     def test_one_that_was_never_checked_is_asked_first(self):
         """Así quedan las conexiones de antes de esta versión que no tienen ninguna sesión de Colmena."""
         with self.store.db() as db: db.execute('DELETE FROM identity_checks')
@@ -104,6 +153,45 @@ class MembershipOfADirectSessionTests(DirectCase):
 
 class SomeoneWhoIsNotThereTests(DirectCase):
     """Que un colega lleve rato sin abrir Margen no es haber salido de la empresa."""
+    def talk(self):
+        """`mail` comenta en el documento y Beto le responde."""
+        path = f'/api/artifacts/{self.doc}'
+        with self.store.db() as db: db.execute("UPDATE grants SET role='commenter' WHERE artifact=?", (self.doc,))
+        version = self.beto.get(path).json()['current_version']
+        self.assertEqual(self.mail.post(path + '/review', json=self.event(id='uno', version=version, thread='uno')).status_code, 200)
+        self.assertEqual(self.beto.post(path + '/review', json=self.event(id='dos', version=version, thread='uno', kind='reply', text='Listo')).status_code, 200)
+
+    def test_it_can_still_be_mentioned_until_it_leaves(self):
+        self.talk(); people = lambda: [p['email'] for p in self.beto.get(f'/api/artifacts/{self.doc}/review').json()['people']]
+        self.age(5000); self.assertIn('other@example.com', people())
+        self.logout(sub='persona:7', ws='taller'); self.assertNotIn('other@example.com', people())
+
+    def test_a_request_already_answered_does_not_come_back(self):
+        self.share(self.beto, self.doc); self.assertEqual(self.call('access-request', ORIGIN + '/a/' + self.doc).status_code, 200)
+        asked = lambda: [r['artifact'] for r in self.beto.get('/api/notifications').json()['requests']]
+        self.assertEqual(asked(), [self.doc]); self.share(self.beto, self.doc, 'persona:7'); self.assertEqual(asked(), [])
+        self.age(5000); self.come(self.fresh(), 'persona:8')
+        with self.store.db() as db: db.execute("UPDATE identity_checks SET checked=0 WHERE subject='persona:7'")
+        self.assertEqual(asked(), [])
+
+    def test_a_digest_that_may_have_been_sent_waits_for_colmena(self):
+        self.talk(); sent = []
+        with self.store.db() as db: db.execute("INSERT OR REPLACE INTO notification_settings(user,frequency,last_sent) VALUES(?,'daily',0)", (self.uid(self.mail),))
+        def lost(*a): sent.append(a); raise OSError('sin respuesta')
+        worker.digests(self.store, ORIGIN, permissions, lost); self.age(5000); self.issuer.down = True
+        worker.digests(self.store, ORIGIN, permissions, lambda *a: sent.append(a)); self.assertEqual(len(sent), 1)
+        self.issuer.down = False; colmena._tried.clear()
+        worker.digests(self.store, ORIGIN, permissions, lambda *a: sent.append(a))
+        self.assertEqual(len(sent), 2); self.assertEqual(sent[0], sent[1])  # el mismo lote con la misma llave: el proveedor no lo repite
+
+    def test_a_digest_waiting_is_dropped_when_they_left(self):
+        self.talk()
+        with self.store.db() as db: db.execute("INSERT OR REPLACE INTO notification_settings(user,frequency,last_sent) VALUES(?,'daily',0)", (self.uid(self.mail),))
+        def lost(*a): raise OSError('sin respuesta')
+        worker.digests(self.store, ORIGIN, permissions, lost); self.logout(sub='persona:7', ws='taller'); sent = []
+        worker.digests(self.store, ORIGIN, permissions, lambda *a: sent.append(a))
+        self.assertEqual((sent, [r['sent'] for r in self.rows('delivery_batches')]), ([], [-1]))
+
     def test_its_card_opens_without_asking(self):
         self.age(5000); self.assertEqual(self.call('preview', ORIGIN + '/a/' + self.doc).status_code, 200); self.assertEqual(self.issuer.asked, [])
 
@@ -177,6 +265,16 @@ class NoticeDuringEntryTests(DirectCase):
                 def slow(db, hashed, origin): companies.revoke(db, origin['issuer'], origin['subject'], origin['space']); return tag(db, hashed, origin)
                 with patch('portal.companies.tag', slow): self.assertEqual(here.post(path, json=body).status_code, 410)
                 self.assertEqual(count(), before)
+
+    def test_a_session_whose_connection_was_removed_still_makes_keys(self):
+        here = self.come(self.fresh())
+        row = next(i for i in here.get('/api/me/identities').json()['identities'] if i['person'] == '7')
+        self.assertEqual(here.delete('/api/me/identities/' + row['id']).status_code, 200)
+        made = [here.post(path, json=body) for path, body in (('/api/tokens', {}), ('/api/tokens', {'access': 'read'}), ('/api/creator/connectors', {'agent': 'Codex', 'label': 'x', 'device': 'y'}))]
+        self.assertEqual([r.status_code for r in made], [200, 200, 200])
+        # Nacieron en esa empresa: salir de ella las cierra igual.
+        key = TestClient(self.app, base_url=ORIGIN, headers={'Authorization': 'Bearer ' + made[0].json()['token']}); self.assertTrue(self.who(key))
+        self.logout(sub='persona:7', ws='taller'); self.assertEqual((key.get('/api/session').status_code, self.who(here)), (401, None))
 
     def test_leaving_another_company_or_before_starting_does_not_stop_it(self):
         self.come(self.fresh(), 'persona:7', 'vecino')
@@ -259,6 +357,20 @@ class PersonalShelfTests(DirectCase):
         # De vuelta en un estante de la empresa, vuelve a depender de ella.
         self.shelf(self.doc, 'Informes'); self.assertEqual(self.reads(), GONE)
         self.come(self.fresh()); self.assertEqual(self.reads(), SEES)
+
+    def test_a_revision_that_names_no_shelf_does_not_move_it_there(self):
+        self.logout(sub='persona:7', ws='taller'); self.assertEqual(self.reads(), GONE)
+        doc = lambda: next(r for r in self.rows('artifacts') if r['id'] == self.doc)
+        html = HTML.replace('informe-prueba', doc()['document_id']); version = doc()['current_version']
+        for path, body in ((f'/api/artifacts/{self.doc}/versions', {'title': 'Plan', 'html': html + '<!-- 2 -->', 'mode': 'published'}),
+                           ('/api/uploads', {'name': 'plan.html', 'data': base64.b64encode((html + '<!-- 3 -->').encode()).decode(), 'artifact': self.doc, 'mode': 'published'})):
+            with self.subTest(path):
+                response = self.beto.post(path, json={**body, 'expected_current': version}); self.assertEqual(response.status_code, 200, response.text)
+                self.assertNotEqual(doc()['current_version'], version); version = doc()['current_version']
+                self.assertEqual(doc()['space'], 'Informes'); self.assertEqual(self.reads(), GONE)
+        # Quien la envía sí puede moverlo.
+        moved = self.beto.post(f'/api/artifacts/{self.doc}/versions', json={'title': 'Plan', 'space': 'Ventas', 'html': html + '<!-- 4 -->', 'mode': 'published'})
+        self.assertEqual((moved.status_code, doc()['space']), (200, 'Ventas'))
 
     def test_both_places_use_the_same_definition(self):
         with self.store.db(read=True) as db:

@@ -1,7 +1,7 @@
 -- Deshace las empresas de Colmena (BOT-1306) antes de volver a una versión anterior del portal.
 -- Con el portal y el worker detenidos, y un respaldo hecho:
 --   sqlite3 /data/bottifact.sqlite3 < portal/migraciones/1306_vuelta.sql
--- No toca artefactos, permisos ni espacios. Se pierde de qué empresa era cada artefacto: al volver a subir quedan
+-- No toca artefactos ni espacios, ni los permisos de quien sigue en su empresa. Se pierde de qué empresa era cada artefacto: al volver a subir quedan
 -- como Personal, visibles en Colmena sólo para su dueño.
 BEGIN;
 -- La versión anterior no sabe cerrar estas credenciales cuando alguien sale de su empresa: se cierran aquí.
@@ -9,6 +9,10 @@ DELETE FROM sessions WHERE hash IN (SELECT hash FROM colmena_sessions);
 DELETE FROM tokens WHERE hash IN (SELECT hash FROM colmena_sessions);
 DELETE FROM limited_keys WHERE hash IN (SELECT hash FROM colmena_sessions);
 UPDATE creator_connectors SET revoked=1 WHERE token_hash IN (SELECT hash FROM colmena_sessions);
+-- Tampoco sabe que alguien salió: el permiso `persona:` de una identidad conectada que ya no está en la empresa del documento volvería a abrirlo.
+DELETE FROM grants WHERE EXISTS(SELECT 1 FROM artifact_spaces h JOIN artifacts d ON d.id=h.artifact JOIN external_identities e ON e.issuer=h.issuer
+  WHERE h.artifact=grants.artifact AND e.subject=grants.email AND lower(trim(d.space))<>'personal'
+    AND NOT EXISTS(SELECT 1 FROM identity_spaces s WHERE s.issuer=h.issuer AND s.subject=grants.email AND s.space=h.space));
 -- La versión anterior supone que toda cuenta verificada tiene correo.
 UPDATE users SET verified=0 WHERE email IS NULL AND verified=1;
 -- Con IF EXISTS porque llegaron después (BOT-1761).

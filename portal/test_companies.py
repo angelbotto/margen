@@ -781,13 +781,21 @@ class MigrationTests(unittest.TestCase):
             db.execute("INSERT INTO users VALUES('nueva',NULL,'Ana',1)"); db.execute("INSERT INTO users VALUES('visita',NULL,'V',0)")
             db.execute("INSERT INTO external_identities VALUES('https://colmena.test/oidc','persona:7','nueva',1)")
             companies.seen(db, *origin.values())
+            # «salio» está conectada, pero ya no es de la empresa; «nadie» todavía no se ha conectado.
+            db.execute("INSERT INTO users VALUES('salio',NULL,'Eva',1)"); db.execute("INSERT INTO external_identities VALUES('https://colmena.test/oidc','persona:9','salio',1)")
+            for aid, space in (('a', 'Informes'), ('b', ' Personal ')):
+                db.execute('INSERT INTO artifacts(id,owner,title,space,document_id,updated) VALUES(?,?,?,?,?,1)', (aid, direct, aid, space, aid))
+                db.execute('INSERT INTO artifact_spaces VALUES(?,?,?)', (aid, origin['issuer'], origin['space']))
+                for who in ('persona:7', 'persona:9', 'persona:10', 'eva@example.com'): db.execute("INSERT INTO grants(artifact,email,role) VALUES(?,?,'viewer')", (aid, who))
         store.session('nueva', origin); kept = store.session(direct)
         self.sql(DOWN.read_text())
+        grants = sqlite3.connect(self.file).execute('SELECT artifact,email FROM grants').fetchall()
+        self.assertEqual({(a, w) for a in 'ab' for w in ('persona:7', 'persona:9', 'persona:10', 'eva@example.com')} - set(grants), {('a', 'persona:9')})
         state = self.picture()[1]
         self.assertEqual(len(state['sessions']), 1); self.assertIn(digest(kept), state['sessions'][0])
         verified = lambda: {r[0]: r[1] for r in sqlite3.connect(self.file).execute('SELECT id,verified FROM users')}
-        self.assertEqual(verified(), {'nueva': 0, 'visita': 0, direct: 1})
-        Store(self.root); self.assertEqual(verified(), {'nueva': 1, 'visita': 0, direct: 1})
+        self.assertEqual(verified(), {'nueva': 0, 'salio': 0, 'visita': 0, direct: 1})
+        Store(self.root); self.assertEqual(verified(), {'nueva': 1, 'salio': 1, 'visita': 0, direct: 1})
 
 
 if __name__ == '__main__': unittest.main()
