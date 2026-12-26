@@ -781,16 +781,18 @@ class MigrationTests(unittest.TestCase):
             db.execute("INSERT INTO users VALUES('nueva',NULL,'Ana',1)"); db.execute("INSERT INTO users VALUES('visita',NULL,'V',0)")
             db.execute("INSERT INTO external_identities VALUES('https://colmena.test/oidc','persona:7','nueva',1)")
             companies.seen(db, *origin.values())
-            # «salio» está conectada, pero ya no es de la empresa; «nadie» todavía no se ha conectado.
+            # persona:9 salió de la empresa; persona:10 está conectada y todavía no ha entrado desde ella; persona:11 salió y volvió.
+            for who in ('persona:9', 'persona:11'): companies.leaves(db, origin['issuer'], who, 'taller')
+            companies.seen(db, origin['issuer'], 'persona:11', 'taller'); db.execute("INSERT INTO external_identities VALUES('https://colmena.test/oidc','persona:10','nueva',1)")
             db.execute("INSERT INTO users VALUES('salio',NULL,'Eva',1)"); db.execute("INSERT INTO external_identities VALUES('https://colmena.test/oidc','persona:9','salio',1)")
             for aid, space in (('a', 'Informes'), ('b', ' Personal ')):
                 db.execute('INSERT INTO artifacts(id,owner,title,space,document_id,updated) VALUES(?,?,?,?,?,1)', (aid, direct, aid, space, aid))
                 db.execute('INSERT INTO artifact_spaces VALUES(?,?,?)', (aid, origin['issuer'], origin['space']))
-                for who in ('persona:7', 'persona:9', 'persona:10', 'eva@example.com'): db.execute("INSERT INTO grants(artifact,email,role) VALUES(?,?,'viewer')", (aid, who))
+                for who in ('persona:7', 'persona:9', 'persona:10', 'persona:11', 'eva@example.com'): db.execute("INSERT INTO grants(artifact,email,role) VALUES(?,?,'viewer')", (aid, who))
         store.session('nueva', origin); kept = store.session(direct)
         self.sql(DOWN.read_text())
         grants = sqlite3.connect(self.file).execute('SELECT artifact,email FROM grants').fetchall()
-        self.assertEqual({(a, w) for a in 'ab' for w in ('persona:7', 'persona:9', 'persona:10', 'eva@example.com')} - set(grants), {('a', 'persona:9')})
+        self.assertEqual({(a, w) for a in 'ab' for w in ('persona:7', 'persona:9', 'persona:10', 'persona:11', 'eva@example.com')} - set(grants), {('a', 'persona:9')})
         state = self.picture()[1]
         self.assertEqual(len(state['sessions']), 1); self.assertIn(digest(kept), state['sessions'][0])
         verified = lambda: {r[0]: r[1] for r in sqlite3.connect(self.file).execute('SELECT id,verified FROM users')}

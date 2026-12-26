@@ -18,7 +18,7 @@
 - What a company shared with someone as `persona:` also ends when they leave if the notice never arrives, in every session: Margen confirms the membership every five minutes of use and waits fifteen without an answer. A notice that arrives during a sign-in wins over it.
 - Logout notices from Colmena no longer spend the general limit of ninety writes a minute.
 - Access requests name the identity the person has in the company of the document, never one from another company.
-- Documents on the Personal shelf no longer depend on the company they were published from. A revision sent without `space` keeps the shelf of the document instead of moving it to Personal.
+- Documents on the Personal shelf no longer depend on the company they were published from. A new version no longer moves a company document there: only its author does, by renaming it.
 - Link cards gain a static first page, and people without permission can ask the owner for access.
 - Off unless `BOTTIFACT_COLMENA_ISSUER` and `BOTTIFACT_COLMENA_CLIENT` are both set.
 

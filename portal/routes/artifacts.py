@@ -48,7 +48,7 @@ async def publish(ctx, request, aid=None, body=None):
     with store.db() as db:
         if aid:
             a = artifact_for(db,aid,u,'edit')
-            if 'space' not in body:space=a['space']  # sin decirlo, una revisión no cambia de estante: en Personal dejaría de depender de la empresa
+            space=companies.shelf_for(db,a,space) if 'space' in body else a['space']
             managed=db.execute('SELECT 1 FROM editor_sources e JOIN versions v ON v.id=e.version WHERE v.artifact=? LIMIT 1',(aid,)).fetchone() or db.execute('SELECT 1 FROM editor_drafts WHERE artifact=?',(aid,)).fetchone()
             if (managed or 'expected_current' in body) and body.get('expected_current')!=a['current_version']:
                 raise HTTPException(409,'Este documento tiene cambios del editor. Lee su fuente actual y envía expected_current con la versión base de tu propuesta.')

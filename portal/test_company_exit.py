@@ -368,9 +368,18 @@ class PersonalShelfTests(DirectCase):
                 response = self.beto.post(path, json={**body, 'expected_current': version}); self.assertEqual(response.status_code, 200, response.text)
                 self.assertNotEqual(doc()['current_version'], version); version = doc()['current_version']
                 self.assertEqual(doc()['space'], 'Informes'); self.assertEqual(self.reads(), GONE)
-        # Quien la envía sí puede moverlo.
+        # Un publicador ya instalado manda Personal sin que nadie lo elija; publicado de una vez o como borrador que se libera después.
+        send = lambda n, **more: self.beto.post(f'/api/artifacts/{self.doc}/versions', json={'title': 'Plan', 'html': html + f'<!-- {n} -->', **more})
+        self.assertEqual(send(5, space='Personal', mode='published').status_code, 200); self.assertEqual((doc()['space'], self.reads()), ('Informes', GONE))
+        draft = send(6, space='Personal', mode='draft').json()['version']
+        with self.store.db() as db: db.execute("UPDATE version_meta SET space='Personal' WHERE version=?", (draft,))  # un borrador de antes
+        self.assertEqual(self.beto.post(f'/api/artifacts/{self.doc}/release', json={'version': draft, 'expected_current': doc()['current_version']}).status_code, 200)
+        self.assertEqual((doc()['current_version'], doc()['space'], self.reads()), (draft, 'Informes', GONE))
+        # Quien la envía sí puede llevarlo a otro estante, y su dueño a Personal.
         moved = self.beto.post(f'/api/artifacts/{self.doc}/versions', json={'title': 'Plan', 'space': 'Ventas', 'html': html + '<!-- 4 -->', 'mode': 'published'})
         self.assertEqual((moved.status_code, doc()['space']), (200, 'Ventas'))
+        self.assertEqual(self.beto.patch(f'/api/artifacts/{self.doc}', json={'title': 'Plan', 'space': 'Personal'}).status_code, 200)
+        self.assertEqual((doc()['space'], self.reads()), ('Personal', SEES))
 
     def test_both_places_use_the_same_definition(self):
         with self.store.db(read=True) as db:

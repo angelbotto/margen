@@ -195,6 +195,12 @@ def home_of(db, artifact):
     return None if personal_shelf(artifact['space']) else db.execute('SELECT * FROM artifact_spaces WHERE artifact=?', (artifact['id'],)).fetchone()
 
 
+def shelf_for(db, artifact, wanted):
+    """El estante que le deja una versión nueva. Un documento de empresa sólo pasa a Personal cuando su dueño lo mueve («Nombre y espacio»):
+    un publicador anterior manda Personal sin que nadie lo elija, y ahí volvería a abrirse a quien ya salió."""
+    return artifact['space'] if personal_shelf(wanted) and home_of(db, artifact) else wanted
+
+
 def shown_in(db, artifact, user, issuer, space):
     """Si esa empresa puede saber que el artefacto existe. No dice si la persona puede leerlo."""
     home = home_of(db, artifact)

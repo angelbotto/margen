@@ -811,8 +811,8 @@ def router(ctx):
                     reject("El PDF ya conserva su original; no añadas adjuntos.")
                 # Originales PDF/PPTX junto al HTML; publish() los valida con formats.attachments.
                 attachments = body["attachments"]
-            forwarded = {"html": content, "title": title or fallback, "attachments": attachments}
-            for key in ("space", "expected_current", "source", "mode"):
+            forwarded = {"html": content, "title": title or fallback, "space": body.get("space", "Personal"), "attachments": attachments}
+            for key in ("expected_current", "source", "mode"):
                 if key in body:
                     forwarded[key] = body[key]
             return await publish(request, aid, forwarded)

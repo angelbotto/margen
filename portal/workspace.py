@@ -157,10 +157,10 @@ def router(ctx):
             source=json.loads(v['source'])
             if source.get('base_version') and source['base_version']!=a['current_version'] and vid!=a['current_version']:
                 raise HTTPException(409,'Esta propuesta parte de una versión anterior. Compara los cambios antes de preparar otra revisión.')
-            new=version_state(db,vid)=='draft'
+            space=companies.shelf_for(db,a,v['space']);new=version_state(db,vid)=='draft'
             db.execute("UPDATE version_meta SET state='published' WHERE version=?",(vid,))
-            db.execute('UPDATE artifacts SET current_version=?,title=?,space=?,updated=? WHERE id=?',(vid,v['title'],v['space'],int(time.time()),aid))
-            index_document(db,{'id':aid,'title':v['title'],'space':v['space'],'current_version':vid},(store.files/(v['sha']+'.html')).read_text())
+            db.execute('UPDATE artifacts SET current_version=?,title=?,space=?,updated=? WHERE id=?',(vid,v['title'],space,int(time.time()),aid))
+            index_document(db,{'id':aid,'title':v['title'],'space':space,'current_version':vid},(store.files/(v['sha']+'.html')).read_text())
             db.execute('INSERT INTO audit(actor,action,artifact,at) VALUES(?,?,?,?)',(u['id'],'release:'+vid,aid,int(time.time())))
             if new:enqueue_channel(db,aid,'version',vid)
             checkpoint=db.execute('SELECT revision FROM editor_checkpoints WHERE artifact=? AND version=?',(aid,vid)).fetchone()
