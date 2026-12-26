@@ -7,12 +7,20 @@ import os
 import re
 import time
 
+from fastapi import HTTPException
+
 from portal.core import COOKIE, digest, permissions
+from portal.domain_access import on_record, personal_shelf
 
 SPACE, CLIENT = re.compile(r'[a-z0-9-]{1,63}'), re.compile(r'[A-Za-z0-9._-]{1,200}')
 SESSION = 12 * 3600
 DAY = 86400
 REQUESTS_BY_PERSON, REQUESTS_BY_OWNER = 10, 30
+
+
+class Left(HTTPException):
+    """La persona salió de la empresa mientras entraba."""
+    def __init__(self): super().__init__(410, 'Tu acceso desde Colmena se cerró mientras entrabas. Vuelve a abrir Margen desde Colmena.')
 
 
 def migrate(db):
@@ -25,7 +33,14 @@ def migrate(db):
     CREATE TABLE IF NOT EXISTS colmena_logouts(jti TEXT PRIMARY KEY,expires INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS access_requests(id INTEGER PRIMARY KEY,artifact TEXT NOT NULL REFERENCES artifacts(id),user TEXT NOT NULL REFERENCES users(id),
       created INTEGER NOT NULL,seen INTEGER NOT NULL DEFAULT 0,UNIQUE(artifact,user));
+    CREATE TABLE IF NOT EXISTS identity_checks(issuer TEXT NOT NULL,subject TEXT NOT NULL,space TEXT NOT NULL,checked INTEGER NOT NULL,membership_token TEXT,
+      PRIMARY KEY(issuer,subject,space));
+    CREATE TABLE IF NOT EXISTS identity_exits(issuer TEXT NOT NULL,subject TEXT NOT NULL,space TEXT NOT NULL,client TEXT NOT NULL,n INTEGER NOT NULL,
+      PRIMARY KEY(issuer,subject,space,client));
     ''')
+    # Las membresías de antes de BOT-1761 empiezan con lo último que supo una de sus sesiones; sin ninguna, se pregunta en el próximo pedido.
+    db.execute('''INSERT OR IGNORE INTO identity_checks SELECT s.issuer,s.subject,s.space,COALESCE(MAX(c.checked),0),c.membership_token
+      FROM identity_spaces s LEFT JOIN colmena_sessions c ON c.issuer=s.issuer AND c.subject=s.subject AND c.space=s.space GROUP BY s.issuer,s.subject,s.space''')
     # La vuelta atrás deja como invitadas a las cuentas nacidas de Colmena; al volver a subir recuperan su estado.
     db.execute('UPDATE users SET verified=1 WHERE verified=0 AND email IS NULL AND id IN (SELECT user_id FROM external_identities)')
 
@@ -65,10 +80,37 @@ def spaces_of(db, issuer, subject, client):
     return [r['space'] for r in rows if client_of(r['space']) == client]
 
 
-def seen(db, issuer, subject, space, membership_token=None):
-    db.execute('INSERT OR IGNORE INTO identity_spaces VALUES(?,?,?,?)', (issuer, subject, space, int(time.time())))
+def seen(db, issuer, subject, space, membership_token=None, checked=None):
+    """Colmena dijo, en `checked`, que está en esa empresa. Un Colmena que no entrega pase no borra el que había."""
+    now = int(time.time())
+    db.execute('INSERT OR IGNORE INTO identity_spaces VALUES(?,?,?,?)', (issuer, subject, space, now))
+    db.execute('''INSERT INTO identity_checks VALUES(?,?,?,?,?) ON CONFLICT(issuer,subject,space) DO UPDATE SET
+      checked=MAX(checked,excluded.checked),membership_token=COALESCE(excluded.membership_token,membership_token)''',
+               (issuer, subject, space, now if checked is None else checked, membership_token))
     # Sus llaves de agente no pueden volver a entrar solas: siguen con el pase de la última entrada.
     if membership_token: db.execute('UPDATE colmena_sessions SET membership_token=? WHERE issuer=? AND subject=? AND space=?', (membership_token, issuer, subject, space))
+
+
+def confirmed(db, origin, now):
+    """Colmena respondió que sigue. Nunca crea la fila: si salió mientras se preguntaba, sigue afuera."""
+    db.execute('UPDATE identity_checks SET checked=MAX(checked,?) WHERE issuer=? AND subject=? AND space=?', (now, origin['issuer'], origin['subject'], origin['space']))
+
+
+def due(db, user_id, issuer, before):
+    """Las membresías de esa cuenta sin confirmar desde `before` de las que depende algo que le compartieron como `persona:`."""
+    return [dict(r) for r in db.execute('''SELECT s.issuer,s.subject,s.space,COALESCE(c.checked,0) AS checked,c.membership_token
+      FROM external_identities e JOIN identity_spaces s ON s.issuer=e.issuer AND s.subject=e.subject
+      LEFT JOIN identity_checks c ON c.issuer=s.issuer AND c.subject=s.subject AND c.space=s.space
+      WHERE e.user_id=? AND e.issuer=? AND COALESCE(c.checked,0)<=? AND EXISTS(SELECT 1 FROM grants g JOIN artifact_spaces h ON h.artifact=g.artifact
+        WHERE g.email=s.subject AND h.issuer=s.issuer AND h.space=s.space)''', (user_id, issuer, before))]
+
+
+def holder(db, hashed):
+    """La cuenta dueña de una credencial vigente, sea sesión, llave o conector."""
+    row = db.execute('''SELECT user_id FROM sessions WHERE hash=:h AND expires>:now UNION SELECT user_id FROM tokens WHERE hash=:h
+      UNION SELECT user_id FROM limited_keys WHERE hash=:h UNION SELECT owner FROM creator_connectors WHERE token_hash=:h AND revoked=0''',
+                     {'h': hashed, 'now': int(time.time())}).fetchone()
+    return row[0] if row else None
 
 
 def credential(request):
@@ -85,11 +127,14 @@ def born(db, hashed):
 
 
 def tag(db, hashed, origin):
+    """Une una credencial nueva a la identidad de la que nace. False si esa identidad ya salió de la empresa: quien llama no la deja viva."""
     # Las que ya no existen (salió, venció, se revocó) no dejan rastro.
     db.execute('''DELETE FROM colmena_sessions WHERE hash NOT IN (SELECT hash FROM sessions UNION ALL SELECT hash FROM tokens
       UNION ALL SELECT hash FROM limited_keys UNION ALL SELECT token_hash FROM creator_connectors WHERE revoked=0)''')
+    if not db.execute('SELECT 1 FROM identity_spaces WHERE issuer=? AND subject=? AND space=?', (origin['issuer'], origin['subject'], origin['space'])).fetchone(): return False
     db.execute('INSERT INTO colmena_sessions VALUES(?,?,?,?,?,?)',
                (hashed, origin['issuer'], origin['subject'], origin['space'], origin.get('checked', int(time.time())), origin.get('membership_token')))
+    return True
 
 
 def close(db, hashes):
@@ -98,13 +143,30 @@ def close(db, hashes):
         db.execute('UPDATE creator_connectors SET revoked=1 WHERE token_hash=?', (hashed,))
 
 
+def mark(db):
+    """Hasta qué salida se sabía al empezar un ingreso. Es un contador: no depende del reloj."""
+    return db.execute('SELECT COALESCE(MAX(n),0) FROM identity_exits').fetchone()[0]
+
+
+def leaves(db, issuer, subject, space='', client=''):
+    """Anota una salida, de una empresa o de todas las que usan una app, para que no la deshaga un ingreso que venía en camino."""
+    db.execute('''INSERT INTO identity_exits VALUES(?,?,?,?,?) ON CONFLICT(issuer,subject,space,client) DO UPDATE SET n=excluded.n''',
+               (issuer, subject, space, client, mark(db) + 1))
+
+
+def left_since(db, issuer, subject, space, known):
+    return bool(db.execute('SELECT 1 FROM identity_exits WHERE issuer=? AND subject=? AND n>? AND (space=? OR client=?)',
+                           (issuer, subject, known, space, client_of(space))).fetchone())
+
+
 def revoke(db, issuer, subject, space):
     """Alguien salió de una empresa. Sus otras identidades y su entrada directa no se tocan."""
     where, values = 'issuer=? AND subject=? AND space=?', (issuer, subject, space)
     pending = "kind='colmena-link' AND json_extract(extra,'$.issuer')=? AND json_extract(extra,'$.subject')=? AND json_extract(extra,'$.espacio')=?"
     close(db, [r['hash'] for r in db.execute(f'SELECT hash FROM colmena_sessions WHERE {where}', values).fetchall()])
-    db.execute(f'DELETE FROM identity_spaces WHERE {where}', values)
+    for table in ('identity_spaces', 'identity_checks'): db.execute(f'DELETE FROM {table} WHERE {where}', values)
     db.execute(f'DELETE FROM auth_challenges WHERE {pending}', values)
+    leaves(db, issuer, subject, space)
 
 
 def published(db, request, aid):
@@ -114,16 +176,33 @@ def published(db, request, aid):
         db.execute('INSERT INTO artifact_spaces VALUES(?,?,?)', (aid, origin['issuer'], origin['space']))
 
 
+def home_of(db, artifact):
+    """La empresa de un artefacto; None si es Personal. Al sacarlo del estante Personal vuelve a ser de la suya.
+    domain_access.py aplica la misma regla en SQL."""
+    return None if personal_shelf(artifact['space']) else db.execute('SELECT * FROM artifact_spaces WHERE artifact=?', (artifact['id'],)).fetchone()
+
+
 def shown_in(db, artifact, user, issuer, space):
     """Si esa empresa puede saber que el artefacto existe. No dice si la persona puede leerlo."""
-    home = db.execute('SELECT * FROM artifact_spaces WHERE artifact=?', (artifact['id'],)).fetchone()
-    if not home or artifact['space'].strip().casefold() == 'personal': return artifact['owner'] == user['id']
+    home = home_of(db, artifact)
+    if not home: return artifact['owner'] == user['id']
     return (home['issuer'], home['space']) == (issuer, space)
 
 
 def subject_of(db, user_id, issuer, space):
     row = db.execute('''SELECT s.subject FROM identity_spaces s JOIN external_identities e ON e.issuer=s.issuer AND e.subject=s.subject
       WHERE e.user_id=? AND s.issuer=? AND s.space=? ORDER BY s.created,s.subject''', (user_id, issuer, space)).fetchone()
+    return row['subject'] if row else None
+
+
+def shareable(db, artifact, user):
+    """Con qué se le da permiso a esa persona en ese artefacto: su correo o la identidad que tiene en la empresa del artefacto, nunca
+    la de otra. None si no tiene ninguna que sirva ahí."""
+    if user['email']: return user['email']
+    home = home_of(db, artifact)
+    if home: return subject_of(db, user['id'], home['issuer'], home['space'])
+    row = db.execute('SELECT subject FROM external_identities WHERE user_id=? AND issuer=? ORDER BY created,subject',
+                     (user['id'], os.environ.get('BOTTIFACT_COLMENA_ISSUER', '').rstrip('/'))).fetchone()
     return row['subject'] if row else None
 
 
@@ -146,8 +225,9 @@ def requests_for(db, owner):
     for r in db.execute('''SELECT r.id AS request,r.user,r.created AS asked,r.seen,a.* FROM access_requests r JOIN artifacts a ON a.id=r.artifact
       WHERE a.owner=? ORDER BY r.created DESC LIMIT 200''', (owner['id'],)).fetchall():
         user = dict(db.execute('SELECT * FROM users WHERE id=?', (r['user'],)).fetchone())
-        if permissions(db, r, user)['read']: continue
-        subject = db.execute('SELECT subject FROM external_identities WHERE user_id=? ORDER BY created', (user['id'],)).fetchone()
+        if permissions(db, r, on_record(user))['read']: continue
+        person = shareable(db, r, user)
+        if not person: continue  # salió de la empresa del documento: no hay a quién darle permiso
         out.append({'id': r['request'], 'artifact': r['id'], 'title': r['title'], 'name': user['name'],
-                    'person': user['email'] or (subject['subject'] if subject else ''), 'created': r['asked'] * 1000, 'seen': r['seen']})
+                    'person': person, 'created': r['asked'] * 1000, 'seen': r['seen']})
     return out

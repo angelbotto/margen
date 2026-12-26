@@ -18,7 +18,7 @@ from fastapi import HTTPException
 from portal.workflows import migrate, version_state, visible_events
 from portal.review_identity import identity_text
 from portal.search import index_document
-from portal.domain_access import owner_aliases, explicit_role
+from portal.domain_access import owner_aliases, explicit_role, personal_shelf
 
 ROOT = Path(__file__).parent
 COOKIE = '__Host-bottifact'
@@ -164,6 +164,7 @@ class Store:
             if read: db.execute('PRAGMA query_only=ON')
             from portal.search import normalized
             db.create_function('norm',1,lambda v:normalized(str(v or '')),deterministic=True)
+            db.create_function('personal_shelf',1,personal_shelf,deterministic=True)
             try:
                 yield db
                 db.commit()
@@ -189,12 +190,12 @@ class Store:
 
     def session(self, user_id, origin=None):
         """Sesión nueva. `origin` es la identidad de Colmena de la que nace: dura poco y se cierra con ella."""
-        from portal.companies import SESSION, tag
+        from portal.companies import SESSION, Left, tag
         token = secrets.token_urlsafe(32)
         with self.db() as db:
             db.execute('DELETE FROM sessions WHERE expires<?', (int(time.time()),))
             db.execute('INSERT INTO sessions VALUES(?,?,?)', (digest(token), user_id, int(time.time()) + (SESSION if origin else 86400 * 14)))
-            if origin: tag(db, digest(token), origin)
+            if origin and not tag(db, digest(token), origin): raise Left()
         return token
 
     def token(self, user_id, label='Agente'):

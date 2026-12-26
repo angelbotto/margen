@@ -6,6 +6,7 @@ from fastapi import APIRouter, HTTPException, Request
 
 from portal.channel_hooks import enqueue_comment
 from portal.core import ID, digest
+from portal.domain_access import on_record
 from portal.keys import ACCESS
 from portal.review_identity import identity_text
 from portal.workflows import enqueue, version_state
@@ -28,7 +29,7 @@ def router(ctx):
         if not (u and u['verified'] and p['comment']) or u.get('access'):return []  # una llave limitada no ve correos
         rows=db.execute("""SELECT * FROM users WHERE verified=1 AND id!=? AND (id=? OR lower(email) IN (SELECT lower(email) FROM grants WHERE artifact=?)
                            OR id IN (SELECT DISTINCT actor FROM events WHERE artifact=?))""",(u['id'],a['owner'],a['id'],a['id'])).fetchall()
-        people=[{'name':r['name'],'email':r['email']} for r in rows if r['email'] and permissions(db,a,dict(r))['review']]
+        people=[{'name':r['name'],'email':r['email']} for r in rows if r['email'] and permissions(db,a,on_record(dict(r)))['review']]
         return sorted(people,key=lambda x:x['name'].lower())[:50]
 
     @router.post('/api/artifacts/{aid}/review')

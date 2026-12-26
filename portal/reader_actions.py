@@ -16,6 +16,8 @@ import time
 
 from fastapi import APIRouter, HTTPException, Request
 
+from portal.domain_access import on_record
+
 HEADER = "x-margen-reader-action"
 SAVED_PATH = "/?view=saved"
 MAX_SAVED = 2000
@@ -38,7 +40,7 @@ def like_count(db, artifact, permissions):
         "SELECT u.* FROM reader_likes l JOIN users u ON u.id=l.user WHERE l.artifact=? AND u.verified=1",
         (artifact["id"],),
     ):
-        if permissions(db, artifact, dict(row))["read"]:
+        if permissions(db, artifact, on_record(dict(row)))["read"]:
             count += 1
     return count
 

@@ -22,7 +22,7 @@ from portal.test_app import HTML, ORIGIN
 from portal.test_colmena import CLIENT, LINK, ColmenaCase
 
 DOWN = Path(__file__).parent / 'migraciones/1306_vuelta.sql'
-NEW = {'identity_spaces', 'artifact_spaces', 'colmena_sessions', 'colmena_logouts', 'access_requests'}
+NEW = {'identity_spaces', 'artifact_spaces', 'colmena_sessions', 'colmena_logouts', 'access_requests', 'identity_checks', 'identity_exits'}
 NOWHERE = ORIGIN + '/a/' + 'f' * 32
 
 
@@ -80,7 +80,8 @@ class CompanyCase(ColmenaCase):
     def age(self, seconds):
         """Como si la última comprobación con Colmena hubiera sido hace tanto."""
         colmena._tried.clear()
-        with self.store.db() as db: db.execute('UPDATE colmena_sessions SET checked=?', (int(time.time()) - seconds,))
+        with self.store.db() as db:
+            for table in ('colmena_sessions', 'identity_checks'): db.execute(f'UPDATE {table} SET checked=?', (int(time.time()) - seconds,))
 
 
 class FirstEntryTests(CompanyCase):
@@ -779,6 +780,7 @@ class MigrationTests(unittest.TestCase):
         with store.db() as db:
             db.execute("INSERT INTO users VALUES('nueva',NULL,'Ana',1)"); db.execute("INSERT INTO users VALUES('visita',NULL,'V',0)")
             db.execute("INSERT INTO external_identities VALUES('https://colmena.test/oidc','persona:7','nueva',1)")
+            companies.seen(db, *origin.values())
         store.session('nueva', origin); kept = store.session(direct)
         self.sql(DOWN.read_text())
         state = self.picture()[1]

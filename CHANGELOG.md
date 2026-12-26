@@ -15,6 +15,10 @@
 - Several companies: people from the spaces in `BOTTIFACT_COLMENA_SPACES` can create their own account, each document belongs to the company it was published from, and nothing about it is shown to another one.
 - Each company can use its own Colmena app (`BOTTIFACT_COLMENA_SPACES=one,two=two-client-id`): what Colmena signs for one company's app is not accepted for another.
 - Leaving a company closes its sessions and keys at once (back-channel logout) or within five minutes of use (membership check, with the credential Colmena gives on each sign-in). Sessions from Colmena last twelve hours.
+- What a company shared with someone as `persona:` also ends when they leave if the notice never arrives, in every session: Margen confirms the membership every five minutes of use and waits fifteen without an answer. A notice that arrives during a sign-in wins over it.
+- Logout notices from Colmena no longer spend the general limit of ninety writes a minute.
+- Access requests name the identity the person has in the company of the document, never one from another company.
+- Documents on the Personal shelf no longer depend on the company they were published from.
 - Link cards gain a static first page, and people without permission can ask the owner for access.
 - Off unless `BOTTIFACT_COLMENA_ISSUER` and `BOTTIFACT_COLMENA_CLIENT` are both set.
 

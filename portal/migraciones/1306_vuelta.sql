@@ -11,6 +11,9 @@ DELETE FROM limited_keys WHERE hash IN (SELECT hash FROM colmena_sessions);
 UPDATE creator_connectors SET revoked=1 WHERE token_hash IN (SELECT hash FROM colmena_sessions);
 -- La versión anterior supone que toda cuenta verificada tiene correo.
 UPDATE users SET verified=0 WHERE email IS NULL AND verified=1;
+-- Con IF EXISTS porque llegaron después (BOT-1761).
+DROP TABLE IF EXISTS identity_checks;
+DROP TABLE IF EXISTS identity_exits;
 DROP TABLE access_requests;
 DROP TABLE colmena_logouts;
 DROP TABLE colmena_sessions;

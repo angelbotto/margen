@@ -81,7 +81,10 @@ def router(ctx):
         made = keys.create(store, u['id'], label, body['access'], body.get('days', keys.DAYS)) if 'access' in body else {'token':store.token(u['id'], label)}
         # Una llave creada en una sesión de Colmena se cierra con ella: si no, sobreviviría a la salida de la empresa.
         if origin:
-            with store.db() as db: companies.tag(db, digest(made['token']), origin)
+            with store.db() as db:
+                alive = companies.tag(db, digest(made['token']), origin)
+                if not alive: companies.close(db, [digest(made['token'])])
+            if not alive: raise companies.Left()
         return made
 
     @router.get('/api/tokens')

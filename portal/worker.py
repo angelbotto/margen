@@ -7,6 +7,7 @@ import uuid
 from pathlib import Path
 from portal.auth import remote_json
 from portal.backup import backup,status
+from portal.colmena import refresh
 
 
 def send_digest(email,text,key):
@@ -22,6 +23,9 @@ def digests(store,origin,permissions,send=send_digest):
     now=int(time.time())
     with store.db() as db:users=[dict(r) for r in db.execute("SELECT u.*,s.last_sent FROM users u JOIN notification_settings s ON s.user=u.id WHERE s.frequency='daily' AND u.verified=1 AND u.email IS NOT NULL AND s.last_sent<?",(now-86400,))]
     for user in users:
+        # El correo lleva títulos: lo que depende de seguir en una empresa se comprueba antes, sin que la persona entre al portal.
+        with store.db(read=True) as db:waiting=db.execute('SELECT 1 FROM notifications WHERE user=? AND seen=0 AND mailed=0',(user['id'],)).fetchone()
+        if waiting:refresh(store,user['id'])
         with store.db() as db:
             batch=db.execute('SELECT * FROM delivery_batches WHERE user=? AND sent=0 ORDER BY created LIMIT 1',(user['id'],)).fetchone()
             if batch and batch['created']<now-23*3600:

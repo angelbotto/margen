@@ -12,6 +12,7 @@ from datetime import datetime, timezone
 from html.parser import HTMLParser
 from urllib.parse import quote
 
+from portal.domain_access import on_record
 from portal.search import extract_text
 
 
@@ -216,7 +217,7 @@ def enqueue(db,a,event,permissions):
     mentions=set(re.findall(r'@([\w.+-]+@[\w.-]+\.[A-Za-z]{2,})',event.get('text','')))
     if event.get('assignee'):mentions.add(event['assignee'].lower())
     for row in db.execute('SELECT * FROM users WHERE verified=1'):
-        u=dict(row);p=permissions(db,a,u)
+        u=on_record(dict(row));p=permissions(db,a,u)
         if u['id']==event['actor'] or not p['review']:continue
         if version_state(db,event['version'])=='draft' and not p['edit']:continue
         mentioned=(u['email'] or '').lower() in mentions

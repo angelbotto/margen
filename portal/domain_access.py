@@ -4,12 +4,27 @@ import re
 import hashlib
 import json
 import os
+import time
 
 DOMAIN = re.compile(
     r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?"
 )
 
 PERSON = re.compile(r"persona:[^\s:]{1,200}")
+# How long a membership counts since Colmena last confirmed it.
+GRACE = 900
+
+
+def personal_shelf(space):
+    """The one definition of the Personal shelf; also a SQL function (Store.db)."""
+    return str(space or "").strip().casefold() == "personal"
+
+
+def on_record(user):
+    """Someone who is not the one asking, or whom Colmena just vouched for: the
+    stored membership is enough. Never for deciding what the person at the other
+    end of a session or a key can open."""
+    return {**user, "membership_on_record": True}
 
 
 def normalize_domain(value):
@@ -55,22 +70,27 @@ def identity_bindings(user):
     domains = sorted({verified_domain({"verified": True, "email": e}) for e in emails} - {""})
     return {"identity_emails": json.dumps(emails), "identity_domains": json.dumps(domains),
             "identity_user": user["id"] if user and user.get("verified") else "",
-            "identity_issuer": os.environ.get("BOTTIFACT_COLMENA_ISSUER", "").rstrip("/")}
+            "identity_issuer": os.environ.get("BOTTIFACT_COLMENA_ISSUER", "").rstrip("/"),
+            "identity_since": -1 if user and user.get("membership_on_record") else int(time.time()) - GRACE}
 
 
 # Collapse grants before joining artifacts: multiple matching addresses/domains
 # must not duplicate rows, counts or keyset cursors. Any personal grant takes
 # precedence; conflicting personal roles use the most restrictive explicit role.
 # A `persona:` grant on a company's artifact counts only while that identity is
-# still in that company, however the person signed in.
+# still in that company, however the person signed in, and Colmena confirmed it
+# recently (portal/colmena.py asks again while the person uses the portal).
 _IDENTITY_GRANTS_TEMPLATE = """
 identity_personal AS (
     SELECT artifact, CASE MIN(CASE role WHEN 'viewer' THEN 1 WHEN 'commenter' THEN 2 ELSE 3 END)
         WHEN 1 THEN 'viewer' WHEN 2 THEN 'commenter' ELSE 'editor' END AS role
     FROM grants WHERE {scope}(email IN (SELECT value FROM json_each(:identity_emails))
         OR (email IN (SELECT subject FROM external_identities WHERE user_id=:identity_user AND issuer=:identity_issuer)
-            AND NOT EXISTS(SELECT 1 FROM artifact_spaces h WHERE h.artifact=grants.artifact AND NOT EXISTS(
-                SELECT 1 FROM identity_spaces s WHERE s.issuer=h.issuer AND s.issuer=:identity_issuer AND s.subject=grants.email AND s.space=h.space)))) GROUP BY artifact
+            AND NOT EXISTS(SELECT 1 FROM artifact_spaces h JOIN artifacts d ON d.id=h.artifact
+                WHERE h.artifact=grants.artifact AND NOT personal_shelf(d.space) AND NOT EXISTS(
+                SELECT 1 FROM identity_spaces s LEFT JOIN identity_checks c ON c.issuer=s.issuer AND c.subject=s.subject AND c.space=s.space
+                WHERE s.issuer=h.issuer AND s.issuer=:identity_issuer AND s.subject=grants.email AND s.space=h.space
+                    AND COALESCE(c.checked,0)>:identity_since)))) GROUP BY artifact
 ), identity_domains AS (
     SELECT artifact, CASE MAX(CASE role WHEN 'commenter' THEN 2 ELSE 1 END)
         WHEN 2 THEN 'commenter' ELSE 'viewer' END AS role
