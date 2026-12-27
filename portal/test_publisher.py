@@ -16,7 +16,7 @@ class PublisherTests(unittest.TestCase):
     return {'id':aid,'version':'version-2','url':base+'/a/'+aid,'visibility':'private'}
    argv=['publish.py','--config',str(config),'publicar','--archivo',str(source),'--titulo','Informe']
    with patch('sys.argv',argv),patch.object(publish,'request',side_effect=request),contextlib.redirect_stdout(io.StringIO()):publish.main()
-   self.assertEqual(calls[-1][0],'/api/artifacts/'+aid+'/versions');self.assertNotIn('visibility',calls[-1][1]);self.assertNotIn('space',calls[-1][1]);self.assertEqual((root/'publications.json').stat().st_mode&0o077,0)
+   self.assertEqual(calls[-1][0],'/api/artifacts/'+aid+'/versions');self.assertNotIn('visibility',calls[-1][1]);self.assertEqual((root/'publications.json').stat().st_mode&0o077,0)
    with patch('sys.argv',['publish.py','--config',str(config),'preferencias','--publicar-al-crear','si']),patch.object(publish,'request',side_effect=request),contextlib.redirect_stdout(io.StringIO()):publish.main()
    self.assertTrue(json.loads(config.read_text())['publish_on_create']);self.assertEqual(json.loads(config.read_text())['token'],'test-token')
    output=io.StringIO()

@@ -1,7 +1,8 @@
 """Empresas de Colmena: cuáles entran, de cuál es cada artefacto y qué credenciales nacieron de cada identidad.
 
 La empresa siempre es el par (emisor, espacio) de un token ya verificado, nunca un dato del pedido. Un artefacto sin
-fila en `artifact_spaces` es Personal: en Colmena sólo se le muestra a su dueño.
+fila en `artifact_spaces` es Personal: en Colmena sólo se le muestra a su dueño. El estante Personal también lo esconde
+ahí, pero no lo saca de la empresa: lo compartido como `persona:` sigue terminando con la salida.
 """
 import os
 import re
@@ -10,7 +11,7 @@ import time
 from fastapi import HTTPException
 
 from portal.core import COOKIE, digest, permissions
-from portal.domain_access import on_record, personal_shelf
+from portal.domain_access import on_record
 
 SPACE, CLIENT = re.compile(r'[a-z0-9-]{1,63}'), re.compile(r'[A-Za-z0-9._-]{1,200}')
 SESSION = 12 * 3600
@@ -109,7 +110,7 @@ def due(db, user_id, issuer, before):
       FROM external_identities e CROSS JOIN identity_spaces s ON s.issuer=e.issuer AND s.subject=e.subject
       LEFT JOIN identity_checks c ON c.issuer=s.issuer AND c.subject=s.subject AND c.space=s.space
       WHERE e.user_id=? AND e.issuer=? AND COALESCE(c.checked,0)<=? AND EXISTS(SELECT 1 FROM grants g JOIN artifact_spaces h ON h.artifact=g.artifact
-        JOIN artifacts d ON d.id=g.artifact WHERE g.email=s.subject AND h.issuer=s.issuer AND h.space=s.space AND NOT personal_shelf(d.space))''', (user_id, issuer, before))]
+        WHERE g.email=s.subject AND h.issuer=s.issuer AND h.space=s.space)''', (user_id, issuer, before))]
 
 
 def holder(db, hashed):
@@ -190,21 +191,14 @@ def published(db, request, aid):
 
 
 def home_of(db, artifact):
-    """La empresa de un artefacto; None si es Personal. Al sacarlo del estante Personal vuelve a ser de la suya.
-    domain_access.py aplica la misma regla en SQL."""
-    return None if personal_shelf(artifact['space']) else db.execute('SELECT * FROM artifact_spaces WHERE artifact=?', (artifact['id'],)).fetchone()
-
-
-def shelf_for(db, artifact, wanted):
-    """El estante que le deja una versión nueva. Un documento de empresa sólo pasa a Personal cuando su dueño lo mueve («Nombre y espacio»):
-    un publicador anterior manda Personal sin que nadie lo elija, y ahí volvería a abrirse a quien ya salió."""
-    return artifact['space'] if personal_shelf(wanted) and home_of(db, artifact) else wanted
+    """La empresa desde la que se publicó, esté en el estante que esté; None si no salió de ninguna."""
+    return db.execute('SELECT * FROM artifact_spaces WHERE artifact=?', (artifact['id'],)).fetchone()
 
 
 def shown_in(db, artifact, user, issuer, space):
     """Si esa empresa puede saber que el artefacto existe. No dice si la persona puede leerlo."""
     home = home_of(db, artifact)
-    if not home: return artifact['owner'] == user['id']
+    if not home or artifact['space'].strip().casefold() == 'personal': return artifact['owner'] == user['id']
     return (home['issuer'], home['space']) == (issuer, space)
 
 
@@ -215,11 +209,11 @@ def subject_of(db, user_id, issuer, space):
 
 
 def shareable(db, artifact, user):
-    """Con qué se le da permiso a esa persona en ese artefacto: su correo o la identidad que tiene en la empresa del artefacto, nunca
-    la de otra. None si no tiene ninguna que sirva ahí."""
-    if user['email']: return user['email']
+    """Con qué se le da permiso a esa persona en ese artefacto. En uno de una empresa, la identidad que tiene ahí, nunca la de otra ni su
+    correo: el correo le seguiría abriendo después de salir. None si ya no está en ella."""
     home = home_of(db, artifact)
     if home: return subject_of(db, user['id'], home['issuer'], home['space'])
+    if user['email']: return user['email']
     row = db.execute('SELECT subject FROM external_identities WHERE user_id=? AND issuer=? ORDER BY created,subject',
                      (user['id'], os.environ.get('BOTTIFACT_COLMENA_ISSUER', '').rstrip('/'))).fetchone()
     return row['subject'] if row else None

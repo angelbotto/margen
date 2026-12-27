@@ -11,8 +11,8 @@ DELETE FROM limited_keys WHERE hash IN (SELECT hash FROM colmena_sessions);
 UPDATE creator_connectors SET revoked=1 WHERE token_hash IN (SELECT hash FROM colmena_sessions);
 -- Tampoco sabe que alguien salió: el permiso `persona:` de quien consta que salió de la empresa del documento, y no ha vuelto, lo abriría otra vez.
 CREATE TABLE IF NOT EXISTS identity_exits(issuer TEXT,subject TEXT,space TEXT,client TEXT,n INTEGER);
-DELETE FROM grants WHERE EXISTS(SELECT 1 FROM artifact_spaces h JOIN artifacts d ON d.id=h.artifact
-  JOIN identity_exits x ON x.issuer=h.issuer AND x.space=h.space WHERE h.artifact=grants.artifact AND x.subject=grants.email AND lower(trim(d.space))<>'personal'
+DELETE FROM grants WHERE EXISTS(SELECT 1 FROM artifact_spaces h
+  JOIN identity_exits x ON x.issuer=h.issuer AND x.space=h.space WHERE h.artifact=grants.artifact AND x.subject=grants.email
     AND NOT EXISTS(SELECT 1 FROM identity_spaces s WHERE s.issuer=h.issuer AND s.subject=grants.email AND s.space=h.space));
 -- La versión anterior supone que toda cuenta verificada tiene correo.
 UPDATE users SET verified=0 WHERE email IS NULL AND verified=1;

@@ -1,5 +1,4 @@
 """Quien sale de una empresa pierde lo compartido como `persona:`, aunque el aviso no llegue o llegue mientras entra (BOT-1761)."""
-import base64
 import os
 import threading
 import time
@@ -9,7 +8,6 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 from portal import colmena, companies, worker
 from portal.core import Store, permissions
-from portal.domain_access import personal_shelf
 from portal.test_app import HTML, ORIGIN
 from portal.test_colmena import CLIENT
 from portal.test_companies import CompanyCase, SharedThenLeftTests
@@ -124,10 +122,6 @@ class MembershipOfADirectSessionTests(DirectCase):
             self.assertTrue(waiting.wait(10)); release.set()
             for t in threads: t.join(10)
         self.assertEqual((errors, asked), ([], ['persona:7'])); self.assertEqual(self.reads(), SEES)
-
-    def test_a_document_in_personal_is_not_a_reason_to_ask(self):
-        with self.store.db() as db: db.execute("UPDATE artifacts SET space='Personal' WHERE id=?", (self.doc,))
-        self.age(301); self.assertEqual(self.reads(), SEES); self.assertEqual(self.issuer.asked, [])
 
     def test_only_their_own_identities_are_read(self):
         with self.store.db(read=True) as db:
@@ -339,52 +333,49 @@ class RequestFromTwoCompaniesTests(CompanyCase):
         self.call('access-request', ORIGIN + '/a/' + self.doc, sub='persona:8'); self.logout(sub='persona:8', ws='taller')
         self.assertEqual(self.people(), [])
         with self.store.db() as db: db.execute("UPDATE artifacts SET space='Personal' WHERE id=?", (self.doc,))
-        self.assertEqual(self.people(), ['persona:80'])  # en Personal sirve cualquiera de las suyas
+        self.assertEqual(self.people(), [])  # el estante no cambia de qué empresa es
 
 
 class PersonalShelfTests(DirectCase):
-    def shelf(self, aid, name):
-        with self.store.db() as db: db.execute('UPDATE artifacts SET space=? WHERE id=?', (name, aid))
-
-    def test_a_document_in_personal_does_not_depend_on_the_company(self):
-        made = self.beto.post('/api/artifacts', json={'title': 'Plan suelto', 'html': HTML.replace('informe-prueba', 'suelto')})
+    """El estante Personal no saca un documento de la empresa desde la que se publicó: quien sale tampoco lo ve ahí."""
+    def test_what_was_published_from_the_company_ends_on_any_shelf(self):
+        made = self.beto.post('/api/artifacts', json={'title': 'Plan suelto', 'html': HTML.replace('informe-prueba', 'suelto')})  # sin decir estante
         self.assertEqual(made.status_code, 200, made.text); loose = made.json()['id']; self.share(self.beto, loose, 'persona:7')
         self.assertEqual([r['space'] for r in self.rows('artifacts') if r['id'] == loose], ['Personal'])
-        for name in ('Personal', '  PERSONAL ', 'perſonal'):
+        direct = self.publish(self.owner, 'Plan propio', 'Personal'); self.share(self.owner, direct, 'persona:7')  # nunca salió de una empresa
+        sees = lambda: [self.reads(a) for a in (loose, self.doc, direct)]
+        for name in ('Personal', '  PERSONAL ', 'Informes'):
             with self.subTest(name):
-                self.shelf(self.doc, name); self.come(self.fresh()); self.assertEqual([self.reads(a) for a in (loose, self.doc)], [SEES, SEES])
-                self.logout(sub='persona:7', ws='taller'); self.assertEqual([self.reads(a) for a in (loose, self.doc)], [SEES, SEES])
-        # De vuelta en un estante de la empresa, vuelve a depender de ella.
-        self.shelf(self.doc, 'Informes'); self.assertEqual(self.reads(), GONE)
-        self.come(self.fresh()); self.assertEqual(self.reads(), SEES)
+                self.assertEqual(self.beto.patch(f'/api/artifacts/{self.doc}', json={'title': 'Plan', 'space': name}).status_code, 200)
+                self.come(self.fresh()); self.assertEqual(sees(), [SEES, SEES, SEES])
+                self.logout(sub='persona:7', ws='taller'); self.assertEqual(sees(), [GONE, GONE, SEES])
+                # Ni una versión nueva que manda Personal, ni moverlo después de la salida, lo vuelven a abrir.
+                version = self.beto.get('/api/artifacts/' + self.doc).json()['current_version']; docid = next(r for r in self.rows('artifacts') if r['id'] == self.doc)['document_id']
+                sent = self.beto.post(f'/api/artifacts/{self.doc}/versions', json={'title': 'Plan', 'space': 'Personal', 'mode': 'published', 'expected_current': version, 'html': HTML.replace('informe-prueba', docid) + f'<!-- {name} -->'})
+                self.assertEqual(sent.status_code, 200, sent.text); self.assertEqual(sees(), [GONE, GONE, SEES])
 
-    def test_a_revision_that_names_no_shelf_does_not_move_it_there(self):
+    def test_it_ends_there_without_any_notice(self):
+        with self.store.db() as db: db.execute("UPDATE artifacts SET space='Personal' WHERE id=?", (self.doc,))
+        self.assertEqual(self.reads(), SEES); self.age(301); self.issuer.membership = {'active': False}; self.assertEqual(self.reads(), GONE)
+
+    def test_the_card_on_that_shelf_is_only_for_its_owner(self):
+        with self.store.db() as db: db.execute("UPDATE artifacts SET space='Personal' WHERE id=?", (self.doc,))
+        self.assertEqual([self.call('preview', ORIGIN + '/a/' + self.doc, sub=sub).status_code for sub in ('persona:8', 'persona:7')], [200, 404])
+
+
+class RequestFromAnEmailAccountTests(DirectCase):
+    """`mail` tiene correo y está conectada: su pedido desde Colmena se contesta con su identidad, que termina al salir."""
+    def people(self, client): return [r['person'] for r in client.get('/api/notifications').json()['requests']]
+
+    def test_what_is_given_from_a_request_ends_when_they_leave(self):
+        self.share(self.beto, self.doc); self.assertEqual(self.call('access-request', ORIGIN + '/a/' + self.doc).status_code, 200)
+        (person,) = self.people(self.beto); self.assertEqual(person, 'persona:7')
+        self.share(self.beto, self.doc, person); self.assertEqual((self.reads(), self.people(self.beto)), (SEES, []))
         self.logout(sub='persona:7', ws='taller'); self.assertEqual(self.reads(), GONE)
-        doc = lambda: next(r for r in self.rows('artifacts') if r['id'] == self.doc)
-        html = HTML.replace('informe-prueba', doc()['document_id']); version = doc()['current_version']
-        for path, body in ((f'/api/artifacts/{self.doc}/versions', {'title': 'Plan', 'html': html + '<!-- 2 -->', 'mode': 'published'}),
-                           ('/api/uploads', {'name': 'plan.html', 'data': base64.b64encode((html + '<!-- 3 -->').encode()).decode(), 'artifact': self.doc, 'mode': 'published'})):
-            with self.subTest(path):
-                response = self.beto.post(path, json={**body, 'expected_current': version}); self.assertEqual(response.status_code, 200, response.text)
-                self.assertNotEqual(doc()['current_version'], version); version = doc()['current_version']
-                self.assertEqual(doc()['space'], 'Informes'); self.assertEqual(self.reads(), GONE)
-        # Un publicador ya instalado manda Personal sin que nadie lo elija; publicado de una vez o como borrador que se libera después.
-        send = lambda n, **more: self.beto.post(f'/api/artifacts/{self.doc}/versions', json={'title': 'Plan', 'html': html + f'<!-- {n} -->', **more})
-        self.assertEqual(send(5, space='Personal', mode='published').status_code, 200); self.assertEqual((doc()['space'], self.reads()), ('Informes', GONE))
-        draft = send(6, space='Personal', mode='draft').json()['version']
-        with self.store.db() as db: db.execute("UPDATE version_meta SET space='Personal' WHERE version=?", (draft,))  # un borrador de antes
-        self.assertEqual(self.beto.post(f'/api/artifacts/{self.doc}/release', json={'version': draft, 'expected_current': doc()['current_version']}).status_code, 200)
-        self.assertEqual((doc()['current_version'], doc()['space'], self.reads()), (draft, 'Informes', GONE))
-        # Quien la envía sí puede llevarlo a otro estante, y su dueño a Personal.
-        moved = self.beto.post(f'/api/artifacts/{self.doc}/versions', json={'title': 'Plan', 'space': 'Ventas', 'html': html + '<!-- 4 -->', 'mode': 'published'})
-        self.assertEqual((moved.status_code, doc()['space']), (200, 'Ventas'))
-        self.assertEqual(self.beto.patch(f'/api/artifacts/{self.doc}', json={'title': 'Plan', 'space': 'Personal'}).status_code, 200)
-        self.assertEqual((doc()['space'], self.reads()), ('Personal', SEES))
 
-    def test_both_places_use_the_same_definition(self):
-        with self.store.db(read=True) as db:
-            for name in ('Personal', ' personal\n', 'PERSONAL', 'perſonal', 'Personales', 'Informes', '', None):
-                self.assertEqual(bool(db.execute('SELECT personal_shelf(?)', (name,)).fetchone()[0]), personal_shelf(name))
+    def test_a_request_goes_away_with_them(self):
+        self.share(self.beto, self.doc); self.call('access-request', ORIGIN + '/a/' + self.doc)
+        self.logout(sub='persona:7', ws='taller'); self.assertEqual(self.people(self.beto), [])
 
 
 del SharedThenLeftTests

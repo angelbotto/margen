@@ -18,7 +18,7 @@ from fastapi import HTTPException
 from portal.workflows import migrate, version_state, visible_events
 from portal.review_identity import identity_text
 from portal.search import index_document
-from portal.domain_access import owner_aliases, explicit_role, personal_shelf
+from portal.domain_access import owner_aliases, explicit_role
 
 ROOT = Path(__file__).parent
 COOKIE = '__Host-bottifact'
@@ -164,7 +164,6 @@ class Store:
             if read: db.execute('PRAGMA query_only=ON')
             from portal.search import normalized
             db.create_function('norm',1,lambda v:normalized(str(v or '')),deterministic=True)
-            db.create_function('personal_shelf',1,personal_shelf,deterministic=True)
             try:
                 yield db
                 db.commit()

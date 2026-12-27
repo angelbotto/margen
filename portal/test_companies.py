@@ -792,7 +792,7 @@ class MigrationTests(unittest.TestCase):
         store.session('nueva', origin); kept = store.session(direct)
         self.sql(DOWN.read_text())
         grants = sqlite3.connect(self.file).execute('SELECT artifact,email FROM grants').fetchall()
-        self.assertEqual({(a, w) for a in 'ab' for w in ('persona:7', 'persona:9', 'persona:10', 'persona:11', 'eva@example.com')} - set(grants), {('a', 'persona:9')})
+        self.assertEqual({(a, w) for a in 'ab' for w in ('persona:7', 'persona:9', 'persona:10', 'persona:11', 'eva@example.com')} - set(grants), {('a', 'persona:9'), ('b', 'persona:9')})
         state = self.picture()[1]
         self.assertEqual(len(state['sessions']), 1); self.assertIn(digest(kept), state['sessions'][0])
         verified = lambda: {r[0]: r[1] for r in sqlite3.connect(self.file).execute('SELECT id,verified FROM users')}

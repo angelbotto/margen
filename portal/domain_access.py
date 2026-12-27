@@ -15,11 +15,6 @@ PERSON = re.compile(r"persona:[^\s:]{1,200}")
 GRACE = 900
 
 
-def personal_shelf(space):
-    """The one definition of the Personal shelf; also a SQL function (Store.db)."""
-    return str(space or "").strip().casefold() == "personal"
-
-
 def on_record(user):
     """Someone who is not the one asking, or whom Colmena just vouched for: the
     stored membership is enough. Never for deciding what the person at the other
@@ -77,17 +72,17 @@ def identity_bindings(user):
 # Collapse grants before joining artifacts: multiple matching addresses/domains
 # must not duplicate rows, counts or keyset cursors. Any personal grant takes
 # precedence; conflicting personal roles use the most restrictive explicit role.
-# A `persona:` grant on a company's artifact counts only while that identity is
-# still in that company, however the person signed in, and Colmena confirmed it
-# recently (portal/colmena.py asks again while the person uses the portal).
+# A `persona:` grant on an artifact published from a company, whatever its shelf,
+# counts only while that identity is still in that company, however the person
+# signed in, and Colmena confirmed it recently (portal/colmena.py asks again
+# while the person uses the portal).
 _IDENTITY_GRANTS_TEMPLATE = """
 identity_personal AS (
     SELECT artifact, CASE MIN(CASE role WHEN 'viewer' THEN 1 WHEN 'commenter' THEN 2 ELSE 3 END)
         WHEN 1 THEN 'viewer' WHEN 2 THEN 'commenter' ELSE 'editor' END AS role
     FROM grants WHERE {scope}(email IN (SELECT value FROM json_each(:identity_emails))
         OR (email IN (SELECT subject FROM external_identities WHERE user_id=:identity_user AND issuer=:identity_issuer)
-            AND NOT EXISTS(SELECT 1 FROM artifact_spaces h JOIN artifacts d ON d.id=h.artifact
-                WHERE h.artifact=grants.artifact AND NOT personal_shelf(d.space) AND NOT EXISTS(
+            AND NOT EXISTS(SELECT 1 FROM artifact_spaces h WHERE h.artifact=grants.artifact AND NOT EXISTS(
                 SELECT 1 FROM identity_spaces s LEFT JOIN identity_checks c ON c.issuer=s.issuer AND c.subject=s.subject AND c.space=s.space
                 WHERE s.issuer=h.issuer AND s.issuer=:identity_issuer AND s.subject=grants.email AND s.space=h.space
                     AND COALESCE(c.checked,0)>:identity_since)))) GROUP BY artifact
