@@ -102,6 +102,26 @@ class MembershipOfADirectSessionTests(DirectCase):
         # Sin otro ingreso de por medio, la salida sí cuenta.
         self.age(301); self.issuer.membership = {'active': False}; self.assertEqual([self.reads(), self.who(here)], [GONE, None])
 
+    def test_entering_between_what_it_knows_and_what_it_asks_keeps_the_new_entry(self):
+        for direct in (True, False):
+            here = self.come(self.fresh()); old, entered, known, ask = list(self.issuer.passes)[-1], [], companies.known, colmena.membership
+            def slow(db, origin):
+                if not entered: entered.append(None); entered[0] = self.come(self.fresh())
+                return known(db, origin)
+            def answers(origin): return False if origin['membership_token'] == old else ask(origin)  # la respuesta vieja: ya no está
+            self.age(301)
+            with self.subTest(direct=direct), patch('portal.companies.known', slow), patch('portal.colmena.membership', answers):
+                (self.mail if direct else here).get('/api/session')
+                self.assertTrue(self.who(entered[0]))
+            self.assertEqual(self.reads(), SEES)
+
+    def test_a_connector_of_a_direct_session_also_asks(self):
+        made = self.mail.post('/api/creator/connectors', json={'agent': 'Codex', 'label': 'x', 'device': 'y'}).json()
+        use = lambda: TestClient(self.app, base_url=ORIGIN, headers={'Authorization': 'Bearer ' + made['token']}).get('/api/connector/pending').status_code
+        self.age(301); self.assertEqual((use(), len(self.issuer.asked)), (200, 1))
+        self.assertEqual(self.mail.delete('/api/creator/connectors/' + made['id']).status_code, 200)
+        self.issuer.asked.clear(); self.age(301); self.assertEqual((use(), self.issuer.asked), (401, []))
+
     def test_two_requests_at_once_ask_only_once(self):
         ask, asked, waiting, release = colmena.membership, [], threading.Event(), threading.Event()
         def slow(origin): asked.append(origin['subject']); waiting.set(); self.assertTrue(release.wait(10)); return ask(origin)
@@ -147,13 +167,13 @@ class MembershipOfADirectSessionTests(DirectCase):
 
 class SomeoneWhoIsNotThereTests(DirectCase):
     """Que un colega lleve rato sin abrir Margen no es haber salido de la empresa."""
-    def talk(self):
+    def talk(self, aid=None, tag=''):
         """`mail` comenta en el documento y Beto le responde."""
-        path = f'/api/artifacts/{self.doc}'
-        with self.store.db() as db: db.execute("UPDATE grants SET role='commenter' WHERE artifact=?", (self.doc,))
+        aid = aid or self.doc; path = f'/api/artifacts/{aid}'
+        with self.store.db() as db: db.execute("UPDATE grants SET role='commenter' WHERE artifact=?", (aid,))
         version = self.beto.get(path).json()['current_version']
-        self.assertEqual(self.mail.post(path + '/review', json=self.event(id='uno', version=version, thread='uno')).status_code, 200)
-        self.assertEqual(self.beto.post(path + '/review', json=self.event(id='dos', version=version, thread='uno', kind='reply', text='Listo')).status_code, 200)
+        self.assertEqual(self.mail.post(path + '/review', json=self.event(id='uno' + tag, version=version, thread='uno' + tag)).status_code, 200)
+        self.assertEqual(self.beto.post(path + '/review', json=self.event(id='dos' + tag, version=version, thread='uno' + tag, kind='reply', text='Listo')).status_code, 200)
 
     def test_it_can_still_be_mentioned_until_it_leaves(self):
         self.talk(); people = lambda: [p['email'] for p in self.beto.get(f'/api/artifacts/{self.doc}/review').json()['people']]
@@ -185,6 +205,19 @@ class SomeoneWhoIsNotThereTests(DirectCase):
         worker.digests(self.store, ORIGIN, permissions, lost); self.logout(sub='persona:7', ws='taller'); sent = []
         worker.digests(self.store, ORIGIN, permissions, lambda *a: sent.append(a))
         self.assertEqual((sent, [r['sent'] for r in self.rows('delivery_batches')]), ([], [-1]))
+
+    def test_a_mixed_digest_waits_for_the_unsure_and_drops_with_the_revoked(self):
+        by_mail, sent, tried = self.publish(self.beto, 'Por correo'), [], []; self.share(self.beto, by_mail, 'other@example.com')
+        self.talk(); self.talk(by_mail, '-correo')
+        with self.store.db() as db: db.execute("INSERT OR REPLACE INTO notification_settings(user,frequency,last_sent) VALUES(?,'daily',0)", (self.uid(self.mail),))
+        def lost(*a): tried.append(a); raise OSError('sin respuesta')
+        send = lambda: worker.digests(self.store, ORIGIN, permissions, lambda *a: sent.append(a))
+        worker.digests(self.store, ORIGIN, permissions, lost); self.age(5000); self.issuer.down = True
+        send(); self.assertEqual((sent, [r['sent'] for r in self.rows('delivery_batches')]), ([], [0]))
+        # Uno cuyo permiso se quitó de verdad: ese lote ya no se puede mandar, aunque el otro siga sin confirmar.
+        with self.store.db() as db: db.execute('DELETE FROM grants WHERE artifact=?', (by_mail,))
+        colmena._tried.clear()
+        send(); self.assertEqual((sent, len(tried), [r['sent'] for r in self.rows('delivery_batches')]), ([], 1, [-1]))
 
     def test_its_card_opens_without_asking(self):
         self.age(5000); self.assertEqual(self.call('preview', ORIGIN + '/a/' + self.doc).status_code, 200); self.assertEqual(self.issuer.asked, [])

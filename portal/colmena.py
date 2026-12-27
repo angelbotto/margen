@@ -143,7 +143,8 @@ def still_member(store, hashed):
     origin = current()
     if not origin or time.time() - origin['checked'] < RECHECK: return True
     with _checking[int(hashed[:8], 16) % len(_checking)]:
-        origin, now = current(), int(time.time())
+        # Primero lo que se sabe y después con qué se pregunta: si entra entre las dos lecturas, expel lo nota.
+        before, origin, now = known(origin), current(), int(time.time())
         if not origin or now - origin['checked'] < RECHECK: return True
         # Con un pase nuevo (su persona acaba de entrar) se pregunta ya, sin esperar el reintento.
         last, used = _tried.get(hashed, (0, None))
@@ -151,12 +152,11 @@ def still_member(store, hashed):
         if recent and not overdue: return True
         if len(_tried) > 10000: _tried.clear()
         if not recent: _tried[hashed] = (now, origin['membership_token'])
-        before = known(origin)
         answer = None if recent else membership(origin)
         if answer == 'invalid':
             # Rechazó el pase de antes, pero su persona entró mientras se preguntaba: vale el nuevo.
-            fresh = current()
-            if fresh and fresh['membership_token'] != origin['membership_token']: origin, before = fresh, known(fresh); answer = membership(fresh)
+            newer, fresh = known(origin), current()
+            if fresh and fresh['membership_token'] != origin['membership_token']: origin, before = fresh, newer; answer = membership(fresh)
         if answer is None and not overdue: return True
         if answer is False:
             expel(store, origin, before); _tried.pop(hashed, None)
@@ -184,14 +184,14 @@ def refresh(store, user_id):
         with _checking[hash(key) % len(_checking)]:
             now = int(time.time())
             current = lambda: next((m for m in due(now) if who(m) == key), None)
-            origin = current()
+            with store.db(read=True) as db: before = companies.known(db, dict(zip(('issuer', 'subject', 'space'), key)))
+            origin = current()  # después de `before`: si entra entre las dos lecturas, expel lo nota
             if not origin: continue  # otro pedido ya preguntó
             last, used = _tried.get(key, (0, None))
             if last > now - RETRY and used == origin['membership_token']: continue
             if len(_tried) > 10000: _tried.clear()
             token = origin['membership_token']
             _tried[key] = (now, token)
-            with store.db(read=True) as db: before = companies.known(db, origin)
             answer = membership(origin)
             if answer == 'invalid':
                 # Sin margen de espera, salvo que haya entrado mientras se preguntaba: su pase nuevo ya la confirmó.

@@ -3,6 +3,8 @@
 --   sqlite3 /data/bottifact.sqlite3 < portal/migraciones/1306_vuelta.sql
 -- No toca artefactos ni espacios, ni los permisos, salvo los de quien salió de su empresa. Se pierde de qué empresa era cada artefacto: al volver a subir quedan
 -- como Personal, visibles en Colmena sólo para su dueño.
+-- Los permisos borrados sólo vuelven desde el respaldo: revisa ahí si una app de Colmena apagada anotó como salida a quien sigue en su empresa. Y no se
+-- borran los de quien salió sin que quedara anotado (antes de BOT-1761, o con Colmena sin contestar): la versión anterior se los abre.
 BEGIN;
 -- La versión anterior no sabe cerrar estas credenciales cuando alguien sale de su empresa: se cierran aquí.
 DELETE FROM sessions WHERE hash IN (SELECT hash FROM colmena_sessions);
