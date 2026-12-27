@@ -529,8 +529,8 @@ def router(ctx):
                     hashlib.sha256(token.encode()).hexdigest(),
                 ),
             )
-            if born:
-                companies.tag(db, hashlib.sha256(token.encode()).hexdigest(), born)
+            if born and not companies.tag(db, hashlib.sha256(token.encode()).hexdigest(), born):
+                raise companies.Left()
         return {
             "id": key,
             "token": token,

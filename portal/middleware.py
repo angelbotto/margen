@@ -29,30 +29,35 @@ def install(app, ctx):
         hashed = '' if request.scope['path'].startswith('/static/') else companies.credential(request)
         if hashed and not await run_in_threadpool(colmena.still_member, ctx.store, hashed):
             return JSONResponse({'detail': 'No pudimos comprobar tu acceso con Colmena. Intenta en unos minutos.'}, status_code=503, headers={'Cache-Control': 'private, no-store'})
+        if hashed: await run_in_threadpool(colmena.refresh_holder, ctx.store, hashed)
         # Cabeceras y Origin no se aceptan como prueba de identidad.
         if request.method in ('POST', 'PUT', 'DELETE', 'PATCH'):
             auth = request.headers.get('authorization', '')
             # El cierre que avisa Colmena llega de servidor a servidor y se prueba con su firma.
-            if request.scope['path'] != colmena.LOGOUT and not auth.startswith('Bearer ') and request.headers.get('origin') not in ctx.origins:
+            notice = request.scope['path'] == colmena.LOGOUT
+            if not notice and not auth.startswith('Bearer ') and request.headers.get('origin') not in ctx.origins:
                 return JSONResponse({'detail': 'Origen no permitido.'}, status_code=403)
             try: size = int(request.headers.get('content-length', '0'))
             except ValueError: size = -1
-            if size < 0 or size > MAX_BODY: return JSONResponse({'detail': 'Tamaño no permitido.'}, status_code=413)
+            limit = colmena.LOGOUT_BODY if notice else MAX_BODY
+            if size < 0 or size > limit: return JSONResponse({'detail': 'Tamaño no permitido.'}, status_code=413)
             chunks = [];received = 0
             async for chunk in request.stream():
                 received += len(chunk)
-                if received > MAX_BODY: return JSONResponse({'detail': 'Tamaño no permitido.'}, status_code=413)
+                if received > limit: return JSONResponse({'detail': 'Tamaño no permitido.'}, status_code=413)
                 chunks.append(chunk)
             request._body = b''.join(chunks)
-            # Máximo 90 escrituras/minuto por conexión; sin guardar direcciones en disco.
+            # Máximo 90 escrituras/minuto por conexión; sin guardar direcciones en disco. Los avisos de salida llegan todos de la misma
+            # y no cuentan aquí: su ruta tiene su propio tope, sólo para los inválidos.
             key = request.headers.get('cf-connecting-ip') or request.client.host
             now = int(time.time() // 60)
-            with rate_lock:
-                for old in [k for k, v in rate.items() if v[0] != now]: rate.pop(old, None)
-                count = rate.get(key, (now, 0))[1] + 1
-                if count > 90 or len(rate) > 10000:
-                    return JSONResponse({'detail': 'Demasiados cambios. Espera un minuto.'}, status_code=429, headers={'Retry-After': '60'})
-                rate[key] = (now, count)
+            if not notice:
+                with rate_lock:
+                    for old in [k for k, v in rate.items() if v[0] != now]: rate.pop(old, None)
+                    count = rate.get(key, (now, 0))[1] + 1
+                    if count > 90 or len(rate) > 10000:
+                        return JSONResponse({'detail': 'Demasiados cambios. Espera un minuto.'}, status_code=429, headers={'Retry-After': '60'})
+                    rate[key] = (now, count)
         started = time.perf_counter()
         status = 500
         try:

@@ -29,7 +29,7 @@ from starlette.concurrency import run_in_threadpool
 
 from portal import auth, companies
 from portal.core import ROOT, digest, permissions, snapshot, threads
-from portal.domain_access import PERSON
+from portal.domain_access import GRACE, PERSON, on_record
 from portal.observability import report
 from portal.preview import standalone
 from portal.review_identity import identity_text
@@ -42,10 +42,11 @@ LINK_COOKIE = '__Host-bottifact-colmena'
 SPACE_COOKIE = '__Host-margen-colmena-espacio'
 SPACE = companies.SPACE
 LOGOUT = '/auth/colmena/backchannel-logout'
+LOGOUT_BODY = 16 * 1024  # un token firmado cabe en la mitad
 BEARER = re.compile(r'[A-Za-z0-9._~+/=-]{1,1024}')
 LOGOUT_EVENT = 'http://schemas.openid.net/event/backchannel-logout'
 # Cada cuánto se le pregunta a Colmena si la persona sigue en la empresa, y cuánto se aguanta sin respuesta.
-RECHECK, GRACE, RETRY = 300, 900, 30
+RECHECK, RETRY = 300, 30  # GRACE está en domain_access.py: también lo usan los permisos
 # Cada cuánto, como mucho, una llave desconocida hace bajar otra vez el JWKS.
 REFRESH = 60
 PAGE_LIMIT = 1_500_000
@@ -56,6 +57,7 @@ NO_STORE = {'Cache-Control': 'no-store'}
 def migrate(db):
     db.execute('''CREATE TABLE IF NOT EXISTS external_identities(issuer TEXT NOT NULL,subject TEXT NOT NULL,
       user_id TEXT NOT NULL REFERENCES users(id),created INTEGER NOT NULL,PRIMARY KEY(issuer,subject))''')
+    db.execute('CREATE INDEX IF NOT EXISTS external_identity_user ON external_identities(user_id,issuer)')
 
 
 def configured():
@@ -124,15 +126,25 @@ _checking = [threading.Lock() for _ in range(64)]
 _tried = {}
 
 
+def expel(store, origin, before):
+    """Colmena contestó que ya no está. Si entró de nuevo mientras se preguntaba, esa respuesta es vieja: se descarta y se vuelve a preguntar después."""
+    with store.db() as db:
+        db.execute('BEGIN IMMEDIATE')
+        if companies.known(db, origin) == before: companies.revoke(db, origin['issuer'], origin['subject'], origin['space'])
+
+
 def still_member(store, hashed):
     """Antes de cada pedido con una credencial nacida de Colmena. Si la persona salió, la cierra y el pedido sigue sin sesión.
     False: es una llave y no se pudo comprobar; se rechaza sin borrarla, para que una caída de Colmena no desconecte agentes."""
     def current():
         with store.db(read=True) as db: return companies.born(db, hashed)
+    def known(origin):
+        with store.db(read=True) as db: return companies.known(db, origin)
     origin = current()
     if not origin or time.time() - origin['checked'] < RECHECK: return True
     with _checking[int(hashed[:8], 16) % len(_checking)]:
-        origin, now = current(), int(time.time())
+        # Primero lo que se sabe y después con qué se pregunta: si entra entre las dos lecturas, expel lo nota.
+        before, origin, now = known(origin), current(), int(time.time())
         if not origin or now - origin['checked'] < RECHECK: return True
         # Con un pase nuevo (su persona acaba de entrar) se pregunta ya, sin esperar el reintento.
         last, used = _tried.get(hashed, (0, None))
@@ -143,18 +155,57 @@ def still_member(store, hashed):
         answer = None if recent else membership(origin)
         if answer == 'invalid':
             # Rechazó el pase de antes, pero su persona entró mientras se preguntaba: vale el nuevo.
-            fresh = current()
-            if fresh and fresh['membership_token'] != origin['membership_token']: origin, answer = fresh, membership(fresh)
+            newer, fresh = known(origin), current()
+            if fresh and fresh['membership_token'] != origin['membership_token']: origin, before = fresh, newer; answer = membership(fresh)
         if answer is None and not overdue: return True
+        if answer is False:
+            expel(store, origin, before); _tried.pop(hashed, None)
+            return True
         with store.db() as db:
-            if answer is True: db.execute('UPDATE colmena_sessions SET checked=? WHERE hash=?', (now, hashed))
-            elif answer is False: companies.revoke(db, origin['issuer'], origin['subject'], origin['space'])
+            if answer is True:
+                db.execute('UPDATE colmena_sessions SET checked=? WHERE hash=?', (now, hashed))
+                companies.confirmed(db, origin, now)
             elif db.execute('SELECT 1 FROM sessions WHERE hash=?', (hashed,)).fetchone(): companies.close(db, [hashed])
             else:
                 if answer: db.execute('UPDATE colmena_sessions SET checked=0 WHERE hash=?', (hashed,))  # no cuadra: sin margen de espera
                 return False
         _tried.pop(hashed, None)
         return True
+
+
+def refresh(store, user_id):
+    """Lo compartido como `persona:` depende de seguir en la empresa, entre por donde entre: vuelve a preguntar por las membresías de
+    esa cuenta que lo necesitan. Sin respuesta no cambia nada, y el permiso deja de valer solo cuando pasa GRACE."""
+    if not configured(): return
+    def due(now):
+        with store.db(read=True) as db: return companies.due(db, user_id, configured()[0], now - RECHECK)
+    who = lambda m: (m['issuer'], m['subject'], m['space'])
+    for key in [who(m) for m in due(int(time.time()))]:
+        with _checking[hash(key) % len(_checking)]:
+            now = int(time.time())
+            current = lambda: next((m for m in due(now) if who(m) == key), None)
+            with store.db(read=True) as db: before = companies.known(db, dict(zip(('issuer', 'subject', 'space'), key)))
+            origin = current()  # después de `before`: si entra entre las dos lecturas, expel lo nota
+            if not origin: continue  # otro pedido ya preguntó
+            last, used = _tried.get(key, (0, None))
+            if last > now - RETRY and used == origin['membership_token']: continue
+            if len(_tried) > 10000: _tried.clear()
+            token = origin['membership_token']
+            _tried[key] = (now, token)
+            answer = membership(origin)
+            if answer == 'invalid':
+                # Sin margen de espera, salvo que haya entrado mientras se preguntaba: su pase nuevo ya la confirmó.
+                with store.db() as db: db.execute('UPDATE identity_checks SET checked=0 WHERE issuer=? AND subject=? AND space=? AND membership_token IS ? AND checked=?', (*key, token, origin['checked']))
+            elif answer:
+                with store.db() as db: companies.confirmed(db, origin, now)
+            elif answer is False: expel(store, origin, before)
+
+
+def refresh_holder(store, hashed):
+    """Antes de cada pedido con cualquier credencial, también las de entrada directa."""
+    if not configured(): return
+    with store.db(read=True) as db: user_id = companies.holder(db, hashed)
+    if user_id: refresh(store, user_id)
 
 
 def router(ctx):
@@ -181,6 +232,11 @@ def router(ctx):
         browser = request.cookies.get(LINK_COOKIE, '')
         return challenge(db, 'colmena-link', digest(browser), browser)
 
+    def born_of(row):
+        """La identidad de una conexión a medias. Dura diez minutos: cuenta desde que Colmena contestó, no desde el clic."""
+        extra = json.loads(row['extra'])
+        return {'issuer': extra['issuer'], 'subject': extra['subject'], 'space': extra['espacio'], 'membership_token': extra.get('membership_token'), 'checked': extra.get('checked', row['expires'] - 600)}
+
     @router.get('/auth/colmena')
     def start(request: Request):
         space = request.query_params.get('espacio', '')
@@ -192,7 +248,7 @@ def router(ctx):
         with store.db() as db:
             db.execute('DELETE FROM auth_challenges WHERE expires<=?', (int(time.time()),))
             db.execute('INSERT INTO auth_challenges VALUES(?,?,?,?,?,?,0,?,?)', (digest(state), 'colmena', '', nonce, digest(browser), int(time.time()) + 600,
-                       auth.target(request.query_params.get('next')), json.dumps({'verifier': verifier, 'espacio': space})))
+                       auth.target(request.query_params.get('next')), json.dumps({'verifier': verifier, 'espacio': space, 'mark': companies.mark(db)})))
         params = dict(response_type='code', client_id=client, redirect_uri=origin + '/auth/colmena/callback', scope='openid email profile', state=state,
                       nonce=nonce, code_challenge=proof, code_challenge_method='S256', espacio=space)
         return auth.bind(RedirectResponse(issuer + '/authorize?' + urllib.parse.urlencode(params), status_code=303), browser)
@@ -204,7 +260,7 @@ def router(ctx):
             row = challenge(db, 'colmena', cid, request.cookies.get(auth.AUTH_COOKIE, ''))
             if row: db.execute('DELETE FROM auth_challenges WHERE id=?', (cid,))
         if not row: return failed('/')
-        extra = json.loads(row['extra'])
+        extra, asked = json.loads(row['extra']), int(time.time())
         issuer, client = configured()[0], companies.client_of(extra['espacio'])
         try:
             if request.query_params.get('error'): raise ValueError('Cancelled')
@@ -216,17 +272,22 @@ def router(ctx):
             return failed(row['next'])
         # Es una llave: se queda en el servidor. Un Colmena anterior no la entrega y se sigue preguntando sin ella.
         proof = answer.get('membership_token')
-        born = {'issuer': issuer, 'subject': claims['sub'], 'space': claims['ws'], 'membership_token': proof if isinstance(proof, str) and BEARER.fullmatch(proof) else None}
+        born = {'issuer': issuer, 'subject': claims['sub'], 'space': claims['ws'], 'membership_token': proof if isinstance(proof, str) and BEARER.fullmatch(proof) else None, 'checked': asked}
         with store.db() as db:
+            db.execute('BEGIN IMMEDIATE')
+            # Salió de la empresa después de empezar a entrar: lo que Colmena contestó antes ya no vale.
+            if companies.left_since(db, issuer, claims['sub'], claims['ws'], extra.get('mark', 0)): return failed(row['next'])
             linked = db.execute('SELECT user_id FROM external_identities WHERE issuer=? AND subject=?', (issuer, claims['sub'])).fetchone()
             if linked: companies.seen(db, *born.values())
             else:
                 browser = secrets.token_urlsafe(32)
-                shown = {'issuer': issuer, 'subject': claims['sub'], 'espacio': claims['ws'], 'membership_token': born['membership_token'],
+                shown = {'issuer': issuer, 'subject': claims['sub'], 'espacio': claims['ws'], 'membership_token': born['membership_token'], 'checked': asked,
                          'name': identity_text(claims.get('name'), '')[:80], 'email': identity_text(claims.get('email'), '')[:254]}
                 db.execute('INSERT INTO auth_challenges VALUES(?,?,?,?,?,?,0,?,?)', (digest(browser), 'colmena-link', '', '', digest(browser),
                            int(time.time()) + 600, row['next'], json.dumps(shown)))
-        if linked: return remember(auth.enter(ctx, linked['user_id'], row['next'], born), claims['ws'])
+        if linked:
+            try: return remember(auth.enter(ctx, linked['user_id'], row['next'], born), claims['ws'])
+            except companies.Left: return failed(row['next'])
         response = auth.bind(RedirectResponse(auth.COLMENA_LINK, status_code=303), browser, LINK_COOKIE)
         response.delete_cookie(auth.AUTH_COOKIE, secure=True, httponly=True, samesite='lax', path='/')
         return response
@@ -261,7 +322,7 @@ def router(ctx):
             found = db.execute('SELECT user_id FROM external_identities WHERE issuer=? AND subject=?', (extra['issuer'], extra['subject'])).fetchone()
             if found and found['user_id'] != u['id']: raise HTTPException(409, 'Esa cuenta de Colmena ya está conectada a otra cuenta de Margen.')
             db.execute('INSERT OR IGNORE INTO external_identities VALUES(?,?,?,?)', (extra['issuer'], extra['subject'], u['id'], int(time.time())))
-            companies.seen(db, extra['issuer'], extra['subject'], extra['espacio'], extra.get('membership_token'))
+            companies.seen(db, *born_of(row).values())
             db.execute('DELETE FROM auth_challenges WHERE id=?', (row['id'],))
             db.execute('INSERT INTO audit(actor,action,artifact,at) VALUES(?,?,NULL,?)', (u['id'], 'link-identity', int(time.time())))
         response = remember(JSONResponse({'next': row['next']}), extra['espacio'])
@@ -283,11 +344,10 @@ def router(ctx):
             uid, now = uuid.uuid4().hex, int(time.time())
             db.execute('INSERT INTO users VALUES(?,NULL,?,1)', (uid, extra['name'] or 'Persona de Colmena'))
             db.execute('INSERT INTO external_identities VALUES(?,?,?,?)', (extra['issuer'], extra['subject'], uid, now))
-            companies.seen(db, extra['issuer'], extra['subject'], extra['espacio'], extra.get('membership_token'))
+            companies.seen(db, *born_of(row).values())
             db.execute('DELETE FROM auth_challenges WHERE id=?', (row['id'],))
             db.execute('INSERT INTO audit(actor,action,artifact,at) VALUES(?,?,NULL,?)', (uid, 'create-from-identity', now))
-        born = {'issuer': extra['issuer'], 'subject': extra['subject'], 'space': extra['espacio'], 'membership_token': extra.get('membership_token')}
-        response = remember(ctx.set_session(JSONResponse({'next': row['next']}), uid, born), extra['espacio'])
+        response = remember(ctx.set_session(JSONResponse({'next': row['next']}), uid, born_of(row)), extra['espacio'])
         response.delete_cookie(LINK_COOKIE, secure=True, httponly=True, samesite='lax', path='/')
         return response
 
@@ -318,6 +378,7 @@ def router(ctx):
                 # Sin empresa, el aviso vale para todas las que usan esa app, no para las que tienen otra.
                 for space in [claims['ws']] if 'ws' in claims else companies.spaces_of(db, claims['iss'], claims['sub'], claims['aud']):
                     companies.revoke(db, claims['iss'], claims['sub'], space)
+                if 'ws' not in claims: companies.leaves(db, claims['iss'], claims['sub'], client=claims['aud'])
         return Response(status_code=200, headers=NO_STORE)
 
     def identity_id(row): return digest(row['issuer'] + '\n' + row['subject'])[:32]
@@ -338,7 +399,7 @@ def router(ctx):
             if not u['email'] and db.execute('SELECT count(*) FROM external_identities WHERE user_id=?', (u['id'],)).fetchone()[0] == 1:
                 raise HTTPException(409, 'Es la única forma de entrar a esta cuenta. Si la quitas, no podrías volver.')
             db.execute('DELETE FROM external_identities WHERE issuer=? AND subject=?', (row['issuer'], row['subject']))
-            db.execute('DELETE FROM identity_spaces WHERE issuer=? AND subject=?', (row['issuer'], row['subject']))
+            for table in ('identity_spaces', 'identity_checks'): db.execute(f'DELETE FROM {table} WHERE issuer=? AND subject=?', (row['issuer'], row['subject']))
             db.execute('INSERT INTO audit(actor,action,artifact,at) VALUES(?,?,NULL,?)', (u['id'], 'unlink-identity', int(time.time())))
         return {'ok': True}
 
@@ -372,7 +433,8 @@ def router(ctx):
         if not path or parts.scheme + '://' + parts.netloc.lower() not in ctx.origins: return 404, None, None
         a = db.execute('SELECT * FROM artifacts WHERE id=?', (path[1],)).fetchone()
         if not a or version_state(db, a['current_version']) != 'published': return 404, None, None
-        user, a = dict(user), dict(a)
+        # El token de vista, recién firmado por Colmena, ya dice que sigue en esa empresa.
+        user, a = on_record(dict(user)), dict(a)
         if not companies.shown_in(db, a, user, claims['iss'], claims['ws']): return 404, None, None
         return (200 if permissions(db, a, user)['read'] else 403), user, a
 

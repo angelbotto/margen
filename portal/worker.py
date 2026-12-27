@@ -7,6 +7,8 @@ import uuid
 from pathlib import Path
 from portal.auth import remote_json
 from portal.backup import backup,status
+from portal.colmena import refresh
+from portal.domain_access import on_record
 
 
 def send_digest(email,text,key):
@@ -22,24 +24,30 @@ def digests(store,origin,permissions,send=send_digest):
     now=int(time.time())
     with store.db() as db:users=[dict(r) for r in db.execute("SELECT u.*,s.last_sent FROM users u JOIN notification_settings s ON s.user=u.id WHERE s.frequency='daily' AND u.verified=1 AND u.email IS NOT NULL AND s.last_sent<?",(now-86400,))]
     for user in users:
+        # El correo lleva títulos: lo que depende de seguir en una empresa se comprueba antes, sin que la persona entre al portal.
+        with store.db(read=True) as db:waiting=db.execute('SELECT 1 FROM notifications WHERE user=? AND seen=0 AND mailed=0',(user['id'],)).fetchone()
+        if waiting:refresh(store,user['id'])
         with store.db() as db:
             batch=db.execute('SELECT * FROM delivery_batches WHERE user=? AND sent=0 ORDER BY created LIMIT 1',(user['id'],)).fetchone()
             if batch and batch['created']<now-23*3600:
                 # Do not retry an expired provider idempotency key: delivery may have succeeded.
                 db.execute('UPDATE delivery_batches SET sent=-1 WHERE id=?',(batch['id'],));db.execute('UPDATE notification_settings SET last_sent=? WHERE user=?',(now,user['id']));continue
-            rows=[]
+            rows=[];unsure=set()
             for n in db.execute('SELECT * FROM notifications WHERE user=? AND seen=0 AND mailed=0 ORDER BY id LIMIT 100',(user['id'],)):
                 a=db.execute('SELECT * FROM artifacts WHERE id=?',(n['artifact'],)).fetchone()
                 e=db.execute('SELECT event FROM events WHERE id=?',(n['event'],)).fetchone()
                 if not a or not e:continue
                 from portal.workflows import version_state
                 p=permissions(db,a,user)
+                if not p['review'] and permissions(db,a,on_record(user))['review']:unsure.add(n['id'])
                 if not p['review'] or (version_state(db,json.loads(e['event'])['version'])=='draft' and not p['edit']):continue
                 rows.append((dict(n),dict(a)))
             if batch:
                 ids=json.loads(batch['items'])
                 # Recheck permissions and unseen state immediately before sending.
                 allowed={n['id'] for n,a in rows}
+                # Colmena no confirma una membresía: el proveedor quizá ya aceptó este lote, y rehacerlo repetiría el correo.
+                if not set(ids)<=allowed and set(ids)<=allowed|unsure:continue
                 if not set(ids)<=allowed:
                     db.execute('UPDATE delivery_batches SET sent=-1 WHERE id=?',(batch['id'],));continue
                 record=dict(batch)

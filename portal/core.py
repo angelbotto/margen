@@ -189,12 +189,12 @@ class Store:
 
     def session(self, user_id, origin=None):
         """Sesión nueva. `origin` es la identidad de Colmena de la que nace: dura poco y se cierra con ella."""
-        from portal.companies import SESSION, tag
+        from portal.companies import SESSION, Left, tag
         token = secrets.token_urlsafe(32)
         with self.db() as db:
             db.execute('DELETE FROM sessions WHERE expires<?', (int(time.time()),))
             db.execute('INSERT INTO sessions VALUES(?,?,?)', (digest(token), user_id, int(time.time()) + (SESSION if origin else 86400 * 14)))
-            if origin: tag(db, digest(token), origin)
+            if origin and not tag(db, digest(token), origin): raise Left()
         return token
 
     def token(self, user_id, label='Agente'):
